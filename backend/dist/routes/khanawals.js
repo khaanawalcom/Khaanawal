@@ -220,10 +220,13 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
     }
 
     const emojiCounts = { BAD: 0, GOOD: 0, VERY_GOOD: 0 };
+    const starCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
     for (const r of khanawal.reviews) {
       if (emojiCounts[r.emojiSentiment] !== undefined) {
         emojiCounts[r.emojiSentiment] += 1;
       }
+      const s = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 5)));
+      starCounts[s] += 1;
     }
 
     res.json({
@@ -232,6 +235,7 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
         phone: khanawal.phone,
         address: khanawal.address,
         emojiCounts,
+        starCounts,
       },
     });
   } catch (err) {

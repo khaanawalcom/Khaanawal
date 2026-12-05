@@ -103,6 +103,32 @@ export interface VendorTranslationStrings {
   stagePreparing: string;
   stageReady: string;
   stageServed: string;
+  orderDetailsTitle: string;
+  orderDetailsDesc: string;
+  kpiTotalOrders: string;
+  kpiPending: string;
+  kpiActiveKitchen: string;
+  kpiServed: string;
+  kpiPaidRevenue: string;
+  filterAll: string;
+  filterPending: string;
+  filterActive: string;
+  filterServed: string;
+  filterClosed: string;
+  searchOrdersPlaceholder: string;
+  noMatchingOrders: string;
+  orderedAtLabel: string;
+  paymentLabel: string;
+  paidBadge: string;
+  unpaidBadge: string;
+  paymentRefLabel: string;
+  channelLabel: string;
+  itemsBreakdownLabel: string;
+  waitingCustomerPay: string;
+  customerReviewsTitle: string;
+  customerReviewsDesc: string;
+  noCustomerReviews: string;
+  verifiedDineInBadge: string;
   toastAccepted: string;
   toastRejected: string;
   toastOrderUpdated: string;
@@ -222,6 +248,33 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     stagePreparing: "PREPARING",
     stageReady: "READY",
     stageServed: "SERVED",
+    orderDetailsTitle: "Order Details & Kitchen Queue",
+    orderDetailsDesc:
+      "Track every order’s customer contact, dish breakdown, customization notes, payment reference, and preparation stage.",
+    kpiTotalOrders: "Total Orders",
+    kpiPending: "Pending",
+    kpiActiveKitchen: "Active / Kitchen",
+    kpiServed: "Served",
+    kpiPaidRevenue: "Paid Revenue",
+    filterAll: "All Orders",
+    filterPending: "Pending",
+    filterActive: "Active & Kitchen",
+    filterServed: "Served",
+    filterClosed: "Rejected / Expired",
+    searchOrdersPlaceholder: "Search order code, customer, phone, or dish...",
+    noMatchingOrders: "No orders match your selected filter or search.",
+    orderedAtLabel: "Ordered",
+    paymentLabel: "Payment",
+    paidBadge: "PAID",
+    unpaidBadge: "UNPAID",
+    paymentRefLabel: "Ref",
+    channelLabel: "Channel",
+    itemsBreakdownLabel: "Ordered Dishes",
+    waitingCustomerPay: "Accepted — awaiting customer payment before kitchen prep.",
+    customerReviewsTitle: "Customer Honest Reviews (1–5 ★)",
+    customerReviewsDesc: "Ratings and honest diner feedback submitted on your kitchen page.",
+    noCustomerReviews: "No customer reviews yet for this kitchen.",
+    verifiedDineInBadge: "Verified Dine-In",
     toastAccepted: "Request accepted! Customer can now complete payment.",
     toastRejected: "Request rejected. Customer notified with no charge.",
     toastOrderUpdated: "Order updated to",
@@ -340,6 +393,33 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     stagePreparing: "तयार होत आहे",
     stageReady: "तयार आहे",
     stageServed: "वाढले",
+    orderDetailsTitle: "ऑर्डर तपशील आणि किचन रांग",
+    orderDetailsDesc:
+      "प्रत्येक ऑर्डरचा ग्राहक संपर्क, पदार्थांचा तपशील, विशेष सूचना, पेमेंट स्थिती आणि जेवणाची प्रगती पहा.",
+    kpiTotalOrders: "एकूण ऑर्डर्स",
+    kpiPending: "प्रलंबित",
+    kpiActiveKitchen: "सक्रिय / किचन",
+    kpiServed: "वाढलेले",
+    kpiPaidRevenue: "मिळालेली रक्कम",
+    filterAll: "सर्व ऑर्डर्स",
+    filterPending: "प्रलंबित",
+    filterActive: "सक्रिय व किचन",
+    filterServed: "पूर्ण / वाढलेले",
+    filterClosed: "नाकारलेले / कालबाह्य",
+    searchOrdersPlaceholder: "ऑर्डर कोड, ग्राहक नाव, फोन किंवा पदार्थ शोधा...",
+    noMatchingOrders: "या फिल्टरनुसार कोणतीही ऑर्डर सापडली नाही.",
+    orderedAtLabel: "ऑर्डर वेळ",
+    paymentLabel: "पेमेंट",
+    paidBadge: "भरले (PAID)",
+    unpaidBadge: "बाकी (UNPAID)",
+    paymentRefLabel: "संदर्भ",
+    channelLabel: "माध्यम",
+    itemsBreakdownLabel: "ऑर्डर केलेले पदार्थ",
+    waitingCustomerPay: "स्वीकारले — ग्राहकाच्या पेमेंटची प्रतीक्षा आहे.",
+    customerReviewsTitle: "ग्राहकांचे प्रामाणिक रिव्ह्यू (१–५ ★)",
+    customerReviewsDesc: "तुमच्या खानावळीच्या पेजवर ग्राहकांनी दिलेले रेटिंग व प्रामाणिक अभिप्राय.",
+    noCustomerReviews: "या खानावळीसाठी अद्याप कोणताही ग्राहक रिव्ह्यू नाही.",
+    verifiedDineInBadge: "सत्यापित ग्राहक",
     toastAccepted: "विनंती स्वीकारली! ग्राहक आता पेमेंट करू शकतो.",
     toastRejected: "विनंती नाकारली. ग्राहकाला कोणतेही शुल्क नाही.",
     toastOrderUpdated: "ऑर्डर स्थिती बदलली:",
@@ -458,6 +538,33 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     stagePreparing: "तैयार हो रहा है",
     stageReady: "तैयार है",
     stageServed: "परोसा गया",
+    orderDetailsTitle: "ऑर्डर विवरण और किचन कतार",
+    orderDetailsDesc:
+      "हर ऑर्डर का ग्राहक संपर्क, डिश विवरण, कस्टमाइज़ेशन नोट्स, पेमेंट रेफरेंस और तैयारी की स्थिति देखें।",
+    kpiTotalOrders: "कुल ऑर्डर",
+    kpiPending: "लंबित",
+    kpiActiveKitchen: "सक्रिय / किचन",
+    kpiServed: "परोसे गए",
+    kpiPaidRevenue: "भुगतान राजस्व",
+    filterAll: "सभी ऑर्डर",
+    filterPending: "लंबित",
+    filterActive: "सक्रिय व किचन",
+    filterServed: "परोसे गए",
+    filterClosed: "अस्वीकृत / समाप्त",
+    searchOrdersPlaceholder: "ऑर्डर कोड, ग्राहक, फ़ोन या डिश खोजें...",
+    noMatchingOrders: "इस फ़िल्टर या खोज से कोई ऑर्डर नहीं मिला।",
+    orderedAtLabel: "ऑर्डर समय",
+    paymentLabel: "भुगतान",
+    paidBadge: "भुगतान किया (PAID)",
+    unpaidBadge: "बाकी (UNPAID)",
+    paymentRefLabel: "रेफरेंस",
+    channelLabel: "चैनल",
+    itemsBreakdownLabel: "ऑर्डर की गई डिश",
+    waitingCustomerPay: "स्वीकृत — किचन शुरू करने से पहले ग्राहक के भुगतान की प्रतीक्षा है।",
+    customerReviewsTitle: "ग्राहकों की ईमानदार समीक्षाएं (1–5 ★)",
+    customerReviewsDesc: "आपके रसोई पेज पर ग्राहकों द्वारा दी गई रेटिंग और ईमानदार प्रतिक्रिया।",
+    noCustomerReviews: "इस रसोई के लिए अभी तक कोई ग्राहक समीक्षा नहीं है।",
+    verifiedDineInBadge: "सत्यापित डाइन-इन",
     toastAccepted: "अनुरोध स्वीकार! ग्राहक अब भुगतान पूरा कर सकता है।",
     toastRejected: "अनुरोध अस्वीकार। ग्राहक से कोई शुल्क नहीं लिया गया।",
     toastOrderUpdated: "ऑर्डर की स्थिति अपडेट:",

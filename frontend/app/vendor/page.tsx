@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
 import VendorMapPicker from "@/components/VendorMapPicker";
+import VendorOrderDetailsSection, {
+  OrderFilterTab,
+  VendorOrderKpiStrip,
+} from "@/components/VendorOrderDetailsSection";
 import { AuthPanel } from "@/components/LoginModal";
 import VendorEnrollModal from "@/components/VendorEnrollModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
@@ -75,6 +79,7 @@ export default function VendorDashboardPage() {
   const [buzzerOn, setBuzzerOn] = useState(true);
   const [spokenOn, setSpokenOn] = useState(false);
   const [nowMs, setNowMs] = useState(0);
+  const [orderFilter, setOrderFilter] = useState<OrderFilterTab>("ALL");
   const seenPendingRef = useRef<Set<string>>(new Set());
   const hydratedShopIdRef = useRef<string | null>(null);
 
@@ -135,6 +140,10 @@ export default function VendorDashboardPage() {
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const requestedShop = new URLSearchParams(window.location.search).get("khanawalId");
+      if (requestedShop) setSelectedId(requestedShop);
+    }
     if (getStoredToken()) {
       apiFetch<{ user: User }>("/api/auth/me")
         .then((res) => setUser(res.user))
@@ -178,9 +187,12 @@ export default function VendorDashboardPage() {
     hydratedShopIdRef.current = shop.id;
   }, []);
 
+  const canAccessVendorView = user?.role === "VENDOR" || user?.role === "ADMIN";
+  const isAdminPreview = user?.role === "ADMIN";
+
   const loadDashboard = useCallback(
     async (forceHydrate = false) => {
-      if (!user || user.role !== "VENDOR") return;
+      if (!user || !canAccessVendorView) return;
       try {
         const qs = selectedId ? `?khanawalId=${encodeURIComponent(selectedId)}` : "";
         const res = await apiFetch<{
@@ -194,22 +206,26 @@ export default function VendorDashboardPage() {
         setErrorMsg("");
 
         if (res.activeKhanawal) {
-          if (!selectedId) setSelectedId(res.activeKhanawal.slug);
+          if (!selectedId || selectedId === res.activeKhanawal.id) {
+            setSelectedId(res.activeKhanawal.slug);
+          }
           // Avoid overwriting unsaved edits during 5s order polling
           if (forceHydrate || hydratedShopIdRef.current !== res.activeKhanawal.id) {
             populateShopForm(res.activeKhanawal);
           }
         }
 
-        const pending = res.orders.filter((o) => o.status === "PENDING_VENDOR");
-        for (const p of pending) {
-          if (!seenPendingRef.current.has(p.id)) {
-            seenPendingRef.current.add(p.id);
-            if (buzzerOn) playBuzzer();
-            if (spokenOn) {
-              speakAlert(
-                `New Khanaval order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
-              );
+        if (!isAdminPreview) {
+          const pending = res.orders.filter((o) => o.status === "PENDING_VENDOR");
+          for (const p of pending) {
+            if (!seenPendingRef.current.has(p.id)) {
+              seenPendingRef.current.add(p.id);
+              if (buzzerOn) playBuzzer();
+              if (spokenOn) {
+                speakAlert(
+                  `New Khanaval order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
+                );
+              }
             }
           }
         }
@@ -219,27 +235,27 @@ export default function VendorDashboardPage() {
         setLoading(false);
       }
     },
-    [user, selectedId, buzzerOn, spokenOn, populateShopForm]
+    [user, canAccessVendorView, isAdminPreview, selectedId, buzzerOn, spokenOn, populateShopForm]
   );
 
   useEffect(() => {
-    if (user?.role === "VENDOR") {
+    if (canAccessVendorView) {
       setLoading(true);
       loadDashboard(true);
     }
-  }, [user?.id, user?.role, selectedId, loadDashboard]);
+  }, [user?.id, canAccessVendorView, selectedId, loadDashboard]);
 
   useEffect(() => {
     setNowMs(Date.now());
     const poll = setInterval(() => {
-      if (user?.role === "VENDOR") loadDashboard(false);
+      if (canAccessVendorView) loadDashboard(false);
     }, 5000);
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       clearInterval(poll);
       clearInterval(tick);
     };
-  }, [user?.role, loadDashboard]);
+  }, [canAccessVendorView, loadDashboard]);
 
   async function handleFileSelect(
     file: File | undefined,
@@ -510,15 +526,6 @@ export default function VendorDashboardPage() {
   }
 
   const pendingOrders = orders.filter((o) => o.status === "PENDING_VENDOR");
-  const activePaidOrders = orders.filter((o) =>
-    ["ACCEPTED", "PAID", "PREPARING", "READY"].includes(o.status)
-  );
-
-  function translateStage(stage: "PREPARING" | "READY" | "SERVED"): string {
-    if (stage === "PREPARING") return v.stagePreparing;
-    if (stage === "READY") return v.stageReady;
-    return v.stageServed;
-  }
 
   return (
     <div className="min-h-screen bg-[#fbfcf9] text-[#202b24]">
@@ -534,9 +541,9 @@ export default function VendorDashboardPage() {
         <div className="w-full px-3 sm:px-5 py-16 text-center text-[#738078]">
           {v.checkingSession}
         </div>
-      ) : !user || user.role !== "VENDOR" ? (
+      ) : !user || !canAccessVendorView ? (
         <main className="w-full px-3 sm:px-5 py-10 flex flex-col items-center gap-4">
-          {user && user.role !== "VENDOR" && (
+          {user && !canAccessVendorView && (
             <div className="p-3.5 rounded-[14px] bg-[#fff7ed] border border-[#f2cca8] text-[#9a4d17] text-[13px] max-w-[500px] w-full flex justify-between items-center gap-3">
               <span>
                 {v.signedInAs} <b>{user.role}</b> ({user.phone}). {v.signInAsVendorPrompt}
@@ -563,6 +570,24 @@ export default function VendorDashboardPage() {
         </main>
       ) : (
         <main className="w-full px-3 sm:px-5 py-7 space-y-6">
+          {isAdminPreview && (
+            <div className="p-3.5 rounded-[14px] bg-[#e8f1e7] border border-[#b7cfb8] text-[#286647] text-[13px] flex flex-wrap justify-between items-center gap-3">
+              <div className="flex items-center gap-2 font-semibold">
+                <span>👁 Admin View Mode:</span>
+                <span>
+                  Inspecting Vendor Dashboard for{" "}
+                  <b>{activeKhanawal?.name || "selected kitchen"}</b> (Read-Only)
+                </span>
+              </div>
+              <Link
+                href="/admin"
+                className="px-3.5 py-1.5 rounded-full bg-white border border-[#b7cfb8] text-[#286647] font-bold text-[12px] hover:bg-[#f0f6ed]"
+              >
+                ← Back to Admin Panel
+              </Link>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="text-[#286647] text-[12px] font-bold tracking-[1.8px] uppercase">
@@ -593,12 +618,20 @@ export default function VendorDashboardPage() {
               )}
 
               {activeKhanawal && (
-                <Link
-                  href={`/khanawal/${activeKhanawal.slug}`}
-                  className="px-4 py-2 rounded-full border border-[#b7cfb8] bg-white text-[#286647] text-[12px] font-bold hover:bg-[#f0f6ed]"
-                >
-                  {v.viewPublicShop}
-                </Link>
+                <>
+                  <a
+                    href="#vendor-orders"
+                    className="px-4 py-2 rounded-full bg-[#286647] text-white text-[12px] font-bold hover:bg-[#20553a] transition"
+                  >
+                    📦 {v.kpiTotalOrders}: {orders.length}
+                  </a>
+                  <Link
+                    href={`/khanawal/${activeKhanawal.slug}`}
+                    className="px-4 py-2 rounded-full border border-[#b7cfb8] bg-white text-[#286647] text-[12px] font-bold hover:bg-[#f0f6ed]"
+                  >
+                    {v.viewPublicShop}
+                  </Link>
+                </>
               )}
 
               <button
@@ -607,11 +640,10 @@ export default function VendorDashboardPage() {
                   setBuzzerOn((b) => !b);
                   if (!buzzerOn) playBuzzer();
                 }}
-                className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${
-                  buzzerOn
-                    ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
-                    : "bg-white border-[#e7e9e2] text-[#738078]"
-                }`}
+                className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${buzzerOn
+                  ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
+                  : "bg-white border-[#e7e9e2] text-[#738078]"
+                  }`}
               >
                 🔔 {v.buzzer}: {buzzerOn ? v.onLabel : v.offLabel}
               </button>
@@ -623,11 +655,10 @@ export default function VendorDashboardPage() {
                   setSpokenOn(next);
                   if (next) speakAlert(v.spokenEnabledMsg);
                 }}
-                className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${
-                  spokenOn
-                    ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
-                    : "bg-white border-[#e7e9e2] text-[#738078]"
-                }`}
+                className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${spokenOn
+                  ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
+                  : "bg-white border-[#e7e9e2] text-[#738078]"
+                  }`}
               >
                 🔊 {v.spoken}: {spokenOn ? v.onLabel : v.offLabel}
               </button>
@@ -686,6 +717,13 @@ export default function VendorDashboardPage() {
                   </div>
                 )}
 
+                {/* Top Order Summary KPI Cards */}
+                <VendorOrderKpiStrip
+                  orders={orders}
+                  v={v}
+                  onSelectFilter={(next) => setOrderFilter(next)}
+                />
+
                 {/* Incoming Request Alerts */}
                 <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 shadow-[0_10px_26px_#25382a08]">
                   <div className="flex justify-between items-center mb-3">
@@ -703,9 +741,9 @@ export default function VendorDashboardPage() {
                         const remainSec =
                           order.expiresAt && nowMs > 0
                             ? Math.max(
-                                0,
-                                Math.floor((new Date(order.expiresAt).getTime() - nowMs) / 1000)
-                              )
+                              0,
+                              Math.floor((new Date(order.expiresAt).getTime() - nowMs) / 1000)
+                            )
                             : 600;
                         const mins = Math.floor(remainSec / 60);
                         const secs = String(remainSec % 60).padStart(2, "0");
@@ -752,28 +790,41 @@ export default function VendorDashboardPage() {
                               </div>
                             </div>
 
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleOrderDecision(order.id, "ACCEPT")}
-                                className="flex-1 bg-[#286647] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
-                              >
-                                {v.acceptRequest}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOrderDecision(order.id, "REJECT")}
-                                className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
-                              >
-                                {v.reject}
-                              </button>
-                            </div>
+                            {!isAdminPreview && (
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOrderDecision(order.id, "ACCEPT")}
+                                  className="flex-1 bg-[#286647] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                >
+                                  {v.acceptRequest}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOrderDecision(order.id, "REJECT")}
+                                  className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                >
+                                  {v.reject}
+                                </button>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
                     </div>
                   )}
                 </section>
+
+                {/* Complete Ordering Details, Customer Contact, Payment & Kitchen Queue */}
+                <VendorOrderDetailsSection
+                  orders={orders}
+                  v={v}
+                  readOnly={isAdminPreview}
+                  orderFilter={orderFilter}
+                  onChangeFilter={setOrderFilter}
+                  onOrderDecision={handleOrderDecision}
+                  onOrderStage={handleOrderStage}
+                />
 
                 {/* Full Shop Profile Editor + Menu CRUD (with Image Upload!) */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
@@ -1338,11 +1389,10 @@ export default function VendorDashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleToggleDish(item.id, item.isAvailable)}
-                                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                                      item.isAvailable
-                                        ? "bg-[#e8f1e7] text-[#286647]"
-                                        : "bg-[#fdf2f0] text-[#b9493f]"
-                                    }`}
+                                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${item.isAvailable
+                                      ? "bg-[#e8f1e7] text-[#286647]"
+                                      : "bg-[#fdf2f0] text-[#b9493f]"
+                                      }`}
                                   >
                                     {item.isAvailable ? v.available : v.paused}
                                   </button>
@@ -1523,11 +1573,10 @@ export default function VendorDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() => handleToggleAd(ad.id, ad.isActive)}
-                                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                                        ad.isActive
-                                          ? "bg-[#e8f1e7] text-[#286647]"
-                                          : "bg-[#f3f5ef] text-[#738078]"
-                                      }`}
+                                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${ad.isActive
+                                        ? "bg-[#e8f1e7] text-[#286647]"
+                                        : "bg-[#f3f5ef] text-[#738078]"
+                                        }`}
                                     >
                                       {ad.isActive ? v.active : v.paused}
                                     </button>
@@ -1587,53 +1636,79 @@ export default function VendorDashboardPage() {
                       </form>
                     </section>
 
-                    <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5">
-                      <h2 className="font-playfair font-bold text-[22px] mb-3">
-                        {v.dineInQueueTitle} ({activePaidOrders.length})
-                      </h2>
-                      {activePaidOrders.length === 0 ? (
-                        <p className="text-[#738078] text-[14px]">{v.noActivePaidOrders}</p>
-                      ) : (
-                        <div className="space-y-3">
-                          {activePaidOrders.map((order) => (
-                            <div
-                              key={order.id}
-                              className="p-3.5 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-2"
-                            >
-                              <div className="flex justify-between items-center">
-                                <div>
-                                  <b>{order.orderCode}</b> · {order.arrivalWindow}
-                                  <div className="text-[12px] text-[#738078]">
-                                    {order.items.map((i) => `${i.quantity}× ${i.name}`).join(", ")} · ₹
-                                    {order.totalAmount}
-                                  </div>
-                                </div>
-                                <span className="px-2.5 py-1 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold">
-                                  {order.status}
-                                </span>
-                              </div>
+                    {/* Customer Honest Reviews (1–5 ★) Section */}
+                    <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
+                      <div className="flex flex-wrap justify-between items-center gap-2">
+                        <div>
+                          <h2 className="font-playfair font-bold text-[22px] m-0">
+                            {v.customerReviewsTitle} ({activeKhanawal.reviews?.length || 0})
+                          </h2>
+                          <p className="text-[12.5px] text-[#738078] m-0">{v.customerReviewsDesc}</p>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[12px] font-bold">
+                          ★ {activeKhanawal.rating} / 5 ({activeKhanawal.reviewCount})
+                        </span>
+                      </div>
 
-                              {order.paymentStatus === "PAID" && (
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                  {(["PREPARING", "READY", "SERVED"] as const).map((stage) => (
-                                    <button
-                                      key={stage}
-                                      type="button"
-                                      disabled={order.status === stage}
-                                      onClick={() => handleOrderStage(order.id, stage)}
-                                      className={`px-3 py-1.5 rounded-[8px] text-[12px] font-bold cursor-pointer ${
-                                        order.status === stage
-                                          ? "bg-[#286647] text-white"
-                                          : "bg-white border border-[#b7cfb8] text-[#286647] hover:bg-[#f0f6ed]"
-                                      }`}
-                                    >
-                                      {v.markPrefix} {translateStage(stage)}
-                                    </button>
-                                  ))}
+                      {!activeKhanawal.reviews || activeKhanawal.reviews.length === 0 ? (
+                        <p className="text-[13.5px] text-[#738078] m-0">{v.noCustomerReviews}</p>
+                      ) : (
+                        <div className="space-y-2.5 max-h-[420px] overflow-auto pr-1">
+                          {activeKhanawal.reviews.map((rev) => {
+                            const stars = Math.min(5, Math.max(1, Math.round(rev.rating || 5)));
+                            let tags: string[] = [];
+                            try {
+                              tags = JSON.parse(rev.tagsJson || "[]");
+                            } catch {
+                              tags = [];
+                            }
+                            return (
+                              <div
+                                key={rev.id}
+                                className="p-3.5 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-1.5"
+                              >
+                                <div className="flex flex-wrap justify-between items-center gap-2 text-[13px]">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <b>{rev.authorName}</b>
+                                    {rev.isVerifiedDineIn && (
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
+                                        {v.verifiedDineInBadge}
+                                      </span>
+                                    )}
+                                    {rev.createdAt && (
+                                      <span className="text-[11px] text-[#738078]">
+                                        ·{" "}
+                                        {new Date(rev.createdAt).toLocaleDateString("en-IN", {
+                                          day: "numeric",
+                                          month: "short",
+                                          year: "numeric",
+                                        })}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[11.5px] font-bold">
+                                    {"★".repeat(stars)}
+                                    {"☆".repeat(5 - stars)} ({rev.rating}/5)
+                                  </span>
                                 </div>
-                              )}
-                            </div>
-                          ))}
+                                <p className="text-[13px] text-[#35423a] m-0 leading-[1.5]">
+                                  {rev.comment}
+                                </p>
+                                {tags.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                    {tags.map((tag) => (
+                                      <span
+                                        key={tag}
+                                        className="text-[10px] px-2 py-0.5 rounded-full bg-[#f2f5ec] text-[#687a4c] font-semibold"
+                                      >
+                                        {tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
                     </section>

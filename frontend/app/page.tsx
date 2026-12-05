@@ -8,12 +8,11 @@ import AdCarousel from "@/components/AdCarousel";
 import HowItWorksRoad from "@/components/HowItWorksRoad";
 import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
-import OrderTrackerModal from "@/components/OrderTrackerModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { TRANSLATIONS, usePersistedLang } from "@/lib/i18n";
 import { HOME_EXTRA_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
-import { AdCampaign, CityItem, Khanawal, Order, User } from "@/lib/types";
+import { AdCampaign, CityItem, Khanawal, User } from "@/lib/types";
 import { FALLBACK_CITIES, useCities } from "@/lib/useCities";
 
 function approxMetersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
@@ -60,7 +59,6 @@ export default function HomePage() {
   const [authMode, setAuthMode] = useState<AuthMode>("LOGIN");
   const [authLockRole, setAuthLockRole] = useState(true);
   const [authAllowedRoles, setAuthAllowedRoles] = useState<AuthRole[] | undefined>(undefined);
-  const [ordersOpen, setOrdersOpen] = useState(false);
 
   function openAuth(
     role: AuthRole,
@@ -74,8 +72,6 @@ export default function HomePage() {
     setAuthAllowedRoles(allowed);
     setLoginOpen(true);
   }
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [activeOrderId] = useState<string | null>(null);
 
   const t = TRANSLATIONS[lang];
   const h = HOME_EXTRA_I18N[lang];
@@ -146,31 +142,17 @@ export default function HomePage() {
     }
   }, [city, mealFilter, debouncedQuery, radiusKm, sortBy, userCoords]);
 
-  const loadMyOrders = useCallback(async () => {
-    if (!getStoredToken()) {
-      setOrders([]);
-      return;
-    }
-    try {
-      const res = await apiFetch<{ orders: Order[] }>("/api/orders/mine");
-      setOrders(res.orders);
-    } catch {
-      // Ignore if token expired
-    }
-  }, []);
-
   useEffect(() => {
     if (getStoredToken()) {
       apiFetch<{ user: User }>("/api/auth/me")
         .then((res) => {
           setUser(res.user);
-          loadMyOrders();
         })
         .catch(() => {
           clearStoredAuth();
         });
     }
-  }, [loadMyOrders]);
+  }, []);
 
   useEffect(() => {
     loadKhanawals();
@@ -257,7 +239,6 @@ export default function HomePage() {
   function handleLogout() {
     clearStoredAuth();
     setUser(null);
-    setOrders([]);
   }
 
   return (
@@ -266,12 +247,7 @@ export default function HomePage() {
         lang={lang}
         onChangeLang={setLang}
         user={user}
-        orderCount={orders.length}
         onOpenLogin={() => openAuth("CUSTOMER", "LOGIN", true)}
-        onOpenOrders={() => {
-          loadMyOrders();
-          setOrdersOpen(true);
-        }}
         onLogout={handleLogout}
       />
 
@@ -354,11 +330,10 @@ export default function HomePage() {
                   key={c.id}
                   type="button"
                   onClick={() => handleCitySelect(c.name)}
-                  className={`rounded-full px-4 py-2 text-[13px] whitespace-nowrap font-semibold cursor-pointer transition ${
-                    city === c.name
-                      ? "bg-[#286647] text-white shadow-[0_6px_16px_rgba(40,102,71,0.24)]"
-                      : "border border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8] hover:bg-white"
-                  }`}
+                  className={`rounded-full px-4 py-2 text-[13px] whitespace-nowrap font-semibold cursor-pointer transition ${city === c.name
+                    ? "bg-[#286647] text-white shadow-[0_6px_16px_rgba(40,102,71,0.24)]"
+                    : "border border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8] hover:bg-white"
+                    }`}
                 >
                   {tr(c.name)}
                 </button>
@@ -447,11 +422,10 @@ export default function HomePage() {
                     key={r}
                     type="button"
                     onClick={() => setRadiusKm(r)}
-                    className={`px-3 py-1 rounded-full border text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${
-                      radiusKm === r
-                        ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
-                        : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8]"
-                    }`}
+                    className={`px-3 py-1 rounded-full border text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${radiusKm === r
+                      ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
+                      : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8]"
+                      }`}
                   >
                     {r} {h.kmUnit}
                   </button>
@@ -476,11 +450,10 @@ export default function HomePage() {
                     key={option.value}
                     type="button"
                     onClick={() => setMealFilter(option.value)}
-                    className={`rounded-full px-3 sm:px-3.5 py-1 text-[12px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer transition ${
-                      mealFilter === option.value
-                        ? "bg-white text-[#286647] shadow-sm"
-                        : "bg-transparent text-[#55645a] hover:text-[#202b24]"
-                    }`}
+                    className={`rounded-full px-3 sm:px-3.5 py-1 text-[12px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer transition ${mealFilter === option.value
+                      ? "bg-white text-[#286647] shadow-sm"
+                      : "bg-transparent text-[#55645a] hover:text-[#202b24]"
+                      }`}
                   >
                     {option.label}
                   </button>
@@ -557,8 +530,8 @@ export default function HomePage() {
                 {loadingList
                   ? h.loadingKitchens
                   : fallbackApplied
-                  ? `0 ${h.within} ${radiusKm} ${h.kmUnit} · ${nearestFallback.length}`
-                  : `${khanawals.length} ${h.khanawalsNearby}`}
+                    ? `0 ${h.within} ${radiusKm} ${h.kmUnit} · ${nearestFallback.length}`
+                    : `${khanawals.length} ${h.khanawalsNearby}`}
               </strong>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#e8f1e7] text-[#286647]">
                 {h.liveVerified}
@@ -630,11 +603,10 @@ export default function HomePage() {
                   onMouseEnter={() => setHoveredId(v.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => router.push(`/khanawal/${v.slug}`)}
-                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[104px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2 rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${
-                    hoveredId === v.id
-                      ? "bg-[#f4f9f2] border border-[#286647] shadow-[0_14px_30px_-10px_rgba(40,102,71,0.18)]"
-                      : "bg-white border border-[#e5eae0] hover:border-[#9ec2a5]"
-                  }`}
+                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[104px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2 rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${hoveredId === v.id
+                    ? "bg-[#f4f9f2] border border-[#286647] shadow-[0_14px_30px_-10px_rgba(40,102,71,0.18)]"
+                    : "bg-white border border-[#e5eae0] hover:border-[#9ec2a5]"
+                    }`}
                 >
                   <div className="h-[148px] max-[850px]:h-[135px] max-[520px]:h-[126px] rounded-[14px] overflow-hidden relative">
                     <img
@@ -643,13 +615,12 @@ export default function HomePage() {
                       className="w-full h-full object-cover"
                     />
                     <span
-                      className={`absolute top-2 left-2 rounded-full bg-white/95 backdrop-blur-xs px-2.5 py-1 text-[10px] font-bold shadow-xs ${
-                        v.kind === "nonveg"
-                          ? "text-[#b9493f]"
-                          : v.kind === "both"
+                      className={`absolute top-2 left-2 rounded-full bg-white/95 backdrop-blur-xs px-2.5 py-1 text-[10px] font-bold shadow-xs ${v.kind === "nonveg"
+                        ? "text-[#b9493f]"
+                        : v.kind === "both"
                           ? "text-[#9c6318]"
                           : "text-[#286647]"
-                      }`}
+                        }`}
                     >
                       {localizeKindLabel(v.kind, lang, v.typeLabel)}
                     </span>
@@ -764,16 +735,7 @@ export default function HomePage() {
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);
           setLoginOpen(false);
-          loadMyOrders();
         }}
-      />
-
-      <OrderTrackerModal
-        open={ordersOpen}
-        orders={orders}
-        activeOrderId={activeOrderId}
-        onClose={() => setOrdersOpen(false)}
-        onRefreshOrders={loadMyOrders}
       />
     </div>
   );

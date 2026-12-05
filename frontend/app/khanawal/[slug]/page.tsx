@@ -6,7 +6,6 @@ import { useParams } from "next/navigation";
 import Header from "@/components/Header";
 import KitchenMediaCarousel from "@/components/KitchenMediaCarousel";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
-import OrderTrackerModal from "@/components/OrderTrackerModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { DETAIL_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
@@ -34,50 +33,52 @@ function KhanawalProfileContent() {
   const [customizationNote, setCustomizationNote] = useState("");
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const [orderSuccessMsg, setOrderSuccessMsg] = useState("");
 
   // Review form
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewerName, setReviewerName] = useState("");
   const [emojiSentiment, setEmojiSentiment] = useState<"BAD" | "GOOD" | "VERY_GOOD">("VERY_GOOD");
   const [reviewComment, setReviewComment] = useState("");
   const [reviewTags, setReviewTags] = useState("Homely, Fresh");
   const [reviewVideoUrl, setReviewVideoUrl] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSuccess, setReviewSuccess] = useState("");
+  const [reviewError, setReviewError] = useState("");
 
   // Modals
   const [loginOpen, setLoginOpen] = useState(false);
   const [authRole, setAuthRole] = useState<AuthRole>("CUSTOMER");
   const [authMode, setAuthMode] = useState<AuthMode>("LOGIN");
-  const [ordersOpen, setOrdersOpen] = useState(false);
 
   function openAuth(role: AuthRole, mode: AuthMode) {
     setAuthRole(role);
     setAuthMode(mode);
     setLoginOpen(true);
   }
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
   const d = DETAIL_I18N[lang];
   const tr = useAutoTranslate(
     lang,
     detail
       ? [
-          detail.name,
-          detail.area,
-          detail.badgeTag,
-          detail.description,
-          detail.todaysSpecial,
-          detail.address,
-          ...detail.menuItems.flatMap((m) => [m.name, m.category]),
-          ...detail.reviews.flatMap((r) => {
-            let tags: string[] = [];
-            try {
-              tags = JSON.parse(r.tagsJson || "[]");
-            } catch {
-              tags = [];
-            }
-            return [r.comment, ...tags];
-          }),
-        ]
+        detail.name,
+        detail.area,
+        detail.badgeTag,
+        detail.description,
+        detail.todaysSpecial,
+        detail.address,
+        ...detail.menuItems.flatMap((m) => [m.name, m.category]),
+        ...detail.reviews.flatMap((r) => {
+          let tags: string[] = [];
+          try {
+            tags = JSON.parse(r.tagsJson || "[]");
+          } catch {
+            tags = [];
+          }
+          return [r.comment, ...tags];
+        }),
+      ]
       : []
   );
 
@@ -95,29 +96,15 @@ function KhanawalProfileContent() {
     }
   }, [slug]);
 
-  const loadMyOrders = useCallback(async () => {
-    if (!getStoredToken()) {
-      setOrders([]);
-      return;
-    }
-    try {
-      const res = await apiFetch<{ orders: Order[] }>("/api/orders/mine");
-      setOrders(res.orders);
-    } catch {
-      // Ignore expired token
-    }
-  }, []);
-
   useEffect(() => {
     if (getStoredToken()) {
       apiFetch<{ user: User }>("/api/auth/me")
         .then((res) => {
           setUser(res.user);
-          loadMyOrders();
         })
         .catch(() => clearStoredAuth());
     }
-  }, [loadMyOrders]);
+  }, []);
 
   useEffect(() => {
     loadDetail();
@@ -150,6 +137,7 @@ function KhanawalProfileContent() {
       return;
     }
     setOrderError("");
+    setOrderSuccessMsg("");
     setSubmittingOrder(true);
     try {
       const items = Object.entries(basket).map(([menuItemId, quantity]) => ({
@@ -166,9 +154,9 @@ function KhanawalProfileContent() {
           items,
         }),
       });
-      await loadMyOrders();
-      setActiveOrderId(res.order.id);
-      setOrdersOpen(true);
+      setOrderSuccessMsg(
+        `Request ${res.order.orderCode} sent to ${detail.name}!`
+      );
       setBasket({});
     } catch (err: unknown) {
       setOrderError(err instanceof Error ? err.message : "Could not send request.");
@@ -181,14 +169,17 @@ function KhanawalProfileContent() {
     e.preventDefault();
     if (!detail || !reviewComment.trim()) return;
     setSubmittingReview(true);
+    setReviewError("");
+    setReviewSuccess("");
     try {
       await apiFetch("/api/reviews", {
         method: "POST",
         body: JSON.stringify({
           khanawalId: detail.id,
+          authorName: user?.name || reviewerName.trim() || "Guest Diner",
           emojiSentiment,
-          rating: emojiSentiment === "VERY_GOOD" ? 5 : emojiSentiment === "GOOD" ? 4 : 2,
-          comment: reviewComment,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
           tags: reviewTags
             .split(",")
             .map((s) => s.trim())
@@ -197,9 +188,15 @@ function KhanawalProfileContent() {
         }),
       });
       setReviewComment("");
+      setReviewerName("");
       setReviewVideoUrl("");
+      setReviewRating(5);
+      setEmojiSentiment("VERY_GOOD");
       setShowReviewForm(false);
+      setReviewSuccess(d.reviewPostedToast);
       await loadDetail();
+    } catch (err: unknown) {
+      setReviewError(err instanceof Error ? err.message : "Could not post review.");
     } finally {
       setSubmittingReview(false);
     }
@@ -211,21 +208,15 @@ function KhanawalProfileContent() {
         lang={lang}
         onChangeLang={setLang}
         user={user}
-        orderCount={orders.length}
         onOpenLogin={() => openAuth("CUSTOMER", "LOGIN")}
-        onOpenOrders={() => {
-          loadMyOrders();
-          setOrdersOpen(true);
-        }}
         onLogout={() => {
           clearStoredAuth();
           setUser(null);
-          setOrders([]);
         }}
       />
 
-      <main className="max-w-[1240px] mx-auto px-7 max-[520px]:px-4 py-7">
-        <div className="mb-5">
+      <main className="w-full px-3 sm:px-5 py-5">
+        <div className="mb-3">
           <Link
             href="/"
             className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#286647] hover:underline"
@@ -250,7 +241,7 @@ function KhanawalProfileContent() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-8">
+          <div className="space-y-6">
             {/* Hero Profile Card */}
             <section className="bg-white border border-[#e7e9e2] rounded-[24px] overflow-hidden shadow-[0_16px_45px_#25382a12]">
               <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
@@ -263,7 +254,7 @@ function KhanawalProfileContent() {
                   reviews={detail.reviews}
                 />
 
-                <div className="p-6 sm:p-8 flex flex-col justify-between">
+                <div className="p-5 sm:p-7 flex flex-col justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <span className="text-[#286647] text-[12px] font-bold tracking-[1.6px] uppercase">
@@ -363,10 +354,10 @@ function KhanawalProfileContent() {
             </section>
 
             {/* Menu + Reviews + Sticky Advance Request Panel */}
-            <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-7 items-start">
-              <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.75fr] gap-5 items-start">
+              <div className="space-y-5">
                 {/* Today's Menu */}
-                <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6">
+                <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-5 sm:p-6">
                   <div className="flex justify-between items-center mb-3">
                     <div>
                       <h2 className="font-playfair font-bold text-[26px] m-0">{d.todaysMenu}</h2>
@@ -436,29 +427,61 @@ function KhanawalProfileContent() {
                   </div>
                 </section>
 
-                {/* Diner Feedback, Emoji Ratings & Review Videos */}
-                <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6">
+                {/* Diner Feedback, 1-5 Star Ratings & Review Videos */}
+                <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-5 sm:p-6">
                   <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                     <div>
-                      <h2 className="font-playfair font-bold text-[24px] m-0">
-                        {d.dinerFeedbackTitle}
-                      </h2>
-                      {detail.emojiCounts && (
-                        <div className="flex flex-wrap items-center gap-4 text-[13px] text-[#536058] mt-1.5">
-                          <span>{d.veryGood}: {detail.emojiCounts.VERY_GOOD}</span>
-                          <span>{d.good}: {detail.emojiCounts.GOOD}</span>
-                          <span>{d.bad}: {detail.emojiCounts.BAD}</span>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h2 className="font-playfair font-bold text-[24px] m-0">
+                          {d.dinerFeedbackTitle}
+                        </h2>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[12px] font-bold">
+                          ★ {detail.rating} / 5 ({detail.reviews.length})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-[#536058] mt-1.5">
+                        {[5, 4, 3, 2, 1].map((star) => (
+                          <span
+                            key={star}
+                            className="px-2 py-0.5 rounded-full bg-[#f6f8f4] border border-[#e5eae0] font-semibold"
+                          >
+                            {star}★: {detail.starCounts?.[String(star)] ?? detail.reviews.filter((r) => Math.round(r.rating) === star).length}
+                          </span>
+                        ))}
+                        {detail.emojiCounts && (
+                          <>
+                            <span>·</span>
+                            <span>{d.veryGood}: {detail.emojiCounts.VERY_GOOD}</span>
+                            <span>{d.good}: {detail.emojiCounts.GOOD}</span>
+                            <span>{d.bad}: {detail.emojiCounts.BAD}</span>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setShowReviewForm((v) => !v)}
+                      onClick={() => {
+                        setShowReviewForm((v) => !v);
+                        setReviewError("");
+                      }}
                       className="px-3.5 py-2 rounded-[10px] border border-[#b7cfb8] text-[13px] font-semibold text-[#286647] hover:bg-[#f0f6ed] cursor-pointer"
                     >
                       {showReviewForm ? d.cancel : d.shareEmojiFeedback}
                     </button>
                   </div>
+
+                  {reviewSuccess && (
+                    <div className="mb-4 p-3 rounded-[12px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold flex justify-between items-center gap-2">
+                      <span>✓ {reviewSuccess}</span>
+                      <button
+                        type="button"
+                        onClick={() => setReviewSuccess("")}
+                        className="cursor-pointer font-bold"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
 
                   {showReviewForm && (
                     <form
@@ -468,24 +491,85 @@ function KhanawalProfileContent() {
                       <div className="text-[13px] font-semibold">
                         {d.howWasMeal}
                       </div>
+
+                      {reviewError && (
+                        <div className="p-2.5 rounded-[9px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[12.5px]">
+                          {reviewError}
+                        </div>
+                      )}
+
+                      {/* 1 to 5 Star Interactive Rating Picker */}
+                      <div className="bg-white border border-[#e7e9e2] rounded-[12px] p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[12.5px] font-bold text-[#202b24]">
+                            {d.rateLabel}
+                          </span>
+                          <span className="text-[12.5px] font-bold text-[#9b6a09] bg-[#fef7e6] px-2.5 py-0.5 rounded-full">
+                            {d.ratingWords[reviewRating - 1]}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-2">
+                          {([1, 2, 3, 4, 5] as const).map((star) => {
+                            const selected = reviewRating >= star;
+                            return (
+                              <button
+                                key={star}
+                                type="button"
+                                onClick={() => {
+                                  setReviewRating(star);
+                                  setEmojiSentiment(
+                                    star >= 5 ? "VERY_GOOD" : star >= 3 ? "GOOD" : "BAD"
+                                  );
+                                }}
+                                className={`py-2 px-2 rounded-[10px] border text-[14px] font-bold cursor-pointer transition flex items-center justify-center gap-1 ${
+                                  reviewRating === star
+                                    ? "border-[#286647] bg-[#e8f1e7] text-[#286647] ring-1 ring-[#286647]"
+                                    : selected
+                                    ? "border-[#f0cf7d] bg-[#fff9e9] text-[#b57a09]"
+                                    : "border-[#e7e9e2] bg-white text-[#738078] hover:border-[#286647]"
+                                }`}
+                              >
+                                <span className={selected ? "text-[#e59d12]" : "text-[#b6bdb7]"}>★</span>
+                                <span>{star}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
                       <div className="flex gap-2">
                         {EMOJI_OPTIONS.map((opt) => (
                           <button
                             key={opt.key}
                             type="button"
-                            onClick={() => setEmojiSentiment(opt.key)}
-                            className={`flex-1 py-2 px-3 rounded-[10px] border text-[13px] font-semibold cursor-pointer ${
-                              emojiSentiment === opt.key
-                                ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
-                                : "border-[#e7e9e2] bg-white text-[#536058]"
-                            }`}
+                            onClick={() => {
+                              setEmojiSentiment(opt.key);
+                              if (opt.key === "VERY_GOOD" && reviewRating < 5) setReviewRating(5);
+                              if (opt.key === "GOOD" && (reviewRating < 3 || reviewRating > 4)) setReviewRating(4);
+                              if (opt.key === "BAD" && reviewRating > 2) setReviewRating(2);
+                            }}
+                            className={`flex-1 py-2 px-3 rounded-[10px] border text-[13px] font-semibold cursor-pointer ${emojiSentiment === opt.key
+                              ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
+                              : "border-[#e7e9e2] bg-white text-[#536058]"
+                              }`}
                           >
                             {opt.key === "VERY_GOOD" ? d.veryGood : opt.key === "GOOD" ? d.good : d.bad}
                           </button>
                         ))}
                       </div>
-                      <input
+
+                      {!user?.name && (
+                        <input
+                          value={reviewerName}
+                          onChange={(e) => setReviewerName(e.target.value)}
+                          placeholder={d.yourNamePlaceholder}
+                          className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
+                        />
+                      )}
+
+                      <textarea
                         required
+                        rows={2}
                         value={reviewComment}
                         onChange={(e) => setReviewComment(e.target.value)}
                         placeholder={d.reviewPlaceholder}
@@ -508,7 +592,7 @@ function KhanawalProfileContent() {
                       <button
                         type="submit"
                         disabled={submittingReview}
-                        className="bg-[#286647] text-white rounded-[9px] px-4 py-2 text-[13px] font-bold cursor-pointer"
+                        className="bg-[#286647] text-white rounded-[9px] px-4 py-2 text-[13px] font-bold cursor-pointer disabled:opacity-60"
                       >
                         {submittingReview ? d.posting : d.submitFeedback}
                       </button>
@@ -532,25 +616,48 @@ function KhanawalProfileContent() {
                           rev.emojiSentiment === "VERY_GOOD"
                             ? "🤩"
                             : rev.emojiSentiment === "GOOD"
-                            ? "🙂"
-                            : "😞";
+                              ? "🙂"
+                              : "😞";
+                        const filledStars = Math.min(5, Math.max(1, Math.round(rev.rating || 5)));
                         return (
                           <div
                             key={rev.id}
                             className="p-4 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9]"
                           >
-                            <div className="flex justify-between items-center text-[14px]">
-                              <b>
-                                {emoji} {rev.authorName}{" "}
+                            <div className="flex flex-wrap justify-between items-center gap-2 text-[14px]">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <b>
+                                  {emoji} {rev.authorName}
+                                </b>
                                 {rev.isVerifiedDineIn && (
-                                  <span className="text-[10px] ml-1.5 px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647]">
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
                                     {d.verifiedDineIn}
                                   </span>
                                 )}
-                              </b>
-                              <span className="text-[#5d694f] font-bold">★ {rev.rating}</span>
+                                {rev.createdAt && (
+                                  <span className="text-[11px] text-[#738078]">
+                                    ·{" "}
+                                    {new Date(rev.createdAt).toLocaleDateString("en-IN", {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[12px] font-bold">
+                                <span>{"★".repeat(filledStars)}{"☆".repeat(5 - filledStars)}</span>
+                                <span>{rev.rating}/5</span>
+                              </div>
                             </div>
-                            <p className="text-[13px] text-[#536058] mt-1.5 mb-2">{tr(rev.comment)}</p>
+                            <p className="text-[13.5px] text-[#35423a] mt-2 mb-2 leading-[1.5]">{tr(rev.comment)}</p>
+                            {rev.videoUrl && (
+                              <video
+                                src={rev.videoUrl}
+                                controls
+                                className="w-full max-h-[240px] rounded-[12px] bg-black mb-2"
+                              />
+                            )}
                             {tags.length > 0 && (
                               <div className="flex flex-wrap gap-1.5">
                                 {tags.map((tag) => (
@@ -572,7 +679,7 @@ function KhanawalProfileContent() {
               </div>
 
               {/* Sticky Right Column: Advance Dine-In Request Card */}
-              <aside className="bg-white border border-[#e7e9e2] rounded-[22px] p-6 shadow-[0_16px_45px_#25382a12] lg:sticky lg:top-24 space-y-4">
+              <aside className="bg-white border border-[#e7e9e2] rounded-[22px] p-5 sm:p-6 shadow-[0_16px_45px_#25382a12] lg:sticky lg:top-24 space-y-4">
                 <div>
                   <div className="text-[#286647] text-[11px] font-bold tracking-[1.6px] uppercase">
                     {d.optionalAdvanceRequest}
@@ -641,6 +748,12 @@ function KhanawalProfileContent() {
                   </div>
                 )}
 
+                {orderSuccessMsg && (
+                  <div className="p-2.5 rounded-[10px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold">
+                    ✓ {orderSuccessMsg}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   disabled={submittingOrder}
@@ -650,8 +763,8 @@ function KhanawalProfileContent() {
                   {submittingOrder
                     ? d.sendingRequest
                     : user
-                    ? d.requestOrderNoCharge
-                    : d.loginAndRequest}
+                      ? d.requestOrderNoCharge
+                      : d.loginAndRequest}
                 </button>
 
                 <div className="text-center text-[12px] text-[#738078]">
@@ -673,16 +786,7 @@ function KhanawalProfileContent() {
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);
           setLoginOpen(false);
-          loadMyOrders();
         }}
-      />
-
-      <OrderTrackerModal
-        open={ordersOpen}
-        orders={orders}
-        activeOrderId={activeOrderId}
-        onClose={() => setOrdersOpen(false)}
-        onRefreshOrders={loadMyOrders}
       />
     </div>
   );

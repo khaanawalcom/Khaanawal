@@ -83,6 +83,7 @@ export interface Khanawal {
   adminTagsJson: string;
   isCallOrderEnabled: boolean;
   emojiCounts?: { BAD: number; GOOD: number; VERY_GOOD: number };
+  starCounts?: Record<string, number>;
   menuItems: MenuItem[];
   reviews: Review[];
   adCampaigns?: {
@@ -113,9 +114,14 @@ export interface Order {
   paymentStatus: string;
   paymentRef?: string | null;
   expiresAt?: string | null;
+  acceptedAt?: string | null;
+  paidAt?: string | null;
+  preparedAt?: string | null;
+  readyAt?: string | null;
+  servedAt?: string | null;
   createdAt: string;
   items: OrderItem[];
-  customer?: { name?: string | null; phone: string };
+  customer?: { name?: string | null; phone: string; email?: string | null };
   khanawal?: {
     id: string;
     slug: string;

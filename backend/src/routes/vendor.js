@@ -222,18 +222,24 @@ router.post('/enroll', optionalAuth, async (req, res) => {
   }
 });
 
-// GET /api/vendor/dashboard -> Scoped ONLY to the logged-in VENDOR's own shops
-router.get('/dashboard', requireRole('VENDOR'), async (req, res) => {
+// GET /api/vendor/dashboard -> Scoped to logged-in VENDOR's own shops, or any requested shop when ADMIN inspects
+router.get('/dashboard', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
     const { khanawalId } = req.query;
-    const myKhanawals = await prisma.orm.public.Khanawal
-      .select('id', 'slug', 'name', 'city', 'status')
-      .where({ ownerId: req.user.id })
-      .orderBy((k) => k.createdAt.asc())
-      .all();
+    const isAdmin = req.user.role === 'ADMIN';
+    const myKhanawals = await (
+      isAdmin
+        ? prisma.orm.public.Khanawal
+            .select('id', 'slug', 'name', 'city', 'status')
+            .orderBy((k) => k.name.asc())
+        : prisma.orm.public.Khanawal
+            .select('id', 'slug', 'name', 'city', 'status')
+            .where({ ownerId: req.user.id })
+            .orderBy((k) => k.createdAt.asc())
+    ).all();
 
     if (myKhanawals.length === 0) {
-      return res.json({ khanawals: [], activeKhanawal: null, orders: [] });
+      return res.json({ khanawals: [], activeKhanawal: null, orders: [], isAdminPreview: isAdmin });
     }
 
     const requested = khanawalId
@@ -250,11 +256,11 @@ router.get('/dashboard', requireRole('VENDOR'), async (req, res) => {
     const orders = await prisma.orm.public.Order
       .where({ khanawalId: target.id })
       .include('items')
-      .include('customer', (c) => c.select('name', 'phone'))
+      .include('customer', (c) => c.select('name', 'phone', 'email'))
       .orderBy((o) => o.createdAt.desc())
       .all();
 
-    res.json({ khanawals: myKhanawals, activeKhanawal: target, orders });
+    res.json({ khanawals: myKhanawals, activeKhanawal: target, orders, isAdminPreview: isAdmin });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -464,7 +470,7 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
 
     const updated = await prisma.orm.public.Order
       .include('items')
-      .include('customer', (c) => c.select('name', 'phone'))
+      .include('customer', (c) => c.select('name', 'phone', 'email'))
       .first({ id: order.id });
 
     await logAudit({
@@ -515,7 +521,7 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
 
     const updated = await prisma.orm.public.Order
       .include('items')
-      .include('customer', (c) => c.select('name', 'phone'))
+      .include('customer', (c) => c.select('name', 'phone', 'email'))
       .first({ id: order.id });
 
     await logAudit({

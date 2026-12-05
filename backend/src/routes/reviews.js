@@ -4,34 +4,50 @@ const { optionalAuth, logAudit } = require('../middleware/auth');
 
 const router = express.Router();
 
-// POST /api/reviews -> Submit Emoji feedback (BAD | GOOD | VERY_GOOD), rating, tags, optional review video URL
+// POST /api/reviews -> Submit 1-to-5 star honest review + emoji sentiment, tags, optional review video URL
 router.post('/', optionalAuth, async (req, res) => {
   try {
     const {
       khanawalId,
       orderId = null,
-      authorName = 'Verified Diner',
-      emojiSentiment = 'VERY_GOOD',
-      rating = 5,
+      authorName = '',
+      emojiSentiment,
+      rating,
       comment,
       tags = [],
       videoUrl = '',
     } = req.body;
 
-    if (!khanawalId || !comment) {
-      return res.status(400).json({ error: 'Khanaval ID and comment are required.' });
+    if (!khanawalId || !String(comment || '').trim()) {
+      return res.status(400).json({ error: 'Khanaval ID and honest review comment are required.' });
     }
 
     const sentimentMap = { BAD: 2, GOOD: 4, VERY_GOOD: 5 };
-    const finalRating = parseInt(rating, 10) || sentimentMap[emojiSentiment] || 5;
+    const parsedRating = Number(rating);
+    const finalRating =
+      Number.isFinite(parsedRating) && parsedRating >= 1 && parsedRating <= 5
+        ? Math.round(parsedRating)
+        : sentimentMap[emojiSentiment] || 5;
+
+    const validSentiments = ['BAD', 'GOOD', 'VERY_GOOD'];
+    const finalSentiment = validSentiments.includes(emojiSentiment)
+      ? emojiSentiment
+      : finalRating >= 5
+      ? 'VERY_GOOD'
+      : finalRating >= 3
+      ? 'GOOD'
+      : 'BAD';
+
+    const cleanAuthor =
+      req.user?.name?.trim() || String(authorName || '').trim() || 'Guest Diner';
 
     const review = await prisma.orm.public.Review.create({
       khanawalId,
       customerId: req.user?.id || null,
       orderId: orderId || null,
-      authorName: req.user?.name || authorName,
-      emojiSentiment,
-      rating: Math.min(5, Math.max(1, finalRating)),
+      authorName: cleanAuthor,
+      emojiSentiment: finalSentiment,
+      rating: finalRating,
       comment: String(comment).trim(),
       tagsJson: JSON.stringify(Array.isArray(tags) ? tags : []),
       videoUrl: videoUrl ? String(videoUrl).trim() : null,
@@ -39,7 +55,7 @@ router.post('/', optionalAuth, async (req, res) => {
       moderationStatus: 'APPROVED',
     });
 
-    // Recalculate Khanawal average rating
+    // Recalculate accurate Khanaval average rating & reviewCount from approved reviews
     const approvedReviews = await prisma.orm.public.Review
       .select('rating')
       .where({ khanawalId, moderationStatus: 'APPROVED' })
@@ -59,7 +75,7 @@ router.post('/', optionalAuth, async (req, res) => {
       action: 'REVIEW_SUBMITTED',
       entityType: 'REVIEW',
       entityId: review.id,
-      details: { khanawalId, emojiSentiment, hasVideo: Boolean(videoUrl) },
+      details: { khanawalId, rating: finalRating, emojiSentiment: finalSentiment, hasVideo: Boolean(videoUrl) },
     });
 
     res.status(201).json({ review });
