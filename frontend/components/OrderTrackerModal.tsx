@@ -59,7 +59,7 @@ export default function OrderTrackerModal({
     try {
       await apiFetch(`/api/orders/${orderId}/pay`, { method: "POST" });
       await onRefreshOrders();
-      setFeedbackMsg("Payment confirmed! Head to the Khanawal for your freshly prepared meal.");
+      setFeedbackMsg("Payment confirmed! Head to the Khanaval for your freshly prepared meal.");
     } catch (err: unknown) {
       setFeedbackMsg(err instanceof Error ? err.message : "Payment error");
     } finally {
@@ -116,7 +116,7 @@ export default function OrderTrackerModal({
 
         {orders.length === 0 ? (
           <div className="p-6 text-center text-[#738078] bg-[#f8f8f1] rounded-[14px]">
-            No advance dine-in requests yet. Pick a Khanawal to request a meal or visit directly!
+            No advance dine-in requests yet. Pick a Khanaval to request a meal or visit directly!
           </div>
         ) : (
           <>
@@ -186,7 +186,7 @@ export default function OrderTrackerModal({
                     </div>
                   ) : (
                     <div className="mt-3 p-3 rounded-[10px] bg-[#fdf2f0] text-[#b9493f] text-[13px]">
-                      This request was {order.status.toLowerCase()}. <b>No charge was taken.</b> You can explore another nearby Khanawal.
+                      This request was {order.status.toLowerCase()}. <b>No charge was taken.</b> You can explore another nearby Khanaval.
                     </div>
                   )}
 

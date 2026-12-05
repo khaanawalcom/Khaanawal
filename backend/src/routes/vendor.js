@@ -2,6 +2,8 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
+const { clamp, extractCoordsFromGoogleMapsUrl } = require('../lib/geo');
+const { verifyRazorpayPayment } = require('../lib/razorpay');
 
 const router = express.Router();
 
@@ -35,7 +37,7 @@ function runAiEnrollmentCheck({ name, description, isNotHotelConfirmed, termsAcc
   if (flaggedWord) {
     return {
       status: 'NEEDS_REVIEW',
-      notes: `AI Policy Flag: Detected "${flaggedWord}". Platform is exclusively for homely Khanawals/messes, not commercial hotels or restaurants.`,
+      notes: `AI Policy Flag: Detected "${flaggedWord}". Platform is exclusively for homely Khanavals/messes, not commercial hotels or restaurants.`,
     };
   }
   if (!licenseNumber || licenseNumber.trim().length < 5) {
@@ -46,7 +48,7 @@ function runAiEnrollmentCheck({ name, description, isNotHotelConfirmed, termsAcc
   }
   return {
     status: 'PASSED',
-    notes: 'AI Pre-Check Passed: Authentic home-style Khanawal profile, T&C accepted, No-Hotel rule confirmed.',
+    notes: 'AI Pre-Check Passed: Authentic home-style Khanaval profile, T&C accepted, No-Hotel rule confirmed.',
   };
 }
 
@@ -54,9 +56,9 @@ async function assertOwner(khanawalIdOrSlug, userId) {
   const shop = await prisma.orm.public.Khanawal
     .where((k) => or(k.id.eq(khanawalIdOrSlug), k.slug.eq(khanawalIdOrSlug)))
     .first();
-  if (!shop) return { errorStatus: 404, error: 'Khanawal not found.' };
+  if (!shop) return { errorStatus: 404, error: 'Khanaval not found.' };
   if (shop.ownerId !== userId) {
-    return { errorStatus: 403, error: 'Access denied. You can only manage your own Khanawal.' };
+    return { errorStatus: 403, error: 'Access denied. You can only manage your own Khanaval.' };
   }
   return { shop };
 }
@@ -70,7 +72,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         .first();
       if (existingShop) {
         return res.status(409).json({
-          error: `Your account already owns "${existingShop.name}". One vendor account manages one Khanawal shop.`,
+          error: `Your account already owns "${existingShop.name}". One vendor account manages one Khanaval shop.`,
         });
       }
     }
@@ -94,6 +96,9 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       isNotHotelConfirmed = false,
       termsAccepted = false,
       menuItems = [],
+      razorpay_payment_id,
+      razorpay_order_id,
+      razorpay_signature,
     } = req.body;
 
     if (!name || !phone || !area) {
@@ -101,7 +106,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
     }
     if (!isNotHotelConfirmed) {
       return res.status(400).json({
-        error: 'Mandatory Alert: You must confirm this is a homely Khanawal and NOT a hotel or commercial restaurant.',
+        error: 'Mandatory Alert: You must confirm this is a homely Khanaval and NOT a hotel or commercial restaurant.',
       });
     }
     if (!termsAccepted) {
@@ -125,6 +130,13 @@ router.post('/enroll', optionalAuth, async (req, res) => {
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : 'Pure Veg';
     const feeAmount = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
+
+    const verifiedPayment = await verifyRazorpayPayment({
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      expectedAmountInr: feeAmount,
+    });
 
     const parsedMenu =
       Array.isArray(menuItems) && menuItems.length > 0
@@ -184,9 +196,9 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         isNotHotelConfirmed: Boolean(isNotHotelConfirmed),
         termsAccepted: Boolean(termsAccepted),
         aiCheckStatus: aiCheck.status,
-        aiCheckNotes: aiCheck.notes,
-        feeAmount,
-        feeStatus: 'UNPAID',
+        aiCheckNotes: `${aiCheck.notes} · Razorpay Paid (${verifiedPayment.paymentId})`,
+        feeAmount: verifiedPayment.amountInr,
+        feeStatus: 'PAID_CONFIRMED',
         adminTagsJson: JSON.stringify(['New Enrollment']),
       });
       for (const item of parsedMenu) {
@@ -201,12 +213,12 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       action: 'VENDOR_ENROLLED',
       entityType: 'KHANAWAL',
       entityId: khanawal.id,
-      details: { name: khanawal.name, city: khanawal.city, onboardingTier, marketingPlan, aiCheck },
+      details: { name: khanawal.name, city: khanawal.city, onboardingTier, marketingPlan, aiCheck, razorpayPaymentId: verifiedPayment.paymentId },
     });
 
     res.status(201).json({ khanawal, aiCheck });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -270,6 +282,10 @@ router.patch('/listing/:id', requireRole('VENDOR'), async (req, res) => {
       priceRange,
       distanceKm,
       travelTimeMin,
+      lat,
+      lng,
+      mapX,
+      mapY,
       coverImage,
       photos,
       foodSafetyDocName,
@@ -287,6 +303,24 @@ router.patch('/listing/:id', requireRole('VENDOR'), async (req, res) => {
     const parsedTravelTime =
       travelTimeMin !== undefined && travelTimeMin !== '' && !Number.isNaN(Number(travelTimeMin))
         ? Math.max(1, Math.round(Number(travelTimeMin)))
+        : undefined;
+
+    const extracted = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
+    const parsedLat =
+      lat !== undefined && lat !== '' && Number.isFinite(Number(lat))
+        ? Number(lat)
+        : extracted?.lat;
+    const parsedLng =
+      lng !== undefined && lng !== '' && Number.isFinite(Number(lng))
+        ? Number(lng)
+        : extracted?.lng;
+    const parsedMapX =
+      mapX !== undefined && mapX !== '' && Number.isFinite(Number(mapX))
+        ? Math.round(clamp(Number(mapX), 8, 88))
+        : undefined;
+    const parsedMapY =
+      mapY !== undefined && mapY !== '' && Number.isFinite(Number(mapY))
+        ? Math.round(clamp(Number(mapY), 12, 84))
         : undefined;
 
     await prisma.orm.public.Khanawal.where({ id: check.shop.id }).update({
@@ -307,6 +341,10 @@ router.patch('/listing/:id', requireRole('VENDOR'), async (req, res) => {
       ...(priceRange !== undefined ? { priceRange } : {}),
       ...(parsedDistance !== undefined ? { distanceKm: parsedDistance } : {}),
       ...(parsedTravelTime !== undefined ? { travelTimeMin: parsedTravelTime } : {}),
+      ...(parsedLat !== undefined ? { lat: parsedLat } : {}),
+      ...(parsedLng !== undefined ? { lng: parsedLng } : {}),
+      ...(parsedMapX !== undefined ? { mapX: parsedMapX } : {}),
+      ...(parsedMapY !== undefined ? { mapY: parsedMapY } : {}),
       ...(coverImage !== undefined && String(coverImage).trim() ? { coverImage: String(coverImage).trim() } : {}),
       ...(Array.isArray(photos) ? { photosJson: JSON.stringify(photos.filter(Boolean)) } : {}),
       ...(isCallOrderEnabled !== undefined ? { isCallOrderEnabled: Boolean(isCallOrderEnabled) } : {}),

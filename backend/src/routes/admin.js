@@ -1,14 +1,16 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireRole, logAudit } = require('../middleware/auth');
+const { CITY_CENTERS, resolveLocalityCoords } = require('../lib/geo');
+const { buildSlideTranslations } = require('../lib/translate');
 
 const router = express.Router();
 router.use(requireRole('ADMIN'));
 
-// GET /api/admin/overview -> Pilot measures, applications, live kitchens, reviews, audit logs
+// GET /api/admin/overview -> Pilot measures, applications, live kitchens, reviews, audit logs, cities
 router.get('/overview', async (_req, res) => {
   try {
-    const [khanawalsRaw, orders, reviews, auditLogs, ads] = await Promise.all([
+    const [khanawalsRaw, orders, reviews, auditLogs, ads, cities] = await Promise.all([
       prisma.orm.public.Khanawal
         .include('menuItems')
         .include('orders', (o) => o.count())
@@ -30,10 +32,20 @@ router.get('/overview', async (_req, res) => {
         .limit(40)
         .all(),
       prisma.orm.public.AdCampaign
-        .include('khanawal', (k) => k.select('name', 'city'))
-        .orderBy((a) => a.createdAt.desc())
+        .include('khanawal', (k) => k.select('id', 'slug', 'name', 'city', 'coverImage', 'typeLabel'))
+        .orderBy((a) => a.sortOrder.asc())
+        .all(),
+      prisma.orm.public.City
+        .orderBy((c) => c.sortOrder.asc())
         .all(),
     ]);
+
+    ads.sort(
+      (a, b) =>
+        (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+    cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
 
     // Keep the response shape the API always had: relation counts under `_count`.
     const khanawals = khanawalsRaw.map(({ orders: orderCount, reviews: reviewCount, ...khanawal }) => ({
@@ -65,6 +77,7 @@ router.get('/overview', async (_req, res) => {
       reviews,
       auditLogs,
       ads,
+      cities,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -79,14 +92,32 @@ router.post('/applications/:id/review', async (req, res) => {
       return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
     }
 
-    const nextStatus = decision === 'APPROVE' ? 'APPROVED_FEE_PENDING' : 'NOT_APPROVED';
+    const existing = await prisma.orm.public.Khanawal.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'Application not found.' });
+    }
+
+    const alreadyPaid = existing.feeStatus === 'PAID_CONFIRMED';
+    const nextStatus =
+      decision === 'APPROVE'
+        ? alreadyPaid
+          ? 'LIVE'
+          : 'APPROVED_FEE_PENDING'
+        : 'NOT_APPROVED';
+
+    const updateData = {
+      status: nextStatus,
+      rejectionReason: decision === 'REJECT' ? rejectionReason : null,
+      recommendations: recommendations || null,
+    };
+    if (decision === 'APPROVE' && alreadyPaid && !existing.renewalDate) {
+      updateData.planBillingCycle = existing.planBillingCycle || 'MONTHLY';
+      updateData.renewalDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    }
+
     const updated = await prisma.orm.public.Khanawal
       .where({ id: req.params.id })
-      .update({
-        status: nextStatus,
-        rejectionReason: decision === 'REJECT' ? rejectionReason : null,
-        recommendations: recommendations || null,
-      });
+      .update(updateData);
 
     await logAudit({
       actorRole: 'ADMIN',
@@ -175,6 +206,340 @@ router.patch('/reviews/:id', async (req, res) => {
     });
 
     res.json({ review });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/admin/cities -> Add a new Popular City
+router.post('/cities', async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    if (!name) {
+      return res.status(400).json({ error: 'City name is required.' });
+    }
+
+    const existing = await prisma.orm.public.City.all();
+    const dup = existing.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (dup) {
+      return res.status(409).json({ error: `City "${dup.name}" already exists.` });
+    }
+
+    const defaultArea = String(req.body?.defaultArea || '').trim() || `Central ${name}`;
+    let lat = req.body?.lat !== undefined && req.body?.lat !== '' ? Number(req.body.lat) : NaN;
+    let lng = req.body?.lng !== undefined && req.body?.lng !== '' ? Number(req.body.lng) : NaN;
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      const geo = await resolveLocalityCoords(name, name);
+      if (geo) {
+        lat = geo.lat;
+        lng = geo.lng;
+      } else if (CITY_CENTERS[name]) {
+        lat = CITY_CENTERS[name].lat;
+        lng = CITY_CENTERS[name].lng;
+      } else {
+        lat = 18.5074;
+        lng = 73.8077;
+      }
+    }
+
+    const nextOrder =
+      req.body?.sortOrder !== undefined && req.body?.sortOrder !== ''
+        ? Number(req.body.sortOrder)
+        : existing.reduce((max, c) => Math.max(max, c.sortOrder || 0), 0) + 1;
+
+    const city = await prisma.orm.public.City.create({
+      name,
+      defaultArea,
+      lat,
+      lng,
+      sortOrder: Number.isFinite(nextOrder) ? nextOrder : existing.length + 1,
+      isActive: req.body?.isActive !== undefined ? Boolean(req.body.isActive) : true,
+    });
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CITY_ADDED',
+      entityType: 'CITY',
+      entityId: city.id,
+      details: { name: city.name, defaultArea: city.defaultArea, lat: city.lat, lng: city.lng },
+    });
+
+    res.status(201).json({ city });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/cities/:id -> Edit city name, default area, coordinates, sort order or visibility
+router.patch('/cities/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.City.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'City not found.' });
+    }
+
+    const patch = {};
+    if (req.body?.name !== undefined) {
+      const trimmed = String(req.body.name).trim();
+      if (!trimmed) {
+        return res.status(400).json({ error: 'City name cannot be empty.' });
+      }
+      const allCities = await prisma.orm.public.City.all();
+      const dup = allCities.find(
+        (c) => c.id !== existing.id && c.name.toLowerCase() === trimmed.toLowerCase()
+      );
+      if (dup) {
+        return res.status(409).json({ error: `City "${dup.name}" already exists.` });
+      }
+      patch.name = trimmed;
+    }
+    if (req.body?.defaultArea !== undefined) {
+      patch.defaultArea = String(req.body.defaultArea).trim();
+    }
+    if (req.body?.lat !== undefined && req.body?.lat !== '' && Number.isFinite(Number(req.body.lat))) {
+      patch.lat = Number(req.body.lat);
+    }
+    if (req.body?.lng !== undefined && req.body?.lng !== '' && Number.isFinite(Number(req.body.lng))) {
+      patch.lng = Number(req.body.lng);
+    }
+    if (
+      req.body?.sortOrder !== undefined &&
+      req.body?.sortOrder !== '' &&
+      Number.isFinite(Number(req.body.sortOrder))
+    ) {
+      patch.sortOrder = Number(req.body.sortOrder);
+    }
+    if (req.body?.isActive !== undefined) {
+      patch.isActive = Boolean(req.body.isActive);
+    }
+
+    // Re-geocode automatically if Admin renamed city without supplying manual coordinates
+    if (
+      patch.name &&
+      patch.name !== existing.name &&
+      patch.lat === undefined &&
+      patch.lng === undefined
+    ) {
+      const geo = await resolveLocalityCoords(patch.name, patch.name);
+      if (geo) {
+        patch.lat = geo.lat;
+        patch.lng = geo.lng;
+      }
+    }
+
+    const updated = await prisma.orm.public.City.where({ id: existing.id }).update(patch);
+
+    if (patch.name && patch.name !== existing.name) {
+      await prisma.orm.public.Khanawal.where({ city: existing.name }).updateAll({ city: patch.name });
+      await prisma.orm.public.AdCampaign.where({ city: existing.name }).updateAll({ city: patch.name });
+    }
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CITY_UPDATED',
+      entityType: 'CITY',
+      entityId: updated.id,
+      details: { previousName: existing.name, ...patch },
+    });
+
+    res.json({ city: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/cities/:id -> Remove a city from Popular Cities
+router.delete('/cities/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.City.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'City not found.' });
+    }
+
+    await prisma.orm.public.City.where({ id: existing.id }).deleteAll();
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CITY_DELETED',
+      entityType: 'CITY',
+      entityId: existing.id,
+      details: { name: existing.name },
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/admin/ads -> Create a new carousel slide
+router.post('/ads', async (req, res) => {
+  try {
+    const headline = String(req.body?.headline || '').trim();
+    if (!headline) {
+      return res.status(400).json({ error: 'Slide Headline (Line 1) is required.' });
+    }
+
+    const existing = await prisma.orm.public.AdCampaign.all();
+    const nextOrder =
+      req.body?.sortOrder !== undefined && req.body?.sortOrder !== '' && Number.isFinite(Number(req.body.sortOrder))
+        ? Number(req.body.sortOrder)
+        : existing.reduce((max, a) => Math.max(max, a.sortOrder || 0), 0) + 1;
+
+    const rawKhanawalId = req.body?.khanawalId ? String(req.body.khanawalId).trim() : '';
+    const ctaType = req.body?.ctaType === 'ENROLL' || !rawKhanawalId ? (req.body?.ctaType || 'ENROLL') : 'KHANAWAL';
+    const badge = String(req.body?.badge || 'Featured Kitchen').trim();
+    const line2 = String(req.body?.line2 || '').trim();
+    const subtext = String(req.body?.subtext || '').trim();
+    const ctaLabel = String(req.body?.ctaLabel || (ctaType === 'ENROLL' ? 'List your Khanaval' : 'Visit Khanaval')).trim();
+
+    const translationsJson = await buildSlideTranslations(
+      { badge, headline, line2, subtext, ctaLabel },
+      req.body?.translations || {}
+    );
+
+    const ad = await prisma.orm.public.AdCampaign.create({
+      khanawalId: rawKhanawalId || null,
+      planType: String(req.body?.planType || 'FEATURED_DISH').trim(),
+      badge,
+      headline,
+      line2,
+      subtext,
+      imageUrl: String(req.body?.imageUrl || '/images/carousel-veg-thali.jpg').trim() || '/images/carousel-veg-thali.jpg',
+      isCutout: Boolean(req.body?.isCutout),
+      ctaLabel,
+      ctaType,
+      mealType: ['all', 'veg', 'nonveg'].includes(req.body?.mealType) ? req.body.mealType : 'all',
+      city: String(req.body?.city || 'All').trim() || 'All',
+      sortOrder: nextOrder,
+      isActive: req.body?.isActive !== undefined ? Boolean(req.body.isActive) : true,
+      translationsJson,
+    });
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CAROUSEL_SLIDE_CREATED',
+      entityType: 'AD_CAMPAIGN',
+      entityId: ad.id,
+      details: { headline: ad.headline, city: ad.city },
+    });
+
+    res.status(201).json({ ad });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/ads/:id -> Update an existing carousel slide
+router.patch('/ads/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.AdCampaign.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'Carousel slide not found.' });
+    }
+
+    const patch = {};
+    if (req.body?.khanawalId !== undefined) {
+      const kId = req.body.khanawalId ? String(req.body.khanawalId).trim() : '';
+      patch.khanawalId = kId || null;
+    }
+    if (req.body?.planType !== undefined) patch.planType = String(req.body.planType).trim();
+    if (req.body?.badge !== undefined) patch.badge = String(req.body.badge).trim();
+    if (req.body?.headline !== undefined) {
+      const h = String(req.body.headline).trim();
+      if (!h) return res.status(400).json({ error: 'Slide Headline (Line 1) cannot be empty.' });
+      patch.headline = h;
+    }
+    if (req.body?.line2 !== undefined) patch.line2 = String(req.body.line2).trim();
+    if (req.body?.subtext !== undefined) patch.subtext = String(req.body.subtext).trim();
+    if (req.body?.imageUrl !== undefined) {
+      patch.imageUrl = String(req.body.imageUrl).trim() || '/images/carousel-veg-thali.jpg';
+    }
+    if (req.body?.isCutout !== undefined) patch.isCutout = Boolean(req.body.isCutout);
+    if (req.body?.ctaLabel !== undefined) patch.ctaLabel = String(req.body.ctaLabel).trim();
+    if (req.body?.ctaType !== undefined) patch.ctaType = String(req.body.ctaType).trim();
+    if (req.body?.mealType !== undefined && ['all', 'veg', 'nonveg'].includes(req.body.mealType)) {
+      patch.mealType = req.body.mealType;
+    }
+    if (req.body?.city !== undefined) patch.city = String(req.body.city).trim() || 'All';
+    if (
+      req.body?.sortOrder !== undefined &&
+      req.body?.sortOrder !== '' &&
+      Number.isFinite(Number(req.body.sortOrder))
+    ) {
+      patch.sortOrder = Number(req.body.sortOrder);
+    }
+    if (req.body?.isActive !== undefined) patch.isActive = Boolean(req.body.isActive);
+
+    const textKeys = ['badge', 'headline', 'line2', 'subtext', 'ctaLabel'];
+    const textChanged = textKeys.some((k) => patch[k] !== undefined && patch[k] !== existing[k]);
+    if (textChanged || req.body?.translations !== undefined) {
+      let existingTr = {};
+      try {
+        existingTr = JSON.parse(existing.translationsJson || '{}');
+      } catch {
+        existingTr = {};
+      }
+      const incomingTr = req.body?.translations || {};
+      const manual = { mr: {}, hi: {} };
+      for (const lc of ['mr', 'hi']) {
+        for (const k of textKeys) {
+          if (incomingTr[lc]?.[k] !== undefined) {
+            manual[lc][k] = incomingTr[lc][k];
+          } else if (patch[k] !== undefined && patch[k] !== existing[k]) {
+            // Force fresh auto-translation for modified English text when custom translation not supplied
+            manual[lc][k] = '';
+          } else if (existingTr[lc]?.[k]) {
+            manual[lc][k] = existingTr[lc][k];
+          }
+        }
+      }
+      const nextSource = {
+        badge: patch.badge ?? existing.badge,
+        headline: patch.headline ?? existing.headline,
+        line2: patch.line2 ?? existing.line2,
+        subtext: patch.subtext ?? existing.subtext,
+        ctaLabel: patch.ctaLabel ?? existing.ctaLabel,
+      };
+      patch.translationsJson = await buildSlideTranslations(nextSource, manual);
+    }
+
+    const updated = await prisma.orm.public.AdCampaign.where({ id: existing.id }).update(patch);
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CAROUSEL_SLIDE_UPDATED',
+      entityType: 'AD_CAMPAIGN',
+      entityId: updated.id,
+      details: patch,
+    });
+
+    res.json({ ad: updated });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/ads/:id -> Delete a carousel slide
+router.delete('/ads/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.AdCampaign.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'Carousel slide not found.' });
+    }
+
+    await prisma.orm.public.AdCampaign.where({ id: existing.id }).deleteAll();
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'CAROUSEL_SLIDE_DELETED',
+      entityType: 'AD_CAMPAIGN',
+      entityId: existing.id,
+      details: { headline: existing.headline },
+    });
+
+    res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

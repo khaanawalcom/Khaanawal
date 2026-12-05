@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'2fca9175681d922d55214067e40b329a3544717663648ec86e08ece3f4d1c6e1'>;
+  StorageHashBase<'424fcf331910ec7c9ae83437ac258e28225135d8b129cf5355353e2bce3353c3'>;
 export type ExecutionHash =
-  ExecutionHashBase<'e38d58ec521e061074ab583184f2fcb411585f439f96aa36f67cf2c3ac346fb8'>;
+  ExecutionHashBase<'c7b4c93422355887c867fe57125ee2fdc1e2e3e644d8cc30bdadb491260028aa'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -305,15 +305,24 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 
 export namespace Models {
   export type public_AdCampaign = {
+    badge: FieldOutputTypes['public']['AdCampaign']['badge'];
     city: FieldOutputTypes['public']['AdCampaign']['city'];
     createdAt: FieldOutputTypes['public']['AdCampaign']['createdAt'];
+    ctaLabel: FieldOutputTypes['public']['AdCampaign']['ctaLabel'];
+    ctaType: FieldOutputTypes['public']['AdCampaign']['ctaType'];
     headline: FieldOutputTypes['public']['AdCampaign']['headline'];
     id: FieldOutputTypes['public']['AdCampaign']['id'];
+    imageUrl: FieldOutputTypes['public']['AdCampaign']['imageUrl'];
     isActive: FieldOutputTypes['public']['AdCampaign']['isActive'];
+    isCutout: FieldOutputTypes['public']['AdCampaign']['isCutout'];
     khanawalId: FieldOutputTypes['public']['AdCampaign']['khanawalId'];
+    line2: FieldOutputTypes['public']['AdCampaign']['line2'];
+    mealType: FieldOutputTypes['public']['AdCampaign']['mealType'];
     planType: FieldOutputTypes['public']['AdCampaign']['planType'];
+    sortOrder: FieldOutputTypes['public']['AdCampaign']['sortOrder'];
     subtext: FieldOutputTypes['public']['AdCampaign']['subtext'];
-    khanawal: public_Khanawal;
+    translationsJson: FieldOutputTypes['public']['AdCampaign']['translationsJson'];
+    khanawal: public_Khanawal | null;
     readonly [RelationKeys]?: 'khanawal';
   };
   export type public_AuditLog = {
@@ -325,6 +334,17 @@ export namespace Models {
     entityId: FieldOutputTypes['public']['AuditLog']['entityId'];
     entityType: FieldOutputTypes['public']['AuditLog']['entityType'];
     id: FieldOutputTypes['public']['AuditLog']['id'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_City = {
+    createdAt: FieldOutputTypes['public']['City']['createdAt'];
+    defaultArea: FieldOutputTypes['public']['City']['defaultArea'];
+    id: FieldOutputTypes['public']['City']['id'];
+    isActive: FieldOutputTypes['public']['City']['isActive'];
+    lat: FieldOutputTypes['public']['City']['lat'];
+    lng: FieldOutputTypes['public']['City']['lng'];
+    name: FieldOutputTypes['public']['City']['name'];
+    sortOrder: FieldOutputTypes['public']['City']['sortOrder'];
     readonly [RelationKeys]?: never;
   };
   export type public_Khanawal = {
@@ -488,6 +508,7 @@ export declare const models: {
   public: {
     AdCampaign: Models.public_AdCampaign;
     AuditLog: Models.public_AuditLog;
+    City: Models.public_City;
     Khanawal: Models.public_Khanawal;
     MenuItem: Models.public_MenuItem;
     Order: Models.public_Order;
@@ -518,10 +539,24 @@ type ContractBase = Omit<
           readonly table: {
             readonly AdCampaign: {
               columns: {
+                readonly badge: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Featured Kitchen'>;
+                  };
+                  readonly many: false;
+                };
                 readonly city: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'All'>;
+                  };
                   readonly many: false;
                 };
                 readonly createdAt: {
@@ -530,6 +565,26 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
                   readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly ctaLabel: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'Visit Khanawal'>;
+                  };
+                  readonly many: false;
+                };
+                readonly ctaType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'KHANAWAL'>;
+                  };
                   readonly many: false;
                 };
                 readonly headline: {
@@ -544,6 +599,19 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly imageUrl: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<
+                      'pg/text@1',
+                      '/images/carousel-veg-thali.jpg'
+                    >;
+                  };
+                  readonly many: false;
+                };
                 readonly isActive: {
                   readonly dataType: 'pg/bool';
                   readonly codecId: 'pg/bool@1';
@@ -554,22 +622,80 @@ type ContractBase = Omit<
                   };
                   readonly many: false;
                 };
+                readonly isCutout: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
                 readonly khanawalId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly line2: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly mealType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'all'>;
+                  };
                   readonly many: false;
                 };
                 readonly planType: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'FEATURED_DISH'>;
+                  };
+                  readonly many: false;
+                };
+                readonly sortOrder: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
                   readonly many: false;
                 };
                 readonly subtext: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly translationsJson: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', '{}'>;
+                  };
                   readonly many: false;
                 };
               };
@@ -651,6 +777,90 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly City: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly defaultArea: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', ''>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly lat: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/float8@1', 18.5074>;
+                  };
+                  readonly many: false;
+                };
+                readonly lng: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/float8@1', 73.8077>;
+                  };
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sortOrder: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'City_name_key';
+                  readonly columns: readonly ['name'];
+                  readonly unique: true;
+                },
+              ];
               foreignKeys: readonly [];
             };
             readonly Khanawal: {
@@ -1742,6 +1952,7 @@ type ContractBase = Omit<
       readonly model: 'AdCampaign';
     };
     readonly AuditLog: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
+    readonly City: { readonly namespace: 'public' & NamespaceId; readonly model: 'City' };
     readonly Khanawal: { readonly namespace: 'public' & NamespaceId; readonly model: 'Khanawal' };
     readonly MenuItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'MenuItem' };
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
@@ -1756,6 +1967,10 @@ type ContractBase = Omit<
         readonly models: {
           readonly AdCampaign: {
             readonly fields: {
+              readonly badge: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly city: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1768,6 +1983,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly ctaLabel: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly ctaType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly headline: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1776,11 +1999,27 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly imageUrl: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly isActive: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly isCutout: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly khanawalId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly line2: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly mealType: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -1788,7 +2027,15 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly sortOrder: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly subtext: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly translationsJson: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -1800,7 +2047,7 @@ type ContractBase = Omit<
                   readonly model: 'Khanawal';
                 };
                 readonly cardinality: 'N:1';
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['khanawalId'];
                   readonly targetFields: readonly ['id'];
@@ -1811,14 +2058,23 @@ type ContractBase = Omit<
               readonly table: 'AdCampaign';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly badge: { readonly column: 'badge' };
                 readonly city: { readonly column: 'city' };
                 readonly createdAt: { readonly column: 'createdAt' };
+                readonly ctaLabel: { readonly column: 'ctaLabel' };
+                readonly ctaType: { readonly column: 'ctaType' };
                 readonly headline: { readonly column: 'headline' };
                 readonly id: { readonly column: 'id' };
+                readonly imageUrl: { readonly column: 'imageUrl' };
                 readonly isActive: { readonly column: 'isActive' };
+                readonly isCutout: { readonly column: 'isCutout' };
                 readonly khanawalId: { readonly column: 'khanawalId' };
+                readonly line2: { readonly column: 'line2' };
+                readonly mealType: { readonly column: 'mealType' };
                 readonly planType: { readonly column: 'planType' };
+                readonly sortOrder: { readonly column: 'sortOrder' };
                 readonly subtext: { readonly column: 'subtext' };
+                readonly translationsJson: { readonly column: 'translationsJson' };
               };
             };
           };
@@ -1874,6 +2130,61 @@ type ContractBase = Omit<
                 readonly entityId: { readonly column: 'entityId' };
                 readonly entityType: { readonly column: 'entityType' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly City: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly defaultArea: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly lat: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly lng: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly sortOrder: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'City';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly defaultArea: { readonly column: 'defaultArea' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly lat: { readonly column: 'lat' };
+                readonly lng: { readonly column: 'lng' };
+                readonly name: { readonly column: 'name' };
+                readonly sortOrder: { readonly column: 'sortOrder' };
               };
             };
           };
@@ -2880,6 +3191,26 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'AuditLog';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'City';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'City';
             readonly field: 'id';
             readonly namespace: 'public';
           };

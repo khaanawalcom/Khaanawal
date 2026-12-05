@@ -4,8 +4,55 @@ import { useCallback, useEffect, useState } from "react";
 import Header from "@/components/Header";
 import { AuthPanel } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
-import { LangCode } from "@/lib/i18n";
-import { Khanawal, Order, Review, User } from "@/lib/types";
+import { usePersistedLang } from "@/lib/i18n";
+import { compressImageToDataUrl } from "@/lib/imageUpload";
+import { AdCampaign, CityItem, Khanawal, Order, Review, User } from "@/lib/types";
+
+const CAROUSEL_PRESET_IMAGES = [
+  { label: "Marathi Thali", url: "/images/carousel-marathi-thali.jpg" },
+  { label: "Veg Thali", url: "/images/carousel-veg-thali.jpg" },
+  { label: "Gavran Thali", url: "/images/carousel-gavran-thali.jpg" },
+  { label: "Hero Platter", url: "/images/thali-hero.jpg" },
+];
+
+interface SlideFormState {
+  badge: string;
+  headline: string;
+  line2: string;
+  subtext: string;
+  imageUrl: string;
+  isCutout: boolean;
+  ctaLabel: string;
+  ctaType: string;
+  khanawalId: string;
+  mealType: string;
+  city: string;
+  sortOrder: string;
+  isActive: boolean;
+  translations: {
+    mr: { badge: string; headline: string; line2: string; subtext: string; ctaLabel: string };
+    hi: { badge: string; headline: string; line2: string; subtext: string; ctaLabel: string };
+  };
+}
+
+const EMPTY_LANG_COPY = { badge: "", headline: "", line2: "", subtext: "", ctaLabel: "" };
+
+const EMPTY_SLIDE_FORM: SlideFormState = {
+  badge: "Featured Kitchen",
+  headline: "",
+  line2: "",
+  subtext: "",
+  imageUrl: "/images/carousel-veg-thali.jpg",
+  isCutout: true,
+  ctaLabel: "Visit Khanaval",
+  ctaType: "KHANAWAL",
+  khanawalId: "",
+  mealType: "all",
+  city: "All",
+  sortOrder: "",
+  isActive: true,
+  translations: { mr: { ...EMPTY_LANG_COPY }, hi: { ...EMPTY_LANG_COPY } },
+};
 
 interface AuditEntry {
   id: string;
@@ -31,10 +78,12 @@ interface AdminOverview {
   orders: Order[];
   reviews: (Review & { khanawal: { id: string; name: string; area: string; status: string } })[];
   auditLogs: AuditEntry[];
+  cities: CityItem[];
+  ads: AdCampaign[];
 }
 
 export default function AdminDashboardPage() {
-  const [lang, setLang] = useState<LangCode>("en");
+  const [lang, setLang] = usePersistedLang("en");
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -44,6 +93,28 @@ export default function AdminDashboardPage() {
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
   const [cycles, setCycles] = useState<Record<string, string>>({});
+
+  // Popular Cities Admin CRUD state
+  const [newCityName, setNewCityName] = useState("");
+  const [newCityArea, setNewCityArea] = useState("");
+  const [newCityLat, setNewCityLat] = useState("");
+  const [newCityLng, setNewCityLng] = useState("");
+  const [editingCityId, setEditingCityId] = useState<string | null>(null);
+  const [editCityForm, setEditCityForm] = useState<{
+    name: string;
+    defaultArea: string;
+    lat: string;
+    lng: string;
+    sortOrder: string;
+    isActive: boolean;
+  }>({ name: "", defaultArea: "", lat: "", lng: "", sortOrder: "0", isActive: true });
+  const [savingCity, setSavingCity] = useState(false);
+
+  // Carousel Slides Admin CRUD state
+  const [newSlide, setNewSlide] = useState<SlideFormState>(EMPTY_SLIDE_FORM);
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [editSlide, setEditSlide] = useState<SlideFormState>(EMPTY_SLIDE_FORM);
+  const [savingSlide, setSavingSlide] = useState(false);
 
   useEffect(() => {
     if (getStoredToken()) {
@@ -96,7 +167,7 @@ export default function AdminDashboardPage() {
       method: "POST",
       body: JSON.stringify({ planBillingCycle }),
     });
-    setToast(`Platform fee confirmed (${planBillingCycle} renewal) — Khanawal is now LIVE!`);
+    setToast(`Platform fee confirmed (${planBillingCycle} renewal) — Khanaval is now LIVE!`);
     await loadOverview();
   }
 
@@ -117,7 +188,7 @@ export default function AdminDashboardPage() {
         tags,
       }),
     });
-    setToast(`Khanawal status set to ${status}.`);
+    setToast(`Khanaval status set to ${status}.`);
     await loadOverview();
   }
 
@@ -128,6 +199,421 @@ export default function AdminDashboardPage() {
     });
     setToast(`Review marked ${moderationStatus}.`);
     await loadOverview();
+  }
+
+  async function addCity(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCityName.trim()) return;
+    setSavingCity(true);
+    try {
+      await apiFetch("/api/admin/cities", {
+        method: "POST",
+        body: JSON.stringify({
+          name: newCityName.trim(),
+          defaultArea: newCityArea.trim(),
+          lat: newCityLat.trim(),
+          lng: newCityLng.trim(),
+        }),
+      });
+      setToast(`Added city "${newCityName.trim()}" to Popular Cities.`);
+      setNewCityName("");
+      setNewCityArea("");
+      setNewCityLat("");
+      setNewCityLng("");
+      await loadOverview();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Failed to add city.");
+    } finally {
+      setSavingCity(false);
+    }
+  }
+
+  function startEditCity(c: CityItem) {
+    setEditingCityId(c.id);
+    setEditCityForm({
+      name: c.name,
+      defaultArea: c.defaultArea || "",
+      lat: String(c.lat),
+      lng: String(c.lng),
+      sortOrder: String(c.sortOrder),
+      isActive: c.isActive,
+    });
+  }
+
+  async function saveCity(id: string) {
+    setSavingCity(true);
+    try {
+      await apiFetch(`/api/admin/cities/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: editCityForm.name.trim(),
+          defaultArea: editCityForm.defaultArea.trim(),
+          lat: editCityForm.lat,
+          lng: editCityForm.lng,
+          sortOrder: editCityForm.sortOrder,
+          isActive: editCityForm.isActive,
+        }),
+      });
+      setToast(`Updated city "${editCityForm.name.trim()}".`);
+      setEditingCityId(null);
+      await loadOverview();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Failed to update city.");
+    } finally {
+      setSavingCity(false);
+    }
+  }
+
+  async function toggleCityActive(c: CityItem) {
+    await apiFetch(`/api/admin/cities/${c.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ isActive: !c.isActive }),
+    });
+    setToast(`${c.name} is now ${!c.isActive ? "visible" : "hidden"} in Popular Cities.`);
+    await loadOverview();
+  }
+
+  async function deleteCity(c: CityItem) {
+    if (!window.confirm(`Remove "${c.name}" from Popular Cities?`)) return;
+    await apiFetch(`/api/admin/cities/${c.id}`, { method: "DELETE" });
+    setToast(`Removed "${c.name}" from Popular Cities.`);
+    await loadOverview();
+  }
+
+  async function handleSlideImageUpload(
+    file: File | undefined,
+    updater: React.Dispatch<React.SetStateAction<SlideFormState>>
+  ) {
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      updater((s) => ({ ...s, imageUrl: dataUrl }));
+      setToast("Slide image loaded and optimized.");
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Could not read image file.");
+    }
+  }
+
+  async function addSlide(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newSlide.headline.trim()) return;
+    setSavingSlide(true);
+    try {
+      await apiFetch("/api/admin/ads", {
+        method: "POST",
+        body: JSON.stringify(newSlide),
+      });
+      setToast(`Added carousel slide "${newSlide.headline.trim()}".`);
+      setNewSlide(EMPTY_SLIDE_FORM);
+      await loadOverview();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Failed to add carousel slide.");
+    } finally {
+      setSavingSlide(false);
+    }
+  }
+
+  function startEditSlide(ad: AdCampaign) {
+    let parsedTr: {
+      mr?: Partial<typeof EMPTY_LANG_COPY>;
+      hi?: Partial<typeof EMPTY_LANG_COPY>;
+    } = {};
+    if (ad.translationsJson) {
+      try {
+        parsedTr = JSON.parse(ad.translationsJson);
+      } catch {
+        parsedTr = {};
+      }
+    }
+    setEditingSlideId(ad.id);
+    setEditSlide({
+      badge: ad.badge || "Featured Kitchen",
+      headline: ad.headline || "",
+      line2: ad.line2 || "",
+      subtext: ad.subtext || "",
+      imageUrl: ad.imageUrl || ad.khanawal?.coverImage || "/images/carousel-veg-thali.jpg",
+      isCutout: Boolean(ad.isCutout),
+      ctaLabel: ad.ctaLabel || "",
+      ctaType: ad.ctaType || "KHANAWAL",
+      khanawalId: ad.khanawalId || ad.khanawal?.id || "",
+      mealType: ad.mealType || "all",
+      city: ad.city || "All",
+      sortOrder: String(ad.sortOrder ?? 0),
+      isActive: ad.isActive,
+      translations: {
+        mr: { ...EMPTY_LANG_COPY, ...(parsedTr.mr || {}) },
+        hi: { ...EMPTY_LANG_COPY, ...(parsedTr.hi || {}) },
+      },
+    });
+  }
+
+  async function saveSlide(id: string) {
+    if (!editSlide.headline.trim()) return;
+    setSavingSlide(true);
+    try {
+      await apiFetch(`/api/admin/ads/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(editSlide),
+      });
+      setToast(`Updated carousel slide "${editSlide.headline.trim()}".`);
+      setEditingSlideId(null);
+      await loadOverview();
+    } catch (err) {
+      setToast(err instanceof Error ? err.message : "Failed to update carousel slide.");
+    } finally {
+      setSavingSlide(false);
+    }
+  }
+
+  async function toggleSlideActive(ad: AdCampaign) {
+    await apiFetch(`/api/admin/ads/${ad.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ isActive: !ad.isActive }),
+    });
+    setToast(`Carousel slide "${ad.headline}" is now ${!ad.isActive ? "visible" : "hidden"}.`);
+    await loadOverview();
+  }
+
+  async function deleteSlide(ad: AdCampaign) {
+    if (!window.confirm(`Delete carousel slide "${ad.headline}"?`)) return;
+    await apiFetch(`/api/admin/ads/${ad.id}`, { method: "DELETE" });
+    setToast(`Deleted carousel slide "${ad.headline}".`);
+    await loadOverview();
+  }
+
+  function renderSlideFormFields(
+    form: SlideFormState,
+    setForm: React.Dispatch<React.SetStateAction<SlideFormState>>
+  ) {
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <input
+            value={form.badge}
+            onChange={(e) => setForm((f) => ({ ...f, badge: e.target.value }))}
+            placeholder="Badge (e.g. Featured Kitchen · Pune)"
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+          <input
+            value={form.headline}
+            onChange={(e) => setForm((f) => ({ ...f, headline: e.target.value }))}
+            placeholder="Line 1 (Top mint pill) *"
+            required
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white font-semibold"
+          />
+          <input
+            value={form.line2}
+            onChange={(e) => setForm((f) => ({ ...f, line2: e.target.value }))}
+            placeholder="Line 2 (Big green center pill)"
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+          <input
+            value={form.subtext}
+            onChange={(e) => setForm((f) => ({ ...f, subtext: e.target.value }))}
+            placeholder="Line 3 (Bottom mint pill)"
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-6 gap-2.5 items-center">
+          <select
+            value={form.khanawalId}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              const picked = (data?.khanawals || []).find((k) => k.id === nextId);
+              setForm((f) => ({
+                ...f,
+                khanawalId: nextId,
+                ctaType: nextId ? "KHANAWAL" : "ENROLL",
+                ctaLabel: nextId && picked ? `Visit ${picked.name}` : "List your Khanaval",
+              }));
+            }}
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white sm:col-span-2"
+          >
+            <option value="">No kitchen link (Partner / Enroll CTA)</option>
+            {(data?.khanawals || []).map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.name} ({k.city})
+              </option>
+            ))}
+          </select>
+
+          <input
+            value={form.ctaLabel}
+            onChange={(e) => setForm((f) => ({ ...f, ctaLabel: e.target.value }))}
+            placeholder="Button text (e.g. Visit Kitchen)"
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+
+          <select
+            value={form.city}
+            onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          >
+            <option value="All">All Cities</option>
+            {(data?.cities || []).map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={form.mealType}
+            onChange={(e) => setForm((f) => ({ ...f, mealType: e.target.value }))}
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          >
+            <option value="all">All Meals</option>
+            <option value="veg">Veg Only</option>
+            <option value="nonveg">Non-Veg Only</option>
+          </select>
+
+          <input
+            type="number"
+            value={form.sortOrder}
+            onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))}
+            placeholder="Order #"
+            className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {form.imageUrl && (
+            <img
+              src={form.imageUrl}
+              alt="Slide preview"
+              className="w-11 h-11 rounded-full object-cover border border-[#e7e9e2] shrink-0"
+            />
+          )}
+          <input
+            value={form.imageUrl}
+            onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
+            placeholder="Image URL or upload image..."
+            className="flex-1 min-w-[200px] p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+          />
+          <label className="px-3 py-2 rounded-[10px] bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]">
+            Upload Photo
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => handleSlideImageUpload(e.target.files?.[0], setForm)}
+            />
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {CAROUSEL_PRESET_IMAGES.map((p) => (
+              <button
+                key={p.url}
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, imageUrl: p.url }))}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer border ${
+                  form.imageUrl === p.url
+                    ? "bg-[#e8f1e7] border-[#286647] text-[#286647]"
+                    : "bg-white border-[#e7e9e2] text-[#536058]"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#536058] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form.isCutout}
+              onChange={(e) => setForm((f) => ({ ...f, isCutout: e.target.checked }))}
+            />
+            Cutout blend
+          </label>
+        </div>
+
+        <details className="rounded-[10px] border border-[#e7e9e2] bg-white px-3 py-2">
+          <summary className="text-[12px] font-semibold text-[#286647] cursor-pointer select-none">
+            🌐 Marathi &amp; Hindi Translations (optional — leave blank to auto-translate)
+          </summary>
+          <div className="mt-2.5 space-y-2">
+            {(
+              [
+                { code: "mr", label: "मराठी (Marathi)" },
+                { code: "hi", label: "हिंदी (Hindi)" },
+              ] as const
+            ).map((lc) => (
+              <div key={lc.code} className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center">
+                <input
+                  value={form.translations[lc.code].badge}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      translations: {
+                        ...f.translations,
+                        [lc.code]: { ...f.translations[lc.code], badge: e.target.value },
+                      },
+                    }))
+                  }
+                  placeholder={`${lc.label} Badge`}
+                  className="p-2 border border-[#e7e9e2] rounded-[8px] text-[12px]"
+                />
+                <input
+                  value={form.translations[lc.code].headline}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      translations: {
+                        ...f.translations,
+                        [lc.code]: { ...f.translations[lc.code], headline: e.target.value },
+                      },
+                    }))
+                  }
+                  placeholder={`${lc.label} Line 1`}
+                  className="p-2 border border-[#e7e9e2] rounded-[8px] text-[12px]"
+                />
+                <input
+                  value={form.translations[lc.code].line2}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      translations: {
+                        ...f.translations,
+                        [lc.code]: { ...f.translations[lc.code], line2: e.target.value },
+                      },
+                    }))
+                  }
+                  placeholder={`${lc.label} Line 2`}
+                  className="p-2 border border-[#e7e9e2] rounded-[8px] text-[12px]"
+                />
+                <input
+                  value={form.translations[lc.code].subtext}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      translations: {
+                        ...f.translations,
+                        [lc.code]: { ...f.translations[lc.code], subtext: e.target.value },
+                      },
+                    }))
+                  }
+                  placeholder={`${lc.label} Line 3`}
+                  className="p-2 border border-[#e7e9e2] rounded-[8px] text-[12px]"
+                />
+                <input
+                  value={form.translations[lc.code].ctaLabel}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      translations: {
+                        ...f.translations,
+                        [lc.code]: { ...f.translations[lc.code], ctaLabel: e.target.value },
+                      },
+                    }))
+                  }
+                  placeholder={`${lc.label} Button`}
+                  className="p-2 border border-[#e7e9e2] rounded-[8px] text-[12px]"
+                />
+              </div>
+            ))}
+          </div>
+        </details>
+      </div>
+    );
   }
 
   function handleLogout() {
@@ -182,7 +668,7 @@ export default function AdminDashboardPage() {
               Admin Governance &amp; Pilot Operations
             </div>
             <h1 className="font-playfair font-bold text-[34px] m-0 mt-1">
-              Khanawal Admin Panel
+              Khanaval Admin Panel
             </h1>
             <p className="text-[#738078] text-[14px] m-0 mt-1">
               Review applications, confirm fee &amp; renewal cycles, check reviews/tags, and manage service status.
@@ -232,6 +718,314 @@ export default function AdminDashboardPage() {
                   </div>
                 </div>
               ))}
+            </section>
+
+            {/* Manage Popular Cities (Editable by Admin) */}
+            <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <h2 className="font-playfair font-bold text-[24px] m-0">
+                    Popular Cities Manager
+                  </h2>
+                  <p className="text-[13px] text-[#738078] m-0">
+                    Add, rename, reorder, hide, or remove cities shown on the homepage &amp; vendor forms. Coordinates auto-resolve if left blank.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#286647] text-[12px] font-bold">
+                  {(data.cities || []).filter((c) => c.isActive).length} Active · {(data.cities || []).length} Total
+                </span>
+              </div>
+
+              <form onSubmit={addCity} className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                <input
+                  value={newCityName}
+                  onChange={(e) => setNewCityName(e.target.value)}
+                  placeholder="City name (e.g. Satara)"
+                  required
+                  className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+                />
+                <input
+                  value={newCityArea}
+                  onChange={(e) => setNewCityArea(e.target.value)}
+                  placeholder="Default area (e.g. Powai Naka, Satara)"
+                  className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+                />
+                <input
+                  value={newCityLat}
+                  onChange={(e) => setNewCityLat(e.target.value)}
+                  placeholder="Lat (optional auto)"
+                  className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+                />
+                <input
+                  value={newCityLng}
+                  onChange={(e) => setNewCityLng(e.target.value)}
+                  placeholder="Lng (optional auto)"
+                  className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
+                />
+                <button
+                  type="submit"
+                  disabled={savingCity || !newCityName.trim()}
+                  className="px-4 py-2.5 rounded-[10px] bg-[#286647] hover:bg-[#1f5339] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
+                >
+                  + Add City
+                </button>
+              </form>
+
+              <div className="space-y-2">
+                {(data.cities || []).map((c) => {
+                  const isEditing = editingCityId === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className="p-3 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] flex flex-wrap justify-between items-center gap-3"
+                    >
+                      {isEditing ? (
+                        <div className="w-full grid grid-cols-1 sm:grid-cols-6 gap-2 items-center">
+                          <input
+                            value={editCityForm.name}
+                            onChange={(e) => setEditCityForm((f) => ({ ...f, name: e.target.value }))}
+                            placeholder="City name"
+                            className="p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white font-semibold"
+                          />
+                          <input
+                            value={editCityForm.defaultArea}
+                            onChange={(e) => setEditCityForm((f) => ({ ...f, defaultArea: e.target.value }))}
+                            placeholder="Default area"
+                            className="p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                          />
+                          <input
+                            value={editCityForm.lat}
+                            onChange={(e) => setEditCityForm((f) => ({ ...f, lat: e.target.value }))}
+                            placeholder="Lat"
+                            className="p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                          />
+                          <input
+                            value={editCityForm.lng}
+                            onChange={(e) => setEditCityForm((f) => ({ ...f, lng: e.target.value }))}
+                            placeholder="Lng"
+                            className="p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                          />
+                          <input
+                            type="number"
+                            value={editCityForm.sortOrder}
+                            onChange={(e) => setEditCityForm((f) => ({ ...f, sortOrder: e.target.value }))}
+                            placeholder="Order"
+                            className="p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                          />
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              disabled={savingCity}
+                              onClick={() => saveCity(c.id)}
+                              className="px-3 py-2 rounded-[9px] bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingCityId(null)}
+                              className="px-3 py-2 rounded-[9px] bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[11px] font-bold text-[#738078]">#{c.sortOrder}</span>
+                              <span className="font-bold text-[15px]">{c.name}</span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                  c.isActive
+                                    ? "bg-[#e8f1e7] text-[#286647]"
+                                    : "bg-[#f1f3ed] text-[#738078]"
+                                }`}
+                              >
+                                {c.isActive ? "Active" : "Hidden"}
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-[#738078] mt-0.5">
+                              Default area: {c.defaultArea || c.name} · Center: ({c.lat.toFixed(4)}, {c.lng.toFixed(4)})
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditCity(c)}
+                              className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]"
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleCityActive(c)}
+                              className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer"
+                            >
+                              {c.isActive ? "Hide" : "Show"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteCity(c)}
+                              className="px-3 py-1.5 rounded-full bg-[#fdf2f0] border border-[#ecc4be] text-[#b9493f] text-[12px] font-semibold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Hero Carousel Manager (Full CRUD Editable by Admin) */}
+            <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <div>
+                  <h2 className="font-playfair font-bold text-[24px] m-0">
+                    Hero Carousel Manager
+                  </h2>
+                  <p className="text-[13px] text-[#738078] m-0">
+                    Create, edit, reorder, upload images, hide, or delete homepage hero carousel slides.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#286647] text-[12px] font-bold">
+                  {(data.ads || []).filter((a) => a.isActive).length} Active · {(data.ads || []).length} Slides
+                </span>
+              </div>
+
+              <form
+                onSubmit={addSlide}
+                className="p-4 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-3"
+              >
+                <div className="text-[13px] font-bold text-[#286647]">+ Add New Carousel Slide</div>
+                {renderSlideFormFields(newSlide, setNewSlide)}
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={savingSlide || !newSlide.headline.trim()}
+                    className="px-5 py-2.5 rounded-full bg-[#286647] hover:bg-[#1f5339] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
+                  >
+                    + Add Carousel Slide
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2.5">
+                {(data.ads || []).map((ad) => {
+                  const isEditing = editingSlideId === ad.id;
+                  return (
+                    <div
+                      key={ad.id}
+                      className="p-4 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3"
+                    >
+                      {isEditing ? (
+                        <div className="space-y-3">
+                          <div className="text-[13px] font-bold text-[#286647]">
+                            Editing Slide #{ad.sortOrder}
+                          </div>
+                          {renderSlideFormFields(editSlide, setEditSlide)}
+                          <div className="flex gap-2 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => setEditingSlideId(null)}
+                              className="px-4 py-2 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingSlide || !editSlide.headline.trim()}
+                              onClick={() => saveSlide(ad.id)}
+                              className="px-5 py-2 rounded-full bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                            >
+                              Save Changes
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap justify-between items-center gap-3">
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                            <img
+                              src={ad.imageUrl || ad.khanawal?.coverImage || "/images/carousel-veg-thali.jpg"}
+                              alt={ad.headline}
+                              className="w-16 h-16 rounded-full object-cover border-2 border-[#e8f1e7] bg-white shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-[11px] font-bold text-[#738078]">
+                                  #{ad.sortOrder}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[11px] font-semibold">
+                                  {ad.badge}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#f4f7f1] text-[#286647] text-[11px] font-bold">
+                                  {ad.city === "All" ? "All Cities" : ad.city}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[11px] font-semibold uppercase">
+                                  {ad.mealType}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                    ad.isActive
+                                      ? "bg-[#e8f1e7] text-[#286647]"
+                                      : "bg-[#f1f3ed] text-[#738078]"
+                                  }`}
+                                >
+                                  {ad.isActive ? "Active" : "Hidden"}
+                                </span>
+                              </div>
+                              <div className="font-bold text-[14px] text-[#202b24] mt-1 truncate">
+                                {ad.headline}
+                                {ad.line2 ? ` / ${ad.line2}` : ""}
+                                {ad.subtext ? ` / ${ad.subtext}` : ""}
+                              </div>
+                              <div className="text-[12px] text-[#738078]">
+                                Button: <b>{ad.ctaLabel}</b> →{" "}
+                                {ad.ctaType === "KHANAWAL" && ad.khanawal
+                                  ? `Kitchen: ${ad.khanawal.name}`
+                                  : "Open List Your Khanaval Modal"}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditSlide(ad)}
+                              className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]"
+                            >
+                              ✏️ Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleSlideActive(ad)}
+                              className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer"
+                            >
+                              {ad.isActive ? "Hide" : "Show"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => deleteSlide(ad)}
+                              className="px-3 py-1.5 rounded-full bg-[#fdf2f0] border border-[#ecc4be] text-[#b9493f] text-[12px] font-semibold cursor-pointer"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {(data.ads || []).length === 0 && (
+                  <div className="text-[13px] text-[#738078] p-4 rounded-[12px] border border-dashed border-[#e7e9e2] text-center">
+                    No carousel slides yet. Add one above to display the homepage spotlight carousel.
+                  </div>
+                )}
+              </div>
             </section>
 
             {/* Vendor Enrollment, Fee Cycle & Review-based Service Stop */}

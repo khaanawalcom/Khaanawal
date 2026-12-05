@@ -129,11 +129,22 @@ export interface Order {
 
 export interface AdCampaign {
   id: string;
+  khanawalId?: string | null;
   planType: string;
+  badge: string;
   headline: string;
+  line2: string;
   subtext: string;
+  imageUrl: string;
+  isCutout: boolean;
+  ctaLabel: string;
+  ctaType: string;
+  mealType: string;
   city: string;
-  khanawal: {
+  sortOrder: number;
+  isActive: boolean;
+  translationsJson?: string;
+  khanawal?: {
     id: string;
     slug: string;
     name: string;
@@ -141,5 +152,15 @@ export interface AdCampaign {
     city: string;
     coverImage: string;
     typeLabel: string;
-  };
+  } | null;
+}
+
+export interface CityItem {
+  id: string;
+  name: string;
+  defaultArea: string;
+  lat: number;
+  lng: number;
+  sortOrder: number;
+  isActive: boolean;
 }

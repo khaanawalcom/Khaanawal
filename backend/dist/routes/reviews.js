@@ -19,7 +19,7 @@ router.post('/', optionalAuth, async (req, res) => {
     } = req.body;
 
     if (!khanawalId || !comment) {
-      return res.status(400).json({ error: 'Khanawal ID and comment are required.' });
+      return res.status(400).json({ error: 'Khanaval ID and comment are required.' });
     }
 
     const sentimentMap = { BAD: 2, GOOD: 4, VERY_GOOD: 5 };

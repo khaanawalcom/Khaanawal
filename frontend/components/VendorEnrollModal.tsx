@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { openRazorpayCheckout } from "@/lib/razorpay";
+import { useCities } from "@/lib/useCities";
 
 interface VendorEnrollModalProps {
   open: boolean;
@@ -21,6 +23,7 @@ const MARKETING_PLANS = [
 ];
 
 export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorEnrollModalProps) {
+  const { cities } = useCities();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [area, setArea] = useState("");
@@ -53,7 +56,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
     e.preventDefault();
     setError("");
     if (!isNotHotelConfirmed) {
-      setError("Mandatory Alert: Please confirm this is a homely Khanawal and NOT a hotel or restaurant.");
+      setError("Mandatory Alert: Please confirm this is a homely Khanaval and NOT a hotel or restaurant.");
       return;
     }
     if (!termsAccepted) {
@@ -62,27 +65,61 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
     }
     setSubmitting(true);
     try {
+      const payload = {
+        name,
+        phone,
+        area,
+        city,
+        address,
+        googleMapsUrl,
+        licenseNumber,
+        kind,
+        hours,
+        todaysSpecial,
+        description: description || "Homely seasonal meals cooked fresh.",
+        onboardingTier,
+        marketingPlan,
+        isNotHotelConfirmed,
+        termsAccepted,
+        menuItems: [{ name: dishName || "Homely Thali", price: Number(dishPrice) || 130, isSpecial: true }],
+      };
+
+      const orderRes = await apiFetch<{
+        keyId: string;
+        orderId: string;
+        amount: number;
+        amountInr: number;
+        currency: string;
+      }>("/api/payments/razorpay/vendor-order", {
+        method: "POST",
+        body: JSON.stringify({ ...payload, flow: "ENROLL" }),
+      });
+
+      const paymentProof = await openRazorpayCheckout({
+        keyId: orderRes.keyId,
+        orderId: orderRes.orderId,
+        amountPaise: orderRes.amount,
+        currency: orderRes.currency,
+        title: "Khanaval Enrollment Fee",
+        description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+        prefill: {
+          name: name.trim(),
+          contact: phone.trim(),
+        },
+        notes: {
+          businessName: name.trim(),
+          city,
+          onboardingTier,
+        },
+      });
+
       const res = await apiFetch<{
         khanawal: { name: string; feeAmount: number; aiCheckStatus: string; aiCheckNotes?: string };
       }>("/api/vendor/enroll", {
         method: "POST",
         body: JSON.stringify({
-          name,
-          phone,
-          area,
-          city,
-          address,
-          googleMapsUrl,
-          licenseNumber,
-          kind,
-          hours,
-          todaysSpecial,
-          description: description || "Homely seasonal meals cooked fresh.",
-          onboardingTier,
-          marketingPlan,
-          isNotHotelConfirmed,
-          termsAccepted,
-          menuItems: [{ name: dishName || "Homely Thali", price: Number(dishPrice) || 130, isSpecial: true }],
+          ...payload,
+          ...paymentProof,
         }),
       });
       setResult(res.khanawal);
@@ -114,7 +151,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               Join our local food community
             </div>
             <h2 className="font-playfair font-bold text-[26px] my-[7px]">
-              List your Khanawal
+              List your Khanaval
             </h2>
           </div>
           <button
@@ -128,7 +165,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
 
         {/* Mandatory Not Hotels & No Restaurants Alert */}
         <div className="bg-[#fff7ed] border border-[#f2cca8] text-[#9a4d17] rounded-[12px] p-3 text-[13px] font-semibold my-2">
-          ⚠ Mandatory Policy Alert: Strictly for genuine homely Khanawals &amp; messes. <b>Not Hotels &amp; No Commercial Restaurants.</b>
+          ⚠ Mandatory Policy Alert: Strictly for genuine homely Khanavals &amp; messes. <b>Not Hotels &amp; No Commercial Restaurants.</b>
         </div>
 
         {result ? (
@@ -139,7 +176,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
             </div>
             <h3 className="font-playfair font-bold text-[24px] mt-1">{result.name}</h3>
             <p className="text-[#738078] text-[14px] mt-2 leading-[1.55]">
-              Your Khanawal becomes visible to customers after Admin approval (within 24 hours) and platform fee confirmation (₹{result.feeAmount}).
+              Your Khanaval becomes visible to customers after Admin approval (within 24 hours) and platform fee confirmation (₹{result.feeAmount}).
             </p>
             <div className="bg-[#f3f6ee] text-[#286647] rounded-[11px] p-3 text-[13px] my-4 text-left">
               <b>AI Pre-Check ({result.aiCheckStatus}):</b> {result.aiCheckNotes}
@@ -201,11 +238,14 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
                   onChange={(e) => setCity(e.target.value)}
                   className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#9fc2a1]"
                 >
-                  <option>Pune</option>
-                  <option>Mumbai</option>
-                  <option>Nashik</option>
-                  <option>Kolhapur</option>
-                  <option>Nagpur</option>
+                  {cities.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {c.name}
+                    </option>
+                  ))}
+                  {!cities.some((c) => c.name === city) && city && (
+                    <option value={city}>{city}</option>
+                  )}
                 </select>
               </div>
             </div>
@@ -357,7 +397,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
                   className="mt-1 accent-[#286647]"
                 />
                 <span>
-                  <b>Mandatory Confirmation:</b> This kitchen is a genuine homely Khanawal / mess and <b>NOT a hotel or commercial restaurant</b>.
+                  <b>Mandatory Confirmation:</b> This kitchen is a genuine homely Khanaval / mess and <b>NOT a hotel or commercial restaurant</b>.
                 </span>
               </label>
               <label className="flex items-start gap-2 cursor-pointer">
@@ -378,7 +418,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               disabled={submitting}
               className="bg-[#286647] text-white rounded-[11px] px-[17px] py-3 font-bold w-full cursor-pointer disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "Submit enrollment for review"}
+              {submitting ? "Submitting..." : "Submit"}
             </button>
           </form>
         )}

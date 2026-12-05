@@ -1,7 +1,8 @@
 const express = require('express');
 const cors = require('cors');
+const { loadLocalEnv } = require('./lib/localEnv');
 
-const service = require('./service.mjs').default;
+loadLocalEnv();
 
 const authRoutes = require('./routes/auth');
 const khanawalRoutes = require('./routes/khanawals');
@@ -9,9 +10,15 @@ const orderRoutes = require('./routes/orders');
 const vendorRoutes = require('./routes/vendor');
 const reviewRoutes = require('./routes/reviews');
 const adminRoutes = require('./routes/admin');
+const paymentRoutes = require('./routes/payments');
+const translateRoutes = require('./routes/translate');
 
 const app = express();
-const PORT = service.port();
+let PORT = Number(process.env.PORT) || 4000;
+if (process.env.COMPOSER_DB_URL) {
+  const service = require('./service.mjs').default;
+  PORT = service.port();
+}
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -26,6 +33,8 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/vendor', vendorRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/payments', paymentRoutes);
+app.use('/api/translate', translateRoutes);
 
 app.listen(PORT, () => {
   console.log(`Khanawal backend running on http://localhost:${PORT}`);

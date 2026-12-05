@@ -2,73 +2,202 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth } = require('../middleware/auth');
+const {
+  haversineKm,
+  computeRelativeMapPin,
+  CITY_CENTERS,
+  resolveLocalityCoords,
+} = require('../lib/geo');
 
 const router = express.Router();
 
-// GET /api/khanawals?city=Pune&type=all&q=&maxDistance=10&sort=recommended
+function sortKhanawals(list, sort, type) {
+  const sorted = [...list];
+  if (sort === 'nearest') {
+    sorted.sort((a, b) => a.distanceKm - b.distanceKm);
+  } else if (sort === 'top_rated') {
+    sorted.sort((a, b) => b.rating - a.rating);
+  } else if (type === 'all') {
+    sorted.sort((a, b) => {
+      const aMix = a.kind === 'both' ? 0 : 1;
+      const bMix = b.kind === 'both' ? 0 : 1;
+      return aMix - bMix || a.distanceKm - b.distanceKm || b.rating - a.rating;
+    });
+  } else {
+    sorted.sort((a, b) => a.distanceKm - b.distanceKm || b.rating - a.rating);
+  }
+  return sorted;
+}
+
+// GET /api/khanawals?city=Pune&type=all&q=&maxDistance=5&sort=recommended&lat=...&lng=...
 router.get('/', optionalAuth, async (req, res) => {
   try {
     const {
-      city,
+      city = 'Pune',
       type = 'all',
       q = '',
       maxDistance = '15',
       sort = 'recommended',
+      lat,
+      lng,
     } = req.query;
 
-    const where = { status: 'LIVE' };
-    if (city && city !== 'All') {
-      where.city = String(city);
-    }
-
-    const maxDist = parseFloat(maxDistance) || 15;
-    let items = await prisma.orm.public.Khanawal
-      .where(where)
-      .include('menuItems', (m) => m.where({ isAvailable: true }))
-      .include('reviews', (r) =>
-        r.where({ moderationStatus: 'APPROVED' }).orderBy((x) => x.createdAt.desc()).limit(5)
-      )
-      .all();
-
     const queryLower = String(q).trim().toLowerCase();
-    items = items.filter((k) => {
-      const mealMatch =
-        type === 'all' || k.kind === type || k.kind === 'both';
-      const searchMatch =
-        !queryLower ||
-        `${k.name} ${k.area} ${k.city} ${k.typeLabel} ${k.todaysSpecial || ''}`
-          .toLowerCase()
-          .includes(queryLower);
-      const radiusMatch = k.distanceKm <= maxDist;
-      return mealMatch && searchMatch && radiusMatch;
+    const userLat = lat !== undefined && lat !== '' ? Number(lat) : null;
+    const userLng = lng !== undefined && lng !== '' ? Number(lng) : null;
+    const hasExplicitGeo =
+      userLat !== null &&
+      userLng !== null &&
+      Number.isFinite(userLat) &&
+      Number.isFinite(userLng);
+
+    // Fetch all LIVE kitchens and active Cities in parallel
+    const [allLive, dbCities] = await Promise.all([
+      prisma.orm.public.Khanawal
+        .where({ status: 'LIVE' })
+        .include('menuItems', (m) => m.where({ isAvailable: true }))
+        .include('reviews', (r) =>
+          r.where({ moderationStatus: 'APPROVED' }).orderBy((x) => x.createdAt.desc()).limit(5)
+        )
+        .all(),
+      prisma.orm.public.City
+        .where({ isActive: true })
+        .orderBy((c) => c.sortOrder.asc())
+        .all(),
+    ]);
+
+    dbCities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
+    const matchedDbCity = dbCities.find(
+      (c) => c.name.toLowerCase() === String(city || '').trim().toLowerCase()
+    );
+    const cityFallbackCoords = matchedDbCity
+      ? { lat: matchedDbCity.lat, lng: matchedDbCity.lng }
+      : CITY_CENTERS[String(city || 'Pune')] || CITY_CENTERS.Pune;
+
+    const matchesText = (k) => {
+      if (!queryLower) return false;
+      const menuText = (k.menuItems || []).map((m) => m.name).join(' ');
+      const haystack =
+        `${k.name} ${k.area} ${k.city} ${k.address} ${k.typeLabel} ${k.todaysSpecial || ''} ${menuText}`.toLowerCase();
+      return haystack.includes(queryLower);
+    };
+
+    // Resolve area coordinates if user typed a place/neighborhood (e.g. "Lohegaon", "Chinchwad", "Camp")
+    const searchedLocality = queryLower ? await resolveLocalityCoords(queryLower, String(city)) : null;
+
+    // Searched locality overrides active GPS pin so searching "Lohegaon" finds kitchens near Lohegaon!
+    const refCoords = searchedLocality
+      ? { lat: searchedLocality.lat, lng: searchedLocality.lng }
+      : hasExplicitGeo
+      ? { lat: userLat, lng: userLng }
+      : null;
+
+    const effectiveDistanceBase = refCoords || cityFallbackCoords;
+
+    // Always compute real distance relative to effective coordinate reference when geo/search locality is active,
+    // and ensure fallback sorting uses real Haversine distance instead of mismatched per-city relative distances!
+    const scopedBase =
+      city && city !== 'All' && !refCoords && !queryLower
+        ? allLive.filter((k) => k.city === String(city))
+        : allLive;
+
+    const withDistances = scopedBase.map((k) => {
+      const dist = refCoords
+        ? haversineKm(refCoords.lat, refCoords.lng, k.lat, k.lng)
+        : k.distanceKm;
+      const realDistFromCenter = haversineKm(
+        effectiveDistanceBase.lat,
+        effectiveDistanceBase.lng,
+        k.lat,
+        k.lng
+      );
+      const travel = refCoords ? Math.max(2, Math.round(dist * 4)) : k.travelTimeMin;
+      const pin = refCoords
+        ? computeRelativeMapPin(refCoords.lat, refCoords.lng, k.lat, k.lng)
+        : { mapX: k.mapX, mapY: k.mapY };
+      return {
+        ...k,
+        distanceKm: dist,
+        travelTimeMin: travel,
+        mapX: pin.mapX,
+        mapY: pin.mapY,
+        _geoSortDist: realDistFromCenter,
+      };
     });
 
-    if (sort === 'nearest') {
-      items.sort((a, b) => a.distanceKm - b.distanceKm);
-    } else if (sort === 'top_rated') {
-      items.sort((a, b) => b.rating - a.rating);
-    } else if (type === 'all') {
-      // Prioritize Veg & Non-Veg mix kitchens when "All meals" is selected
-      items.sort((a, b) => {
-        const aMix = a.kind === 'both' ? 0 : 1;
-        const bMix = b.kind === 'both' ? 0 : 1;
-        return aMix - bMix || a.distanceKm - b.distanceKm || b.rating - a.rating;
-      });
-    } else {
-      items.sort((a, b) => a.distanceKm - b.distanceKm || b.rating - a.rating);
+    const maxDist = parseFloat(maxDistance) || 15;
+    const mealFiltered = withDistances.filter(
+      (k) => type === 'all' || k.kind === type || k.kind === 'both'
+    );
+
+    let items = mealFiltered.filter((k) => {
+      if (queryLower) {
+        // Match direct text (kitchen/dish/city) OR nearby within radius when query resolves to a locality!
+        return matchesText(k) || (Boolean(searchedLocality) && k.distanceKm <= maxDist);
+      }
+      return k.distanceKm <= maxDist;
+    });
+
+    let fallbackApplied = false;
+    let nearestFallback = [];
+
+    if (items.length === 0 && mealFiltered.length > 0) {
+      fallbackApplied = true;
+      nearestFallback = [...mealFiltered]
+        .sort((a, b) => a._geoSortDist - b._geoSortDist || b.rating - a.rating)
+        .slice(0, 6)
+        .map(({ _geoSortDist, ...rest }) => ({
+          ...rest,
+          distanceKm: _geoSortDist,
+          travelTimeMin: Math.max(2, Math.round(_geoSortDist * 4)),
+        }));
     }
 
-    const adsWhere = { isActive: true };
-    if (city && city !== 'All') {
-      adsWhere.city = String(city);
-    }
-    const ads = await prisma.orm.public.AdCampaign
-      .where(adsWhere)
+    items = sortKhanawals(items, sort, type).map(({ _geoSortDist, ...rest }) => rest);
+
+    const allActiveAds = await prisma.orm.public.AdCampaign
+      .where({ isActive: true })
       .include('khanawal', (k) => k.select('id', 'slug', 'name', 'area', 'city', 'coverImage', 'typeLabel'))
-      .limit(4)
+      .orderBy((a) => a.sortOrder.asc())
       .all();
 
-    res.json({ khanawals: items, ads });
+    const ads = allActiveAds
+      .filter((ad) => {
+        if (!city || city === 'All' || refCoords || queryLower) return true;
+        return ad.city === 'All' || ad.city.toLowerCase() === String(city).toLowerCase();
+      })
+      .sort(
+        (a, b) =>
+          (a.sortOrder ?? 0) - (b.sortOrder ?? 0) ||
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+
+    const centerCoords = refCoords || cityFallbackCoords;
+
+    res.json({
+      khanawals: items,
+      nearestFallback,
+      fallbackApplied,
+      searchedLocalityLabel: searchedLocality ? searchedLocality.label : null,
+      ads,
+      cities: dbCities,
+      userCoords: hasExplicitGeo && !searchedLocality ? { lat: userLat, lng: userLng } : null,
+      centerCoords,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/khanawals/cities -> Public active cities ordered by sortOrder
+router.get('/cities', async (_req, res) => {
+  try {
+    const cities = await prisma.orm.public.City
+      .where({ isActive: true })
+      .orderBy((c) => c.sortOrder.asc())
+      .all();
+    cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
+    res.json({ cities });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -87,7 +216,7 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
       .first();
 
     if (!khanawal) {
-      return res.status(404).json({ error: 'Khanawal not found.' });
+      return res.status(404).json({ error: 'Khanaval not found.' });
     }
 
     const emojiCounts = { BAD: 0, GOOD: 0, VERY_GOOD: 0 };

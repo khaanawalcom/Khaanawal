@@ -11,6 +11,7 @@ interface AdCarouselProps {
   city: string;
   lang: LangCode;
   mealFilter: MealFilterType;
+  loading?: boolean;
   onSelectKhanawal: (slug: string) => void;
   onOpenEnroll: () => void;
 }
@@ -27,60 +28,19 @@ interface SlideItem {
   khanawalSlug?: string;
 }
 
-const DB_SLIDE_COPY: Record<
-  string,
-  Record<LangCode, { line1: string; line2: string; line3: string; image: string }>
-> = {
-  aai: {
-    en: {
-      line1: "Fresh Pithla Bhakri Thali",
-      line2: "served hot at Aai’s Kitchen,",
-      line3: "just ₹140 · pure homely veg.",
-      image: "/images/carousel-veg-thali.jpg",
-    },
-    mr: {
-      line1: "ताजी पिठलं भाकरी थाळी",
-      line2: "आईच्या खानावळीत गरमागरम,",
-      line3: "फक्त ₹140 · शुद्ध घरगुती शाकाहारी.",
-      image: "/images/carousel-veg-thali.jpg",
-    },
-    hi: {
-      line1: "ताज़ा पिठला भाकरी थाली",
-      line2: "आई की रसोई में गरमागरम,",
-      line3: "सिर्फ ₹140 · शुद्ध घरेलू शाकाहारी।",
-      image: "/images/carousel-veg-thali.jpg",
-    },
-  },
-  mauli: {
-    en: {
-      line1: "Weekend Gavran Chicken",
-      line2: "slow-cooked in kala masala,",
-      line3: "limited fresh batches at Mauli.",
-      image: "/images/carousel-gavran-thali.jpg",
-    },
-    mr: {
-      line1: "वीकेंड स्पेशल गावरान चिकन",
-      line2: "काळा मसाला थाळी माऊली खानावळीत,",
-      line3: "मर्यादित ताज्या बॅचमध्ये उपलब्ध.",
-      image: "/images/carousel-gavran-thali.jpg",
-    },
-    hi: {
-      line1: "वीकेंड स्पेशल गावरान चिकन",
-      line2: "काला मसाला थाली माऊली खानावळ में,",
-      line3: "सीमित ताज़ा बैच में उपलब्ध।",
-      image: "/images/carousel-gavran-thali.jpg",
-    },
-  },
-};
-
-function matchesMealType(typeLabel: string, filter: MealFilterType): boolean {
+function matchesMealType(ad: AdCampaign, filter: MealFilterType): boolean {
   if (filter === "all") return true;
+  if (ad.mealType && ad.mealType !== "all") {
+    return ad.mealType === filter;
+  }
+  const typeLabel = ad.khanawal?.typeLabel || "";
+  if (!typeLabel) return true;
   const lower = typeLabel.toLowerCase();
   if (filter === "veg") return !lower.startsWith("non-veg");
   return lower.includes("non-veg");
 }
 
-function splitDynamicHeadline(headline: string, subtext: string): {
+function splitFallbackHeadline(headline: string, subtext: string): {
   line1: string;
   line2: string;
   line3: string;
@@ -106,6 +66,7 @@ export default function AdCarousel({
   city,
   lang,
   mealFilter,
+  loading = false,
   onSelectKhanawal,
   onOpenEnroll,
 }: AdCarouselProps) {
@@ -115,91 +76,74 @@ export default function AdCarousel({
   const touchStartX = useRef<number | null>(null);
 
   const slides: SlideItem[] = useMemo(() => {
-    const filteredAds = ads.filter((ad) => matchesMealType(ad.khanawal.typeLabel, mealFilter));
+    const filteredAds = ads.filter((ad) => matchesMealType(ad, mealFilter));
     const effectiveAds = filteredAds.length > 0 ? filteredAds : ads;
 
-    const spotlightSlide: SlideItem = {
-      id: "spotlight-homely",
-      badge: `${t.featuredHomelyKitchen} · ${city}`,
-      line1: t.heroSlide1L1,
-      line2: t.heroSlide1L2,
-      line3: t.heroSlide1L3,
-      image:
-        mealFilter === "nonveg"
-          ? "/images/carousel-gavran-thali.jpg"
-          : "/images/carousel-dosa.jpg",
-      isCutout: true,
-      ctaLabel: `${t.visitPrefix} ${ads[0]?.khanawal?.name || t.showcaseCtaFallback}`,
-      khanawalSlug: ads[0]?.khanawal?.slug || "aai",
-    };
-
-    const dbSlides: SlideItem[] = effectiveAds.map((ad) => {
-      const preset = DB_SLIDE_COPY[ad.khanawal.slug]?.[lang];
-      if (preset) {
-        return {
-          id: ad.id,
-          badge: `${t.featuredKitchen} · ${ad.city}`,
-          line1: preset.line1,
-          line2: preset.line2,
-          line3: preset.line3,
-          image: preset.image,
-          isCutout: true,
-          ctaLabel: `${t.visitPrefix} ${ad.khanawal.name}`,
-          khanawalSlug: ad.khanawal.slug,
-        };
+    return effectiveAds.map((ad) => {
+      let trMap: Record<string, { badge?: string; headline?: string; line2?: string; subtext?: string; ctaLabel?: string }> = {};
+      if (ad.translationsJson) {
+        try {
+          trMap = JSON.parse(ad.translationsJson);
+        } catch {
+          trMap = {};
+        }
       }
-      const split = splitDynamicHeadline(ad.headline, ad.subtext);
+      const tr = lang !== "en" ? trMap[lang] || {} : {};
+
+      const headlineText = tr.headline?.trim() || ad.headline;
+      const line2Text = tr.line2?.trim() || ad.line2;
+      const subtextText = tr.subtext?.trim() || ad.subtext;
+
+      const hasExplicitLines = Boolean(line2Text?.trim());
+      const split = hasExplicitLines
+        ? {
+            line1: headlineText,
+            line2: line2Text,
+            line3: subtextText,
+          }
+        : splitFallbackHeadline(headlineText, subtextText || "");
+
+      const targetSlug = ad.ctaType === "KHANAWAL" ? ad.khanawal?.slug : undefined;
+      const fallbackCta = targetSlug
+        ? `${t.visitPrefix} ${ad.khanawal?.name || "Khanaval"}`
+        : t.listYourKhanawal;
+
+      let ctaText = tr.ctaLabel?.trim() || ad.ctaLabel?.trim() || fallbackCta;
+      if (lang !== "en" && !tr.ctaLabel?.trim()) {
+        if (ad.ctaType === "ENROLL") {
+          ctaText = t.listYourKhanawal;
+        } else if (ctaText.toLowerCase().startsWith("visit ")) {
+          ctaText = `${t.visitPrefix} ${ctaText.slice(6).trim()}`;
+        }
+      }
+
+      let badgeText = tr.badge?.trim() || ad.badge?.trim() || `${t.featuredKitchen} · ${ad.city === "All" ? city : ad.city}`;
+      if (lang !== "en" && !tr.badge?.trim()) {
+        badgeText = badgeText
+          .replace(/Featured Homely Kitchen/gi, t.featuredHomelyKitchen)
+          .replace(/Featured Kitchen/gi, t.featuredKitchen);
+      }
+
       return {
         id: ad.id,
-        badge: `${t.featuredKitchen} · ${ad.city}`,
+        badge: badgeText,
         line1: split.line1,
         line2: split.line2,
         line3: split.line3,
-        image: ad.khanawal.coverImage,
-        isCutout: false,
-        ctaLabel: `${t.visitPrefix} ${ad.khanawal.name}`,
-        khanawalSlug: ad.khanawal.slug,
+        image: ad.imageUrl?.trim() || ad.khanawal?.coverImage || "/images/carousel-veg-thali.jpg",
+        isCutout: Boolean(ad.isCutout),
+        ctaLabel: ctaText,
+        khanawalSlug: targetSlug,
       };
     });
-
-    const vegShowcaseSlide: SlideItem = {
-      id: "spotlight-veg",
-      badge: `${t.featuredHomelyKitchen} · ${city}`,
-      line1: t.heroSlide2L1,
-      line2: t.heroSlide2L2,
-      line3: t.heroSlide2L3,
-      image: "/images/carousel-veg-thali.jpg",
-      isCutout: true,
-      ctaLabel: `${t.visitPrefix} ${ads[0]?.khanawal?.name || t.showcaseCtaFallback}`,
-      khanawalSlug: ads[0]?.khanawal?.slug || "aai",
-    };
-
-    const promoSlide: SlideItem = {
-      id: "spotlight-promo",
-      badge: t.partnerBadge,
-      line1: t.partnerSlideL1,
-      line2: t.partnerSlideL2,
-      line3: t.partnerSlideL3,
-      image: "/images/thali-hero.jpg",
-      isCutout: false,
-      ctaLabel: t.listYourKhanawal,
-    };
-
-    const hasAai = dbSlides.some((s) => s.khanawalSlug === "aai");
-    const combined =
-      mealFilter === "nonveg" || hasAai
-        ? [spotlightSlide, ...dbSlides, promoSlide]
-        : [spotlightSlide, ...dbSlides, vegShowcaseSlide, promoSlide];
-
-    return combined;
   }, [ads, city, lang, mealFilter, t]);
 
   const goNext = useCallback(() => {
-    setIndex((prev) => (prev + 1) % slides.length);
+    setIndex((prev) => (slides.length > 0 ? (prev + 1) % slides.length : 0));
   }, [slides.length]);
 
   const goPrev = useCallback(() => {
-    setIndex((prev) => (prev - 1 + slides.length) % slides.length);
+    setIndex((prev) => (slides.length > 0 ? (prev - 1 + slides.length) % slides.length : 0));
   }, [slides.length]);
 
   useEffect(() => {
@@ -211,6 +155,20 @@ export default function AdCarousel({
     const timer = setInterval(goNext, 3500);
     return () => clearInterval(timer);
   }, [slides.length, paused, goNext]);
+
+  if (slides.length === 0) {
+    if (loading) {
+      return (
+        <section
+          aria-label="Loading featured carousel"
+          className="w-full bg-white border-b border-[#e6ece2] min-h-[300px] sm:min-h-[340px] flex items-center justify-center text-[13px] text-[#738078]"
+        >
+          Loading spotlight slides...
+        </section>
+      );
+    }
+    return null;
+  }
 
   const safeIndex = index % slides.length;
   const slide = slides[safeIndex] || slides[0];
@@ -225,7 +183,7 @@ export default function AdCarousel({
 
   return (
     <section
-      aria-label="Featured Khanawal Advertisements"
+      aria-label="Featured Khanaval Advertisements"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => {

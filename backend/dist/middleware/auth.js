@@ -1,10 +1,16 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
-const service = require('../service.mjs').default;
+const { loadLocalEnv } = require('../lib/localEnv');
 const prisma = require('../lib/prisma');
 
+loadLocalEnv();
+
 function jwtSecret() {
-  return service.input().jwtSecret.expose();
+  if (process.env.COMPOSER_DB_URL) {
+    const service = require('../service.mjs').default;
+    return service.input().jwtSecret.expose();
+  }
+  return process.env.JWT_SECRET || 'khanawal-pilot-secret-key-2026';
 }
 
 function hashPassword(password) {

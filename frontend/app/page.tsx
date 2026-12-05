@@ -1,18 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Header from "@/components/Header";
 import AdCarousel from "@/components/AdCarousel";
 import HowItWorksRoad from "@/components/HowItWorksRoad";
+import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import OrderTrackerModal from "@/components/OrderTrackerModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { TRANSLATIONS, usePersistedLang } from "@/lib/i18n";
-import { AdCampaign, Khanawal, Order, User } from "@/lib/types";
+import { HOME_EXTRA_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
+import { useAutoTranslate } from "@/lib/useAutoTranslate";
+import { AdCampaign, CityItem, Khanawal, Order, User } from "@/lib/types";
+import { FALLBACK_CITIES, useCities } from "@/lib/useCities";
 
-const CITIES = ["Pune", "Mumbai", "Nashik", "Kolhapur", "Nagpur"];
+function approxMetersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dLat = (a.lat - b.lat) * 111320;
+  const dLng = (a.lng - b.lng) * 111320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -21,11 +29,28 @@ export default function HomePage() {
   const [mealFilter, setMealFilter] = useState<"all" | "veg" | "nonveg">("all");
   const [city, setCity] = useState("Pune");
   const [searchQuery, setSearchQuery] = useState("");
-  const [radiusKm, setRadiusKm] = useState(3);
+  const [radiusKm, setRadiusKm] = useState(5);
   const [sortBy, setSortBy] = useState("recommended");
   const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationMode, setLocationMode] = useState<"city" | "gps" | "pin">("city");
+  const { cities, setCities } = useCities();
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>({
+    lat: FALLBACK_CITIES[0].lat,
+    lng: FALLBACK_CITIES[0].lng,
+  });
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ id: string; seq: number } | null>(null);
+  const mapWorkspaceRef = useRef<HTMLElement | null>(null);
+  const focusSeqRef = useRef(0);
+  const watchIdRef = useRef<number | null>(null);
+  const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const [khanawals, setKhanawals] = useState<Khanawal[]>([]);
+  const [nearestFallback, setNearestFallback] = useState<Khanawal[]>([]);
+  const [fallbackApplied, setFallbackApplied] = useState(false);
+  const [searchedAreaLabel, setSearchedAreaLabel] = useState<string | null>(null);
   const [ads, setAds] = useState<AdCampaign[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -33,17 +58,43 @@ export default function HomePage() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [authRole, setAuthRole] = useState<AuthRole>("CUSTOMER");
   const [authMode, setAuthMode] = useState<AuthMode>("LOGIN");
+  const [authLockRole, setAuthLockRole] = useState(true);
+  const [authAllowedRoles, setAuthAllowedRoles] = useState<AuthRole[] | undefined>(undefined);
   const [ordersOpen, setOrdersOpen] = useState(false);
 
-  function openAuth(role: AuthRole, mode: AuthMode) {
+  function openAuth(
+    role: AuthRole,
+    mode: AuthMode,
+    lock = true,
+    allowed?: AuthRole[]
+  ) {
     setAuthRole(role);
     setAuthMode(mode);
+    setAuthLockRole(lock);
+    setAuthAllowedRoles(allowed);
     setLoginOpen(true);
   }
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrderId] = useState<string | null>(null);
 
   const t = TRANSLATIONS[lang];
+  const h = HOME_EXTRA_I18N[lang];
+  const tr = useAutoTranslate(lang, [
+    ...cities.map((c) => c.name),
+    locationLabel,
+    ...(khanawals.length > 0 ? khanawals : nearestFallback).flatMap((k) => [
+      k.name,
+      k.area,
+      k.badgeTag,
+    ]),
+  ]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const loadKhanawals = useCallback(async () => {
     setLoadingList(true);
@@ -52,26 +103,48 @@ export default function HomePage() {
       const params = new URLSearchParams({
         city,
         type: mealFilter,
-        q: searchQuery,
+        q: debouncedQuery,
         maxDistance: String(radiusKm),
         sort: sortBy,
       });
-      const res = await apiFetch<{ khanawals: Khanawal[]; ads: AdCampaign[] }>(
-        `/api/khanawals?${params.toString()}`
-      );
+      if (userCoords) {
+        params.set("lat", String(userCoords.lat));
+        params.set("lng", String(userCoords.lng));
+      }
+      const res = await apiFetch<{
+        khanawals: Khanawal[];
+        nearestFallback?: Khanawal[];
+        fallbackApplied?: boolean;
+        searchedLocalityLabel?: string | null;
+        centerCoords?: { lat: number; lng: number };
+        cities?: CityItem[];
+        ads: AdCampaign[];
+      }>(`/api/khanawals?${params.toString()}`);
       setKhanawals(res.khanawals);
+      setNearestFallback(res.nearestFallback || []);
+      setFallbackApplied(Boolean(res.fallbackApplied));
+      setSearchedAreaLabel(res.searchedLocalityLabel || null);
+      if (Array.isArray(res.cities) && res.cities.length > 0) {
+        setCities(res.cities);
+      }
+      if (res.centerCoords) {
+        setMapCenter(res.centerCoords);
+      }
       setAds(res.ads);
     } catch (err) {
       setKhanawals([]);
+      setNearestFallback([]);
+      setFallbackApplied(false);
+      setSearchedAreaLabel(null);
       setLoadError(
         err instanceof Error && err.message
           ? err.message
-          : "Unable to connect to the Khanawal API server."
+          : "Unable to connect to the Khanaval API server."
       );
     } finally {
       setLoadingList(false);
     }
-  }, [city, mealFilter, searchQuery, radiusKm, sortBy]);
+  }, [city, mealFilter, debouncedQuery, radiusKm, sortBy, userCoords]);
 
   const loadMyOrders = useCallback(async () => {
     if (!getStoredToken()) {
@@ -103,24 +176,82 @@ export default function HomePage() {
     loadKhanawals();
   }, [loadKhanawals]);
 
+  const stopLiveLocation = useCallback(
+    (nextCity?: string) => {
+      if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
+      lastGpsRef.current = null;
+      setUserCoords(null);
+      setLocationMode("city");
+      const targetCity = nextCity || city;
+      const cityMeta = cities.find((c) => c.name === targetCity) || cities[0] || FALLBACK_CITIES[0];
+      setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
+      setLocationLabel(cityMeta.defaultArea || targetCity);
+    },
+    [city, cities]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
   function handleCitySelect(nextCity: string) {
     setCity(nextCity);
-    setLocationLabel(nextCity === "Pune" ? "Kothrud, Pune" : nextCity);
+    setSearchQuery("");
+    setDebouncedQuery("");
+    stopLiveLocation(nextCity);
+  }
+
+  function handleDropLocation(lat: number, lng: number) {
+    if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    lastGpsRef.current = { lat, lng };
+    setLocationMode("pin");
+    setUserCoords({ lat, lng });
+    setMapCenter({ lat, lng });
+    setLocationLabel(`Dropped pin (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
   }
 
   function handleUseLocation() {
-    if (typeof navigator !== "undefined" && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        () => {
-          setLocationLabel("Your current location");
-          setRadiusKm(5);
-        },
-        () => {
-          setLocationLabel(city === "Pune" ? "Kothrud, Pune" : city);
-          alert("Location permission was not available. You can search by city or area instead.");
-        }
-      );
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      alert("Geolocation is not supported in your browser.");
+      return;
     }
+
+    if (watchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+
+    setLocationMode("gps");
+    setLocationLabel("Locating GPS...");
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const next = {
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        };
+        if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
+          lastGpsRef.current = next;
+          setUserCoords(next);
+          setMapCenter(next);
+        }
+        setLocationLabel("Live GPS tracking");
+      },
+      () => {
+        stopLiveLocation(city);
+        alert("Location permission was not available. You can search by city or area instead.");
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+    );
   }
 
   function handleLogout() {
@@ -136,8 +267,7 @@ export default function HomePage() {
         onChangeLang={setLang}
         user={user}
         orderCount={orders.length}
-        onOpenVendor={() => openAuth("VENDOR", "SIGNUP")}
-        onOpenLogin={() => openAuth("CUSTOMER", "LOGIN")}
+        onOpenLogin={() => openAuth("CUSTOMER", "LOGIN", true)}
         onOpenOrders={() => {
           loadMyOrders();
           setOrdersOpen(true);
@@ -151,8 +281,9 @@ export default function HomePage() {
         city={city}
         lang={lang}
         mealFilter={mealFilter}
+        loading={loadingList}
         onSelectKhanawal={(slug) => router.push(`/khanawal/${slug}`)}
-        onOpenEnroll={() => openAuth("VENDOR", "SIGNUP")}
+        onOpenEnroll={() => openAuth("VENDOR", "SIGNUP", false, ["VENDOR", "ADMIN"])}
       />
 
       <main className="w-full px-3 sm:px-5">
@@ -191,9 +322,9 @@ export default function HomePage() {
                   onChange={(e) => handleCitySelect(e.target.value)}
                   className="w-full appearance-none rounded-[14px] border border-[#286647]/35 bg-[#f0f6ed] text-[#286647] font-bold text-[14px] px-4 py-2.5 pr-9 outline-none focus:border-[#286647]"
                 >
-                  {CITIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {cities.map((c) => (
+                    <option key={c.id} value={c.name}>
+                      {tr(c.name)}
                     </option>
                   ))}
                 </select>
@@ -218,18 +349,18 @@ export default function HomePage() {
               <span className="text-[12px] font-bold uppercase tracking-[1.2px] text-[#738078] whitespace-nowrap mr-1">
                 {t.popularCities}
               </span>
-              {CITIES.map((c) => (
+              {cities.map((c) => (
                 <button
-                  key={c}
+                  key={c.id}
                   type="button"
-                  onClick={() => handleCitySelect(c)}
+                  onClick={() => handleCitySelect(c.name)}
                   className={`rounded-full px-4 py-2 text-[13px] whitespace-nowrap font-semibold cursor-pointer transition ${
-                    city === c
+                    city === c.name
                       ? "bg-[#286647] text-white shadow-[0_6px_16px_rgba(40,102,71,0.24)]"
                       : "border border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8] hover:bg-white"
                   }`}
                 >
-                  {c}
+                  {tr(c.name)}
                 </button>
               ))}
             </div>
@@ -308,10 +439,10 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-7 gap-y-3">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto">
                 <span className="text-[#738078] font-medium whitespace-nowrap">
-                  <span className="sm:hidden">Radius:</span>
-                  <span className="hidden sm:inline">Search radius in {city}:</span>
+                  <span className="sm:hidden">{h.radiusShort}</span>
+                  <span className="hidden sm:inline">{h.searchRadiusPrefix} {tr(city)}:</span>
                 </span>
-                {[3, 5, 10].map((r) => (
+                {[3, 5, 8].map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -322,7 +453,7 @@ export default function HomePage() {
                         : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8]"
                     }`}
                   >
-                    {r} km
+                    {r} {h.kmUnit}
                   </button>
                 ))}
               </div>
@@ -357,8 +488,19 @@ export default function HomePage() {
               </div>
             </div>
 
-            <span className="text-[12px] text-[#738078] whitespace-nowrap truncate">
-              📍 Active area: <b className="text-[#202b24]">{locationLabel}</b>
+            <span className="text-[12px] text-[#738078] whitespace-nowrap truncate flex items-center gap-2">
+              <span>
+                📍 {h.activeAreaPrefix} <b className="text-[#202b24]">{locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)}</b>
+              </span>
+              {userCoords && (
+                <button
+                  type="button"
+                  onClick={() => handleCitySelect(city)}
+                  className="text-[#286647] font-semibold underline cursor-pointer"
+                >
+                  {h.reset}
+                </button>
+              )}
             </span>
           </div>
         </section>
@@ -370,7 +512,7 @@ export default function HomePage() {
               {t.resultsHeading}
             </h2>
             <p className="text-[#738078] mt-[4px] mb-0 text-[13px] sm:text-[14px]">
-              Showing Khanawals near {locationLabel} · within {radiusKm} km
+              {h.showingNearPrefix} {locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)} · {h.within} {radiusKm} {h.kmUnit}
             </p>
           </div>
           <select
@@ -379,87 +521,85 @@ export default function HomePage() {
             onChange={(e) => setSortBy(e.target.value)}
             className="shrink-0 border border-[#dfe5d9] rounded-full px-3 sm:px-4 py-1.5 sm:py-2 bg-white text-[#536058] text-[12px] sm:text-[13px] font-semibold shadow-xs cursor-pointer"
           >
-            <option value="recommended">Recommended</option>
-            <option value="nearest">Nearest first</option>
-            <option value="top_rated">Top rated</option>
+            <option value="recommended">{h.recommended}</option>
+            <option value="nearest">{h.nearestFirst}</option>
+            <option value="top_rated">{h.topRated}</option>
           </select>
         </div>
 
         {/* Workspace: Illustrative Map + Scrollable List */}
-        <section className="grid grid-cols-1 min-[851px]:grid-cols-2 min-[851px]:h-[660px] border border-[#dfe5d9] rounded-[24px] max-[520px]:rounded-[18px] overflow-hidden shadow-[0_20px_55px_-16px_rgba(32,43,36,0.12)] mb-[56px]">
-          {/* Map */}
-          <div
-            className="khanawal-map max-[850px]:h-[360px] max-[520px]:h-[300px]"
-            aria-label="Illustrative map of nearby Khanawals"
-          >
-            <div className="khanawal-road" />
-            <div className="khanawal-road r2" />
-            <div className="absolute z-[3] left-4 top-4 bg-white/90 backdrop-blur-md border border-white/60 rounded-full px-4 py-2 text-[13px] font-semibold shadow-md">
-              ⌖ &nbsp;{locationLabel}
-            </div>
-            <span className="absolute text-[11px] text-[#8b978d] z-[2] font-semibold top-[22%] left-[24%]">
-              {city === "Pune" ? "KOTHRUD" : city.toUpperCase()}
-            </span>
-            <span className="absolute text-[11px] text-[#8b978d] z-[2] font-semibold top-[68%] right-[18%]">
-              {city === "Pune" ? "KARVE NAGAR" : "LOCAL AREA"}
-            </span>
-            <span className="absolute text-[11px] text-[#8b978d] z-[2] font-semibold top-[44%] left-[58%]">
-              {city === "Pune" ? "PAUD ROAD" : "MAIN ROAD"}
-            </span>
-
-            <div className="absolute z-[4] left-[53%] top-[49%] w-4 h-4 rounded-full bg-[#3282db] border-4 border-white shadow-[0_0_0_7px_#3282db27]" />
-            <span className="absolute z-[3] left-[56%] top-[52%] text-[11px] text-[#3679bd] font-bold">
-              You are here
-            </span>
-
-            {khanawals.map((k) => {
-              const dotColor =
-                k.kind === "nonveg"
-                  ? "text-[#c75143]"
-                  : k.kind === "both"
-                  ? "text-[#bd8243]"
-                  : "text-[#286647]";
-              return (
-                <button
-                  key={k.id}
-                  type="button"
-                  onClick={() => router.push(`/khanawal/${k.slug}`)}
-                  style={{ left: `${k.mapX}%`, top: `${k.mapY}%` }}
-                  className="absolute z-[5] bg-white/95 backdrop-blur-sm border border-[#e5e9e2] rounded-full px-3.5 py-2 max-[520px]:px-2.5 max-[520px]:py-1 max-[520px]:text-[10.5px] shadow-[0_8px_18px_#1d2a2018] text-[12px] font-bold whitespace-nowrap text-[#202b24] transition hover:-translate-y-1 hover:scale-105 hover:shadow-lg cursor-pointer"
-                >
-                  <span className={`${dotColor} mr-1.5`}>●</span>
-                  {k.name} · {k.distanceKm} km
-                </button>
-              );
-            })}
-
-            <div className="absolute z-[3] bottom-[14px] left-[14px] bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-full text-[11px] text-[#6f7a72] shadow-md">
-              <b className="text-[#286647]">● Veg</b> &nbsp;{" "}
-              <span className="text-[#c75143] font-bold">● Non-Veg</span> &nbsp;{" "}
-              <span className="text-[#bd8243] font-bold">● Both</span>
-            </div>
-          </div>
+        <section
+          ref={mapWorkspaceRef}
+          className="grid grid-cols-1 min-[851px]:grid-cols-2 min-[851px]:h-[660px] border border-[#dfe5d9] rounded-[24px] max-[520px]:rounded-[18px] overflow-hidden shadow-[0_20px_55px_-16px_rgba(32,43,36,0.12)] mb-[56px]"
+        >
+          {/* Live Interactive Street Map (OpenStreetMap + Leaflet) */}
+          <KhanawalLiveMap
+            khanawals={khanawals.length > 0 ? khanawals : nearestFallback}
+            centerLat={mapCenter.lat}
+            centerLng={mapCenter.lng}
+            radiusKm={radiusKm}
+            isLiveGps={locationMode === "gps" && Boolean(userCoords) && !searchedAreaLabel}
+            isPinnedLocation={locationMode === "pin" && Boolean(userCoords) && !searchedAreaLabel}
+            locationLabel={searchedAreaLabel || locationLabel}
+            hoveredId={hoveredId}
+            focusRequest={focusRequest}
+            onHover={setHoveredId}
+            onSelectKhanawal={(slug) => router.push(`/khanawal/${slug}`)}
+            onDropLocation={handleDropLocation}
+            onRequestLiveLocation={handleUseLocation}
+            onStopLiveLocation={() => stopLiveLocation(city)}
+          />
 
           {/* List */}
           <div className="overflow-auto p-[18px] max-[520px]:p-[12px] max-[850px]:max-h-[630px] bg-[#fafbf8]">
             <div className="flex justify-between items-center mb-3.5 px-1">
               <strong className="text-[15px]">
                 {loadingList
-                  ? "Loading kitchens..."
-                  : `${khanawals.length} Khanawal${khanawals.length === 1 ? "" : "s"} nearby`}
+                  ? h.loadingKitchens
+                  : fallbackApplied
+                  ? `0 ${h.within} ${radiusKm} ${h.kmUnit} · ${nearestFallback.length}`
+                  : `${khanawals.length} ${h.khanawalsNearby}`}
               </strong>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#e8f1e7] text-[#286647]">
-                Live Verified
+                {h.liveVerified}
               </span>
             </div>
 
-            {!loadingList && !loadError && mealFilter === "all" && khanawals.some((k) => k.kind === "both") && (
+            {!loadingList && !loadError && fallbackApplied && nearestFallback.length > 0 && (
+              <div className="mb-3 rounded-[14px] border border-[#e5d9be] bg-[#fff9ec] px-3.5 py-2.5 text-[12px] text-[#7a5418] flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {h.within} <b>{radiusKm} {h.kmUnit}</b> ({locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)})
+                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {radiusKm < 8 && (
+                    <button
+                      type="button"
+                      onClick={() => setRadiusKm(8)}
+                      className="px-2.5 py-1 rounded-full bg-white border border-[#dcc89c] font-bold text-[11px] cursor-pointer"
+                    >
+                      {h.try8Km}
+                    </button>
+                  )}
+                  {userCoords && (
+                    <button
+                      type="button"
+                      onClick={() => stopLiveLocation(city)}
+                      className="px-2.5 py-1 rounded-full bg-[#286647] text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      {h.resetToCityPrefix} {tr(city)}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!loadingList && !loadError && mealFilter === "all" && (khanawals.length > 0 ? khanawals : nearestFallback).some((k) => k.kind === "both") && (
               <div className="mb-3 rounded-[14px] border border-[#e5d9be] bg-[#fcf8ee] px-3.5 py-2 text-[12px] text-[#7a5418] flex items-center justify-between gap-2">
                 <span>
-                  <b className="font-bold">Suggested Veg &amp; Non-Veg Mix Areas:</b>{" "}
-                  {khanawals
+                  <b className="font-bold">{h.suggestedMixAreas}</b>{" "}
+                  {(khanawals.length > 0 ? khanawals : nearestFallback)
                     .filter((k) => k.kind === "both")
-                    .map((k) => `${k.name} (${k.area})`)
+                    .map((k) => `${tr(k.name)} (${tr(k.area)})`)
                     .join(" · ")}
                 </span>
               </div>
@@ -479,16 +619,22 @@ export default function HomePage() {
                   Retry
                 </button>
               </div>
-            ) : !loadingList && khanawals.length === 0 ? (
+            ) : !loadingList && khanawals.length === 0 && nearestFallback.length === 0 ? (
               <p className="text-[#738078] p-3">
-                No kitchens found in {city} within {radiusKm} km. Try expanding radius or switching meal type.
+                {h.noFilterMatches}
               </p>
             ) : (
-              khanawals.map((v) => (
+              (khanawals.length > 0 ? khanawals : nearestFallback).map((v) => (
                 <article
                   key={v.id}
+                  onMouseEnter={() => setHoveredId(v.id)}
+                  onMouseLeave={() => setHoveredId(null)}
                   onClick={() => router.push(`/khanawal/${v.slug}`)}
-                  className="grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[104px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2 bg-white border border-[#e5eae0] rounded-[20px] mb-3 transition cursor-pointer hover:border-[#9ec2a5] hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)]"
+                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[104px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2 rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${
+                    hoveredId === v.id
+                      ? "bg-[#f4f9f2] border border-[#286647] shadow-[0_14px_30px_-10px_rgba(40,102,71,0.18)]"
+                      : "bg-white border border-[#e5eae0] hover:border-[#9ec2a5]"
+                  }`}
                 >
                   <div className="h-[148px] max-[850px]:h-[135px] max-[520px]:h-[126px] rounded-[14px] overflow-hidden relative">
                     <img
@@ -505,7 +651,7 @@ export default function HomePage() {
                           : "text-[#286647]"
                       }`}
                     >
-                      {v.typeLabel}
+                      {localizeKindLabel(v.kind, lang, v.typeLabel)}
                     </span>
                   </div>
 
@@ -513,10 +659,10 @@ export default function HomePage() {
                     <div className="flex justify-between gap-1 items-start">
                       <div>
                         <h3 className="mt-[1px] mb-1 text-[16px] max-[520px]:text-[14px] font-bold tracking-[-0.25px]">
-                          {v.name}
+                          {tr(v.name)}
                         </h3>
                         <p className="text-[#738078] text-[12px] mt-0 mb-[9px] max-[520px]:mb-[5px]">
-                          {v.area}
+                          {tr(v.area)}
                         </p>
                       </div>
                       <span className="text-[#286647] bg-[#f0f6ed] px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap">
@@ -526,31 +672,49 @@ export default function HomePage() {
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="self-start bg-[#f4f7f0] text-[#5d6f49] rounded-full text-[10px] max-[520px]:text-[9px] px-2.5 py-1 font-bold">
-                        ✦ {v.badgeTag}
+                        ✦ {tr(v.badgeTag)}
                       </span>
                       {mealFilter === "all" && v.kind === "both" && (
                         <span className="self-start bg-[#fcf3df] text-[#9c6318] rounded-full text-[10px] max-[520px]:text-[9px] px-2.5 py-1 font-bold">
-                          ★ Mix Kitchen Pick
+                          ★ {h.mixKitchenPick}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex justify-between items-end mt-auto pt-2">
+                    <div className="flex justify-between items-end mt-auto pt-2 gap-2">
                       <span className="text-[12px] max-[520px]:text-[11px] text-[#58645d]">
-                        {v.distanceKm} km · {v.travelTimeMin} min
+                        {v.distanceKm} {h.kmUnit} · {v.travelTimeMin} {h.minUnit}
                         <br />
                         <b className="text-[#202b24]">{v.priceRange}</b>
                       </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          router.push(`/khanawal/${v.slug}`);
-                        }}
-                        className="bg-[#286647] hover:bg-[#20553a] text-white rounded-full px-3.5 py-2 max-[520px]:px-2.5 max-[520px]:py-1.5 text-[12px] max-[520px]:text-[11px] font-semibold cursor-pointer transition"
-                      >
-                        View menu
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          title="Locate on map & show directions"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            focusSeqRef.current += 1;
+                            setFocusRequest({ id: v.id, seq: focusSeqRef.current });
+                            mapWorkspaceRef.current?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "nearest",
+                            });
+                          }}
+                          className="border border-[#cde0d1] bg-[#f3f8f4] hover:bg-[#e5f1e7] text-[#286647] rounded-full px-2.5 py-2 max-[520px]:px-2 max-[520px]:py-1.5 text-[11.5px] max-[520px]:text-[10.5px] font-semibold cursor-pointer transition"
+                        >
+                          📍 {h.mapBtn}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/khanawal/${v.slug}`);
+                          }}
+                          className="bg-[#286647] hover:bg-[#20553a] text-white rounded-full px-3.5 py-2 max-[520px]:px-2.5 max-[520px]:py-1.5 text-[12px] max-[520px]:text-[11px] font-semibold cursor-pointer transition"
+                        >
+                          {h.viewMenu}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
@@ -575,22 +739,14 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="bg-[#f5f6f0] border-t border-[#e7e9e2] py-8 text-[#788279] text-[13px]">
         <div className="w-full px-3 sm:px-5 flex justify-between gap-5 flex-wrap items-center">
-          <span>⌂ &nbsp;Khanawal · Find the comfort of home · No Hotels &amp; No Restaurants</span>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => openAuth("VENDOR", "SIGNUP")}
-              className="text-[#202b24] font-semibold cursor-pointer hover:text-[#286647]"
-            >
-              Vendor enrollment
-            </button>
-            <span>·</span>
-            <Link href="/vendor" className="text-[#202b24] font-semibold hover:text-[#286647]">
-              Vendor Dashboard
+          <span>⌂ &nbsp;Khanaval · Find the comfort of home · No Hotels &amp; No Restaurants</span>
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#286647]">
+              {t.vendorDashboard}
             </Link>
             <span>·</span>
-            <Link href="/admin" className="text-[#202b24] font-semibold hover:text-[#286647]">
-              Admin Panel
+            <Link href="/admin" className="text-[#536058] font-medium hover:text-[#286647]">
+              {t.adminPanel}
             </Link>
           </div>
         </div>
@@ -602,6 +758,8 @@ export default function HomePage() {
         lang={lang}
         defaultRole={authRole}
         defaultMode={authMode}
+        lockRole={authLockRole}
+        allowedRoles={authAllowedRoles}
         onClose={() => setLoginOpen(false)}
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);

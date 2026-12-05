@@ -17,7 +17,7 @@ router.post('/', requireAuth, async (req, res) => {
     } = req.body;
 
     if (!khanawalId || !arrivalWindow || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Khanawal, arrival window, and at least one menu item are required.' });
+      return res.status(400).json({ error: 'Khanaval, arrival window, and at least one menu item are required.' });
     }
 
     const khanawal = await prisma.orm.public.Khanawal
@@ -26,7 +26,7 @@ router.post('/', requireAuth, async (req, res) => {
       .first();
 
     if (!khanawal || khanawal.status !== 'LIVE') {
-      return res.status(404).json({ error: 'This Khanawal is not currently accepting orders.' });
+      return res.status(404).json({ error: 'This Khanaval is not currently accepting orders.' });
     }
 
     const menuMap = new Map(khanawal.menuItems.map((m) => [m.id, m]));

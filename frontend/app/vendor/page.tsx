@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
+import VendorMapPicker from "@/components/VendorMapPicker";
 import { AuthPanel } from "@/components/LoginModal";
 import VendorEnrollModal from "@/components/VendorEnrollModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
@@ -10,6 +11,7 @@ import { usePersistedLang } from "@/lib/i18n";
 import { VENDOR_TRANSLATIONS } from "@/lib/vendorI18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
 import { Khanawal, MenuItem, Order, User } from "@/lib/types";
+import { useCities } from "@/lib/useCities";
 
 interface VendorSummary {
   id: string;
@@ -57,6 +59,7 @@ function speakAlert(text: string) {
 export default function VendorDashboardPage() {
   const [lang, setLang] = usePersistedLang("en");
   const v = VENDOR_TRANSLATIONS[lang];
+  const { cities } = useCities();
 
   const [user, setUser] = useState<User | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -93,6 +96,10 @@ export default function VendorDashboardPage() {
   const [priceRange, setPriceRange] = useState("");
   const [distanceKm, setDistanceKm] = useState("1.0");
   const [travelTimeMin, setTravelTimeMin] = useState("5");
+  const [lat, setLat] = useState("18.5074");
+  const [lng, setLng] = useState("73.8077");
+  const [mapX, setMapX] = useState(25);
+  const [mapY, setMapY] = useState(35);
   const [coverImage, setCoverImage] = useState("");
   const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
   const [newGalleryUrl, setNewGalleryUrl] = useState("");
@@ -156,6 +163,10 @@ export default function VendorDashboardPage() {
     setPriceRange(shop.priceRange);
     setDistanceKm(String(shop.distanceKm ?? 1.0));
     setTravelTimeMin(String(shop.travelTimeMin ?? 5));
+    setLat(String(shop.lat ?? 18.5074));
+    setLng(String(shop.lng ?? 73.8077));
+    setMapX(shop.mapX ?? 25);
+    setMapY(shop.mapY ?? 35);
     setCoverImage(shop.coverImage);
     setIsCallEnabled(shop.isCallOrderEnabled);
     try {
@@ -197,7 +208,7 @@ export default function VendorDashboardPage() {
             if (buzzerOn) playBuzzer();
             if (spokenOn) {
               speakAlert(
-                `New Khanawal order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
+                `New Khanaval order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
               );
             }
           }
@@ -297,6 +308,41 @@ export default function VendorDashboardPage() {
     await loadDashboard(false);
   }
 
+  function handleExtractCoordsFromUrl() {
+    const match = googleMapsUrl.match(/(?:@|[?&](?:q|ll)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+    if (!match) {
+      setErrorMsg("Could not find coordinates in that Google Maps link (expected @lat,lng or ?q=lat,lng).");
+      return;
+    }
+    setErrorMsg("");
+    setLat(match[1]);
+    setLng(match[2]);
+  }
+
+  function handleUseVendorGps() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(pos.coords.latitude.toFixed(6));
+        setLng(pos.coords.longitude.toFixed(6));
+        setGoogleMapsUrl(
+          `https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`
+        );
+      },
+      () => {
+        setErrorMsg("Location permission unavailable. Enter coordinates or click on the mini map.");
+      }
+    );
+  }
+
+  function handleMiniMapClick(e: React.MouseEvent<HTMLDivElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPct = Math.round(Math.min(88, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100)));
+    const yPct = Math.round(Math.min(84, Math.max(12, ((e.clientY - rect.top) / rect.height) * 100)));
+    setMapX(xPct);
+    setMapY(yPct);
+  }
+
   async function handleSaveListing(e: React.FormEvent) {
     e.preventDefault();
     if (!activeKhanawal) return;
@@ -320,6 +366,10 @@ export default function VendorDashboardPage() {
         priceRange,
         distanceKm: Number(distanceKm) || 1.0,
         travelTimeMin: Number(travelTimeMin) || 5,
+        lat: Number(lat) || 18.5074,
+        lng: Number(lng) || 73.8077,
+        mapX,
+        mapY,
         coverImage,
         photos: galleryPhotos,
         isCallOrderEnabled: isCallEnabled,
@@ -899,11 +949,14 @@ export default function VendorDashboardPage() {
                             onChange={(e) => setCity(e.target.value)}
                             className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
                           >
-                            <option>Pune</option>
-                            <option>Mumbai</option>
-                            <option>Nashik</option>
-                            <option>Kolhapur</option>
-                            <option>Nagpur</option>
+                            {cities.map((c) => (
+                              <option key={c.id} value={c.name}>
+                                {c.name}
+                              </option>
+                            ))}
+                            {!cities.some((c) => c.name === city) && city && (
+                              <option value={city}>{city}</option>
+                            )}
                           </select>
                         </div>
                         <div>
@@ -1037,11 +1090,20 @@ export default function VendorDashboardPage() {
                           <label className="block text-[12px] font-semibold mb-1">
                             {v.googleMapsUrl}
                           </label>
-                          <input
-                            value={googleMapsUrl}
-                            onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                            className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
-                          />
+                          <div className="flex gap-1.5">
+                            <input
+                              value={googleMapsUrl}
+                              onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                              className="flex-1 min-w-0 p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleExtractCoordsFromUrl}
+                              className="px-2.5 rounded-[10px] bg-[#f0f6ed] border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer shrink-0"
+                            >
+                              {v.extractMapsBtn}
+                            </button>
+                          </div>
                         </div>
                         <div>
                           <label className="block text-[12px] font-semibold mb-1">
@@ -1052,6 +1114,61 @@ export default function VendorDashboardPage() {
                             onChange={(e) => setLicenseNumber(e.target.value)}
                             className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                           />
+                        </div>
+                      </div>
+
+                      {/* Interactive Map Pin & GPS Coordinate Picker */}
+                      <div className="p-3 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[12px] font-bold text-[#202b24]">{v.mapPinTitle}</div>
+                            <div className="text-[11px] text-[#738078]">{v.mapPinHint}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleUseVendorGps}
+                            className="px-3 py-1 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer shrink-0"
+                          >
+                            ◎ {v.useGpsBtn}
+                          </button>
+                        </div>
+
+                        <VendorMapPicker
+                          lat={Number(lat) || 18.5074}
+                          lng={Number(lng) || 73.8077}
+                          shopName={shopName || activeKhanawal.name}
+                          hint={v.mapPinHint}
+                          onPickCoords={(pickedLat, pickedLng) => {
+                            setLat(String(pickedLat));
+                            setLng(String(pickedLng));
+                          }}
+                        />
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-semibold mb-1">
+                              {v.latitudeLabel}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.0001"
+                              value={lat}
+                              onChange={(e) => setLat(e.target.value)}
+                              className="w-full p-2 border border-[#e7e9e2] rounded-[8px] text-[12px] bg-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold mb-1">
+                              {v.longitudeLabel}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.0001"
+                              value={lng}
+                              onChange={(e) => setLng(e.target.value)}
+                              className="w-full p-2 border border-[#e7e9e2] rounded-[8px] text-[12px] bg-white"
+                            />
+                          </div>
                         </div>
                       </div>
 

@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
 import { LangCode } from "@/lib/i18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import { User } from "@/lib/types";
+import { useCities } from "@/lib/useCities";
 
 export type AuthRole = "CUSTOMER" | "VENDOR" | "ADMIN";
 export type AuthMode = "LOGIN" | "SIGNUP";
@@ -15,6 +17,7 @@ interface AuthPanelProps {
   defaultRole?: AuthRole;
   defaultMode?: AuthMode;
   lockRole?: boolean;
+  allowedRoles?: AuthRole[];
   onClose?: () => void;
   onVerified: (user: User) => void;
 }
@@ -31,10 +34,12 @@ export function AuthPanel({
   defaultRole = "CUSTOMER",
   defaultMode = "LOGIN",
   lockRole = false,
+  allowedRoles,
   onClose,
   onVerified,
 }: AuthPanelProps) {
   const router = useRouter();
+  const { cities } = useCities();
   const [role, setRole] = useState<AuthRole>(defaultRole);
   const [mode, setMode] = useState<AuthMode>(defaultMode);
 
@@ -151,6 +156,73 @@ export function AuthPanel({
     setError("");
     setLoading(true);
     try {
+      const payload = {
+        role,
+        name,
+        phone,
+        email: email || undefined,
+        password,
+        dob: role === "CUSTOMER" ? dob : undefined,
+        city,
+        preferredLang: lang,
+        businessName: role === "VENDOR" ? businessName : undefined,
+        area: role === "VENDOR" ? area : undefined,
+        address: role === "VENDOR" ? address : undefined,
+        kind: role === "VENDOR" ? kind : undefined,
+        licenseNumber: role === "VENDOR" ? licenseNumber : undefined,
+        foodSafetyDocName: role === "VENDOR" ? foodSafetyDocName : undefined,
+        foodSafetyDocUrl: role === "VENDOR" ? foodSafetyDocUrl : undefined,
+        panNumber: role === "VENDOR" ? panNumber : undefined,
+        panDocName: role === "VENDOR" ? panDocName : undefined,
+        panDocUrl: role === "VENDOR" ? panDocUrl : undefined,
+        aadhaarNumber: role === "VENDOR" ? aadhaarNumber : undefined,
+        aadhaarDocName: role === "VENDOR" ? aadhaarDocName : undefined,
+        aadhaarDocUrl: role === "VENDOR" ? aadhaarDocUrl : undefined,
+        onboardingTier: role === "VENDOR" ? onboardingTier : undefined,
+        isNotHotelConfirmed,
+        termsAccepted,
+      };
+
+      let paymentProof: {
+        razorpay_payment_id?: string;
+        razorpay_order_id?: string;
+        razorpay_signature?: string;
+      } = {};
+
+      if (role === "VENDOR") {
+        // 1. Validate vendor form & create Razorpay order BEFORE allowing form submission
+        const orderRes = await apiFetch<{
+          keyId: string;
+          orderId: string;
+          amount: number;
+          amountInr: number;
+          currency: string;
+        }>("/api/payments/razorpay/vendor-order", {
+          method: "POST",
+          body: JSON.stringify({ ...payload, flow: "SIGNUP" }),
+        });
+
+        // 2. Open Razorpay Checkout popup — rejects without submitting if user cancels or fails
+        paymentProof = await openRazorpayCheckout({
+          keyId: orderRes.keyId,
+          orderId: orderRes.orderId,
+          amountPaise: orderRes.amount,
+          currency: orderRes.currency,
+          title: "Khanaval Vendor Onboarding",
+          description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+          prefill: {
+            name: name.trim(),
+            email: email.trim() || undefined,
+            contact: phone.trim(),
+          },
+          notes: {
+            businessName: businessName.trim(),
+            city,
+            onboardingTier,
+          },
+        });
+      }
+
       const res = await apiFetch<{
         token?: string;
         pendingApproval?: boolean;
@@ -159,37 +231,15 @@ export function AuthPanel({
       }>("/api/auth/register", {
         method: "POST",
         body: JSON.stringify({
-          role,
-          name,
-          phone,
-          email: email || undefined,
-          password,
-          dob: role === "CUSTOMER" ? dob : undefined,
-          city,
-          preferredLang: lang,
-          businessName: role === "VENDOR" ? businessName : undefined,
-          area: role === "VENDOR" ? area : undefined,
-          address: role === "VENDOR" ? address : undefined,
-          kind: role === "VENDOR" ? kind : undefined,
-          licenseNumber: role === "VENDOR" ? licenseNumber : undefined,
-          foodSafetyDocName: role === "VENDOR" ? foodSafetyDocName : undefined,
-          foodSafetyDocUrl: role === "VENDOR" ? foodSafetyDocUrl : undefined,
-          panNumber: role === "VENDOR" ? panNumber : undefined,
-          panDocName: role === "VENDOR" ? panDocName : undefined,
-          panDocUrl: role === "VENDOR" ? panDocUrl : undefined,
-          aadhaarNumber: role === "VENDOR" ? aadhaarNumber : undefined,
-          aadhaarDocName: role === "VENDOR" ? aadhaarDocName : undefined,
-          aadhaarDocUrl: role === "VENDOR" ? aadhaarDocUrl : undefined,
-          onboardingTier: role === "VENDOR" ? onboardingTier : undefined,
-          isNotHotelConfirmed,
-          termsAccepted,
+          ...payload,
+          ...paymentProof,
         }),
       });
 
       if (res.pendingApproval) {
         setPendingSuccessMsg(
           res.message ||
-            "Your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials."
+            "Payment verified and your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials."
         );
         return;
       }
@@ -217,7 +267,7 @@ export function AuthPanel({
       <div className="flex justify-between items-start gap-3">
         <div>
           <div className="text-[#286647] text-[11px] font-bold tracking-[1.8px] uppercase">
-            Khanawal Access · {role === "CUSTOMER" ? "Client" : role}
+            Khanaval Access · {role === "CUSTOMER" ? "Client" : role}
           </div>
           <h2 className="font-playfair font-bold text-[26px] my-1">{roleTitle}</h2>
         </div>
@@ -234,27 +284,33 @@ export function AuthPanel({
 
       {/* Role Selector Tabs */}
       {!lockRole && (
-        <div className="grid grid-cols-3 gap-1.5 bg-[#f3f6ef] p-1 rounded-[14px] mt-3">
+        <div
+          className={`grid gap-1.5 bg-[#f3f6ef] p-1 rounded-[14px] mt-3 ${
+            (allowedRoles?.length || 3) === 2 ? "grid-cols-2" : "grid-cols-3"
+          }`}
+        >
           {(
             [
               { key: "CUSTOMER", label: "Client" },
               { key: "VENDOR", label: "Vendor" },
               { key: "ADMIN", label: "Admin" },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => switchRole(tab.key)}
-              className={`py-2 rounded-[10px] text-[13px] font-bold cursor-pointer transition ${
-                role === tab.key
-                  ? "bg-white text-[#286647] shadow-xs"
-                  : "text-[#637067] hover:text-[#202b24]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          )
+            .filter((tab) => !allowedRoles || allowedRoles.includes(tab.key))
+            .map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => switchRole(tab.key)}
+                className={`py-2 rounded-[10px] text-[13px] font-bold cursor-pointer transition ${
+                  role === tab.key
+                    ? "bg-white text-[#286647] shadow-xs"
+                    : "text-[#637067] hover:text-[#202b24]"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
         </div>
       )}
 
@@ -289,7 +345,7 @@ export function AuthPanel({
                 : "border-transparent text-[#738078]"
             }`}
           >
-            {role === "VENDOR" ? "List your Khanawal (Sign Up)" : "Create Client Account"}
+            {role === "VENDOR" ? "List your Khanaval (Sign Up)" : "Create Client Account"}
           </button>
         </div>
       ) : (
@@ -513,11 +569,14 @@ export function AuthPanel({
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
               >
-                <option>Pune</option>
-                <option>Mumbai</option>
-                <option>Nashik</option>
-                <option>Kolhapur</option>
-                <option>Nagpur</option>
+                {cities.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+                {!cities.some((c) => c.name === city) && city && (
+                  <option value={city}>{city}</option>
+                )}
               </select>
             </div>
             {role === "CUSTOMER" && (
@@ -551,12 +610,12 @@ export function AuthPanel({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[12px] font-semibold mb-1">Khanawal / Shop Name *</label>
+                  <label className="block text-[12px] font-semibold mb-1">Khanaval / Shop Name *</label>
                   <input
                     required
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="e.g. Asli Khanawal"
+                    placeholder="e.g. Asli Khanaval"
                     className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                   />
                 </div>
@@ -726,7 +785,7 @@ export function AuthPanel({
                     className="mt-0.5 accent-[#286647]"
                   />
                   <span>
-                    <b>Mandatory:</b> My shop is a genuine homely Khanawal (Not a Hotel or Restaurant).
+                    <b>Mandatory:</b> My shop is a genuine homely Khanaval (Not a Hotel or Restaurant).
                   </span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer">
@@ -752,7 +811,7 @@ export function AuthPanel({
             {loading
               ? "Submitting..."
               : role === "VENDOR"
-              ? "Submit for Admin Approval →"
+              ? "Submit"
               : "Create Client Account →"}
           </button>
         </form>
@@ -766,6 +825,8 @@ interface LoginModalProps {
   lang: LangCode;
   defaultRole?: AuthRole;
   defaultMode?: AuthMode;
+  lockRole?: boolean;
+  allowedRoles?: AuthRole[];
   onClose: () => void;
   onVerified: (user: User) => void;
 }
@@ -775,6 +836,8 @@ export default function LoginModal({
   lang,
   defaultRole = "CUSTOMER",
   defaultMode = "LOGIN",
+  lockRole = false,
+  allowedRoles,
   onClose,
   onVerified,
 }: LoginModalProps) {
@@ -791,6 +854,8 @@ export default function LoginModal({
         lang={lang}
         defaultRole={defaultRole}
         defaultMode={defaultMode}
+        lockRole={lockRole}
+        allowedRoles={allowedRoles}
         onClose={onClose}
         onVerified={onVerified}
       />

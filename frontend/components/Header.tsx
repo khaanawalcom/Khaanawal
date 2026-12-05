@@ -46,7 +46,7 @@ export default function Header({
             ⌂
           </div>
           <div>
-            Kha<span className="text-[#286647]">nawal</span>
+            Kha<span className="text-[#286647]">naval</span>
           </div>
         </Link>
 

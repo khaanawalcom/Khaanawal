@@ -9,6 +9,8 @@ import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import OrderTrackerModal from "@/components/OrderTrackerModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
+import { DETAIL_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
+import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { Khanawal, Order, User } from "@/lib/types";
 
 const EMOJI_OPTIONS = [
@@ -54,6 +56,30 @@ function KhanawalProfileContent() {
   }
   const [orders, setOrders] = useState<Order[]>([]);
   const [activeOrderId, setActiveOrderId] = useState<string | null>(null);
+  const d = DETAIL_I18N[lang];
+  const tr = useAutoTranslate(
+    lang,
+    detail
+      ? [
+          detail.name,
+          detail.area,
+          detail.badgeTag,
+          detail.description,
+          detail.todaysSpecial,
+          detail.address,
+          ...detail.menuItems.flatMap((m) => [m.name, m.category]),
+          ...detail.reviews.flatMap((r) => {
+            let tags: string[] = [];
+            try {
+              tags = JSON.parse(r.tagsJson || "[]");
+            } catch {
+              tags = [];
+            }
+            return [r.comment, ...tags];
+          }),
+        ]
+      : []
+  );
 
   const loadDetail = useCallback(async () => {
     if (!slug) return;
@@ -63,7 +89,7 @@ function KhanawalProfileContent() {
       const res = await apiFetch<{ khanawal: Khanawal }>(`/api/khanawals/${slug}`);
       setDetail(res.khanawal);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Could not load Khanawal details.");
+      setError(err instanceof Error ? err.message : "Could not load Khanaval details.");
     } finally {
       setLoading(false);
     }
@@ -186,7 +212,6 @@ function KhanawalProfileContent() {
         onChangeLang={setLang}
         user={user}
         orderCount={orders.length}
-        onOpenVendor={() => openAuth("VENDOR", "SIGNUP")}
         onOpenLogin={() => openAuth("CUSTOMER", "LOGIN")}
         onOpenOrders={() => {
           loadMyOrders();
@@ -205,23 +230,23 @@ function KhanawalProfileContent() {
             href="/"
             className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#286647] hover:underline"
           >
-            ← Back to nearby Khanawals
+            {d.backToNearby}
           </Link>
         </div>
 
         {loading ? (
           <div className="p-12 text-center bg-white border border-[#e7e9e2] rounded-[22px] text-[#738078]">
-            Loading Khanawal profile...
+            {d.loadingProfile}
           </div>
         ) : error || !detail ? (
           <div className="p-12 text-center bg-white border border-[#e7e9e2] rounded-[22px]">
-            <h2 className="font-playfair font-bold text-[26px] m-0">Khanawal not found</h2>
-            <p className="text-[#738078] mt-2 mb-5">{error || "This kitchen may not be active."}</p>
+            <h2 className="font-playfair font-bold text-[26px] m-0">{d.notFound}</h2>
+            <p className="text-[#738078] mt-2 mb-5">{error || d.notFoundSub}</p>
             <Link
               href="/"
               className="inline-block bg-[#286647] text-white px-5 py-2.5 rounded-[11px] font-bold text-[13px]"
             >
-              Browse nearby kitchens
+              {d.browseNearby}
             </Link>
           </div>
         ) : (
@@ -230,8 +255,8 @@ function KhanawalProfileContent() {
             <section className="bg-white border border-[#e7e9e2] rounded-[24px] overflow-hidden shadow-[0_16px_45px_#25382a12]">
               <div className="grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr]">
                 <KitchenMediaCarousel
-                  name={detail.name}
-                  typeLabel={detail.typeLabel}
+                  name={tr(detail.name)}
+                  typeLabel={localizeKindLabel(detail.kind, lang, detail.typeLabel)}
                   kind={detail.kind}
                   coverImage={detail.coverImage}
                   photosJson={detail.photosJson}
@@ -242,45 +267,45 @@ function KhanawalProfileContent() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                       <span className="text-[#286647] text-[12px] font-bold tracking-[1.6px] uppercase">
-                        {detail.area} · {detail.distanceKm} km away ({detail.travelTimeMin} min)
+                        {tr(detail.area)} · {detail.distanceKm} {d.kmAway} ({detail.travelTimeMin} {d.minUnit})
                       </span>
                     </div>
                     <h1 className="font-playfair font-bold text-[34px] sm:text-[42px] leading-[1.1] m-0">
-                      {detail.name}
+                      {tr(detail.name)}
                     </h1>
 
                     <div className="flex flex-wrap items-center gap-2.5 mt-3">
                       <span className="text-[14px] font-bold text-[#202b24]">
                         ★ {detail.rating}{" "}
                         <span className="font-normal text-[#738078]">
-                          ({detail.reviewCount} reviews)
+                          ({detail.reviewCount} {d.reviewsWord})
                         </span>
                       </span>
                       <span className="bg-[#f2f5ec] text-[#687a4c] rounded-full text-[11px] px-3 py-1 font-bold">
-                        ✦ {detail.badgeTag}
+                        ✦ {tr(detail.badgeTag)}
                       </span>
                       <span className="bg-[#e8f1e7] text-[#286647] rounded-full text-[11px] px-3 py-1 font-bold">
-                        Dine-In Only
+                        {d.dineInOnly}
                       </span>
                     </div>
 
                     <p className="text-[#69766e] text-[15px] leading-[1.6] mt-3 mb-3">
-                      {detail.description}
+                      {tr(detail.description)}
                     </p>
 
                     <div className="text-[13px] text-[#536058] space-y-1">
                       <div>
-                        <b className="text-[#202b24]">Serving Hours:</b> {detail.hours}
+                        <b className="text-[#202b24]">{d.servingHours}</b> {detail.hours}
                       </div>
                       <div>
-                        <b className="text-[#202b24]">Typical Price:</b> {detail.priceRange}
+                        <b className="text-[#202b24]">{d.typicalPrice}</b> {detail.priceRange}
                       </div>
                     </div>
 
                     {detail.todaysSpecial && (
                       <div className="mt-3 bg-[#f8f8f1] border border-[#e7e9e2] rounded-[12px] px-3.5 py-2.5 text-[13px]">
-                        <span className="text-[#286647] font-bold">🍲 Today’s Special:</span>{" "}
-                        {detail.todaysSpecial}
+                        <span className="text-[#286647] font-bold">🍲 {d.todaysSpecial}</span>{" "}
+                        {tr(detail.todaysSpecial)}
                       </div>
                     )}
                   </div>
@@ -288,7 +313,7 @@ function KhanawalProfileContent() {
                   {/* Contact, Direct Call & OTP-gated full address */}
                   <div className="mt-5 pt-4 border-t border-[#e7e9e2] flex flex-wrap items-center justify-between gap-3">
                     <div className="text-[13px]">
-                      <div className="font-semibold text-[#202b24]">{detail.address}</div>
+                      <div className="font-semibold text-[#202b24]">{tr(detail.address)}</div>
                       <a
                         href={`tel:${detail.phone.replace(/\s+/g, "")}`}
                         className="inline-flex items-center gap-1.5 text-[#286647] font-semibold mt-1 hover:underline"
@@ -316,7 +341,7 @@ function KhanawalProfileContent() {
                           >
                             <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                           </svg>
-                          <span>Call for advance order</span>
+                          <span>{d.callForAdvance}</span>
                         </a>
                       )}
 
@@ -329,7 +354,7 @@ function KhanawalProfileContent() {
                         rel="noreferrer"
                         className="px-4 py-2.5 rounded-full bg-[#286647] hover:bg-[#20553a] text-white font-semibold text-[13px] transition"
                       >
-                        Direct visit · Directions ↗
+                        {d.directVisitDirections}
                       </a>
                     </div>
                   </div>
@@ -344,9 +369,9 @@ function KhanawalProfileContent() {
                 <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6">
                   <div className="flex justify-between items-center mb-3">
                     <div>
-                      <h2 className="font-playfair font-bold text-[26px] m-0">Today’s menu</h2>
+                      <h2 className="font-playfair font-bold text-[26px] m-0">{d.todaysMenu}</h2>
                       <p className="text-[13px] text-[#738078] m-0 mt-0.5">
-                        Freshly prepared in small batches · Dine in at the Khanawal
+                        {d.todaysMenuSub}
                       </p>
                     </div>
                   </div>
@@ -361,20 +386,20 @@ function KhanawalProfileContent() {
                         >
                           <img
                             src={item.imageUrl}
-                            alt={item.name}
+                            alt={tr(item.name)}
                             className="w-16 h-16 rounded-[12px] object-cover shrink-0"
                           />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <b className="text-[15px]">{item.name}</b>
+                              <b className="text-[15px]">{tr(item.name)}</b>
                               {item.isSpecial && (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
-                                  Today’s Special
+                                  {d.todaysSpecial.replace(/[:ः]$/, "")}
                                 </span>
                               )}
                             </div>
                             <div className="text-[13px] text-[#738078] mt-0.5">
-                              {item.category} · <b className="text-[#202b24]">₹{item.price}</b>
+                              {tr(item.category)} · <b className="text-[#202b24]">₹{item.price}</b>
                             </div>
                           </div>
 
@@ -384,7 +409,7 @@ function KhanawalProfileContent() {
                               onClick={() => adjustQty(item.id, 1)}
                               className="border border-[#b7cfb8] bg-white text-[#286647] rounded-[9px] px-4 py-2 font-bold text-[13px] cursor-pointer hover:bg-[#f0f6ed]"
                             >
-                              Add +
+                              {d.addBtn}
                             </button>
                           ) : (
                             <div className="inline-flex items-center gap-2.5 bg-[#286647] text-white rounded-[9px] px-2.5 py-1.5 text-[13px] font-bold">
@@ -416,13 +441,13 @@ function KhanawalProfileContent() {
                   <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                     <div>
                       <h2 className="font-playfair font-bold text-[24px] m-0">
-                        Diner feedback &amp; review videos
+                        {d.dinerFeedbackTitle}
                       </h2>
                       {detail.emojiCounts && (
                         <div className="flex flex-wrap items-center gap-4 text-[13px] text-[#536058] mt-1.5">
-                          <span>🤩 Very Good: {detail.emojiCounts.VERY_GOOD}</span>
-                          <span>🙂 Good: {detail.emojiCounts.GOOD}</span>
-                          <span>😞 Bad: {detail.emojiCounts.BAD}</span>
+                          <span>{d.veryGood}: {detail.emojiCounts.VERY_GOOD}</span>
+                          <span>{d.good}: {detail.emojiCounts.GOOD}</span>
+                          <span>{d.bad}: {detail.emojiCounts.BAD}</span>
                         </div>
                       )}
                     </div>
@@ -431,7 +456,7 @@ function KhanawalProfileContent() {
                       onClick={() => setShowReviewForm((v) => !v)}
                       className="px-3.5 py-2 rounded-[10px] border border-[#b7cfb8] text-[13px] font-semibold text-[#286647] hover:bg-[#f0f6ed] cursor-pointer"
                     >
-                      {showReviewForm ? "Cancel" : "+ Share emoji feedback"}
+                      {showReviewForm ? d.cancel : d.shareEmojiFeedback}
                     </button>
                   </div>
 
@@ -441,7 +466,7 @@ function KhanawalProfileContent() {
                       className="p-4 rounded-[16px] bg-[#f8f8f1] border border-[#e7e9e2] mb-4 space-y-3"
                     >
                       <div className="text-[13px] font-semibold">
-                        How was your meal? (Emoji feedback)
+                        {d.howWasMeal}
                       </div>
                       <div className="flex gap-2">
                         {EMOJI_OPTIONS.map((opt) => (
@@ -455,7 +480,7 @@ function KhanawalProfileContent() {
                                 : "border-[#e7e9e2] bg-white text-[#536058]"
                             }`}
                           >
-                            {opt.emoji} {opt.label}
+                            {opt.key === "VERY_GOOD" ? d.veryGood : opt.key === "GOOD" ? d.good : d.bad}
                           </button>
                         ))}
                       </div>
@@ -463,20 +488,20 @@ function KhanawalProfileContent() {
                         required
                         value={reviewComment}
                         onChange={(e) => setReviewComment(e.target.value)}
-                        placeholder="Write a short honest review of the homely meal..."
+                        placeholder={d.reviewPlaceholder}
                         className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
                       />
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           value={reviewTags}
                           onChange={(e) => setReviewTags(e.target.value)}
-                          placeholder="Tags (e.g. Homely, Hygienic)"
+                          placeholder={d.reviewTagsPlaceholder}
                           className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[12px]"
                         />
                         <input
                           value={reviewVideoUrl}
                           onChange={(e) => setReviewVideoUrl(e.target.value)}
-                          placeholder="Optional review video URL (.mp4)"
+                          placeholder={d.reviewVideoPlaceholder}
                           className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[12px]"
                         />
                       </div>
@@ -485,7 +510,7 @@ function KhanawalProfileContent() {
                         disabled={submittingReview}
                         className="bg-[#286647] text-white rounded-[9px] px-4 py-2 text-[13px] font-bold cursor-pointer"
                       >
-                        {submittingReview ? "Posting..." : "Submit feedback"}
+                        {submittingReview ? d.posting : d.submitFeedback}
                       </button>
                     </form>
                   )}
@@ -493,7 +518,7 @@ function KhanawalProfileContent() {
                   <div className="space-y-3">
                     {detail.reviews.length === 0 ? (
                       <p className="text-[14px] text-[#738078]">
-                        No reviews yet. Be the first diner to share feedback!
+                        {d.noReviewsYet}
                       </p>
                     ) : (
                       detail.reviews.map((rev) => {
@@ -519,13 +544,13 @@ function KhanawalProfileContent() {
                                 {emoji} {rev.authorName}{" "}
                                 {rev.isVerifiedDineIn && (
                                   <span className="text-[10px] ml-1.5 px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647]">
-                                    Verified Dine-In
+                                    {d.verifiedDineIn}
                                   </span>
                                 )}
                               </b>
                               <span className="text-[#5d694f] font-bold">★ {rev.rating}</span>
                             </div>
-                            <p className="text-[13px] text-[#536058] mt-1.5 mb-2">{rev.comment}</p>
+                            <p className="text-[13px] text-[#536058] mt-1.5 mb-2">{tr(rev.comment)}</p>
                             {tags.length > 0 && (
                               <div className="flex flex-wrap gap-1.5">
                                 {tags.map((tag) => (
@@ -533,7 +558,7 @@ function KhanawalProfileContent() {
                                     key={tag}
                                     className="text-[10px] px-2 py-0.5 rounded-full bg-[#f2f5ec] text-[#687a4c] font-semibold"
                                   >
-                                    {tag}
+                                    {tr(tag)}
                                   </span>
                                 ))}
                               </div>
@@ -550,63 +575,62 @@ function KhanawalProfileContent() {
               <aside className="bg-white border border-[#e7e9e2] rounded-[22px] p-6 shadow-[0_16px_45px_#25382a12] lg:sticky lg:top-24 space-y-4">
                 <div>
                   <div className="text-[#286647] text-[11px] font-bold tracking-[1.6px] uppercase">
-                    Optional Advance Request
+                    {d.optionalAdvanceRequest}
                   </div>
                   <h2 className="font-playfair font-bold text-[24px] m-0 mt-1">
-                    Order for your arrival
+                    {d.orderForArrival}
                   </h2>
                 </div>
 
                 <div className="p-3 bg-[#f3f6ee] rounded-[11px] text-[#627266] text-[13px] leading-[1.5]">
-                  🍲 Choose your meal and expected arrival time. The Khanawal accepts first;{" "}
-                  <b>you pay only after vendor acceptance</b>.
+                  {d.advanceNotice}
                 </div>
 
                 <div>
                   <label className="block text-[13px] font-semibold mb-1.5">
-                    When do you expect to arrive?
+                    {d.whenArrive}
                   </label>
                   <select
                     value={arrivalWindow}
                     onChange={(e) => setArrivalWindow(e.target.value)}
                     className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#9fc2a1] text-[14px]"
                   >
-                    <option>In 30 minutes</option>
-                    <option>In 45 minutes</option>
-                    <option>In 1 hour</option>
-                    <option>Choose a time with vendor</option>
+                    <option value="In 30 minutes">{d.arrivalOptions[0]}</option>
+                    <option value="In 45 minutes">{d.arrivalOptions[1]}</option>
+                    <option value="In 1 hour">{d.arrivalOptions[2]}</option>
+                    <option value="Choose a time with vendor">{d.arrivalOptions[3]}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block text-[13px] font-semibold mb-1.5">
-                    Customization note (optional)
+                    {d.customizationLabel}
                   </label>
                   <input
                     value={customizationNote}
                     onChange={(e) => setCustomizationNote(e.target.value)}
-                    placeholder="e.g. Less oil, extra bhakri"
+                    placeholder={d.customizationPlaceholder}
                     className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1] text-[14px]"
                   />
                 </div>
 
                 <div className="border-t border-[#e7e9e2] pt-3 space-y-1.5 text-[13px]">
                   {totalItems === 0 ? (
-                    <div className="text-[#738078]">No dishes selected yet. Add items from Today’s menu.</div>
+                    <div className="text-[#738078]">{d.noDishesSelected}</div>
                   ) : (
                     detail.menuItems
                       .filter((m) => (basket[m.id] || 0) > 0)
                       .map((m) => (
                         <div key={m.id} className="flex justify-between">
                           <span>
-                            {basket[m.id]} × {m.name}
+                            {basket[m.id]} × {tr(m.name)}
                           </span>
                           <b>₹{basket[m.id] * m.price}</b>
                         </div>
                       ))
                   )}
                   <div className="flex justify-between pt-2 border-t border-[#e7e9e2] font-bold text-[15px]">
-                    <span>Estimated total</span>
+                    <span>{d.estimatedTotal}</span>
                     <span>₹{totalAmount}</span>
                   </div>
                 </div>
@@ -624,14 +648,14 @@ function KhanawalProfileContent() {
                   className="w-full bg-[#286647] text-white rounded-[11px] px-4 py-3 font-bold text-[14px] cursor-pointer disabled:opacity-60"
                 >
                   {submittingOrder
-                    ? "Sending request..."
+                    ? d.sendingRequest
                     : user
-                    ? "Request order (No charge yet) →"
-                    : "Log in & Request order →"}
+                    ? d.requestOrderNoCharge
+                    : d.loginAndRequest}
                 </button>
 
                 <div className="text-center text-[12px] text-[#738078]">
-                  Or visit directly without ordering ahead — all meals are served at the Khanawal.
+                  {d.directVisitNote}
                 </div>
               </aside>
             </div>
@@ -644,6 +668,7 @@ function KhanawalProfileContent() {
         lang={lang}
         defaultRole={authRole}
         defaultMode={authMode}
+        lockRole={true}
         onClose={() => setLoginOpen(false)}
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);
@@ -668,7 +693,7 @@ export default function KhanawalProfilePage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#fbfcf9] flex items-center justify-center text-[#738078]">
-          Loading Khanawal page...
+          Loading Khanaval page...
         </div>
       }
     >

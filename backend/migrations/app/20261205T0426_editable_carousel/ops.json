@@ -1,0 +1,717 @@
+[
+  {
+    "id": "column.public.AdCampaign.badge",
+    "label": "Add column \"badge\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "badge",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"badge\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "badge"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"badge\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"badge\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"badge\" text DEFAULT 'Featured Kitchen' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"badge\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "badge"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"badge\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"badge\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "badge",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"badge\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "badge",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.ctaLabel",
+    "label": "Add column \"ctaLabel\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "ctaLabel",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"ctaLabel\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaLabel"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"ctaLabel\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"ctaLabel\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"ctaLabel\" text DEFAULT 'Visit Khanawal' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"ctaLabel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaLabel"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"ctaLabel\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"ctaLabel\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaLabel",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"ctaLabel\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaLabel",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.ctaType",
+    "label": "Add column \"ctaType\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "ctaType",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"ctaType\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaType"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"ctaType\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"ctaType\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"ctaType\" text DEFAULT 'KHANAWAL' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"ctaType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"ctaType\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"ctaType\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaType",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"ctaType\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "ctaType",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.imageUrl",
+    "label": "Add column \"imageUrl\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "imageUrl",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"imageUrl\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "imageUrl"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"imageUrl\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"imageUrl\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"imageUrl\" text DEFAULT '/images/carousel-veg-thali.jpg' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"imageUrl\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "imageUrl"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"imageUrl\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"imageUrl\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "imageUrl",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"imageUrl\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "imageUrl",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.isCutout",
+    "label": "Add column \"isCutout\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "isCutout",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"isCutout\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "isCutout"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"isCutout\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"isCutout\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"isCutout\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"isCutout\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "isCutout"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"isCutout\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"isCutout\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "isCutout",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"isCutout\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "isCutout",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.line2",
+    "label": "Add column \"line2\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "line2",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"line2\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "line2"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"line2\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"line2\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"line2\" text DEFAULT '' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"line2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "line2"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"line2\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"line2\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "line2",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"line2\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "line2",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.mealType",
+    "label": "Add column \"mealType\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "mealType",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"mealType\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "mealType"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"mealType\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"mealType\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"mealType\" text DEFAULT 'all' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"mealType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "mealType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"mealType\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"mealType\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "mealType",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"mealType\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "mealType",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.AdCampaign.sortOrder",
+    "label": "Add column \"sortOrder\" to \"AdCampaign\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sortOrder",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sortOrder\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "sortOrder"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"sortOrder\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sortOrder\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ADD COLUMN \"sortOrder\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sortOrder\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "sortOrder"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"sortOrder\" on \"AdCampaign\""
+        }
+      },
+      {
+        "description": "verify column \"sortOrder\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "sortOrder",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"sortOrder\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "sortOrder",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.AdCampaign.city",
+    "label": "Set default on \"AdCampaign\".\"city\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "city",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"city\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "city"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"city\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"city\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ALTER COLUMN \"city\" SET DEFAULT 'All'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.dropNotNull.AdCampaign.khanawalId",
+    "label": "Drop NOT NULL on \"AdCampaign\".\"khanawalId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "khanawalId",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"khanawalId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "khanawalId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"khanawalId\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"khanawalId\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ALTER COLUMN \"khanawalId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"khanawalId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "khanawalId",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.AdCampaign.planType",
+    "label": "Set default on \"AdCampaign\".\"planType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "planType",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"planType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "planType"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"planType\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"planType\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ALTER COLUMN \"planType\" SET DEFAULT 'FEATURED_DISH'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "setDefault.AdCampaign.subtext",
+    "label": "Set default on \"AdCampaign\".\"subtext\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "subtext",
+        "table": "AdCampaign"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"subtext\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "AdCampaign",
+          "subtext"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"subtext\" on \"AdCampaign\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"subtext\"",
+        "sql": "ALTER TABLE \"public\".\"AdCampaign\" ALTER COLUMN \"subtext\" SET DEFAULT ''"
+      }
+    ],
+    "postcheck": []
+  }
+]

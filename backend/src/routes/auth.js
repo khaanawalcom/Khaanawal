@@ -1,6 +1,8 @@
 const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
+const { CITY_CENTERS } = require('../lib/geo');
+const { TIER_FEE: RAZORPAY_TIER_FEE, verifyRazorpayPayment } = require('../lib/razorpay');
 const {
   hashPassword,
   verifyPassword,
@@ -48,6 +50,9 @@ router.post('/register', async (req, res) => {
       marketingPlan = 'NONE',
       isNotHotelConfirmed,
       termsAccepted,
+      razorpay_payment_id,
+      razorpay_order_id,
+      razorpay_signature,
     } = req.body;
 
     if (role === 'ADMIN') {
@@ -69,7 +74,7 @@ router.post('/register', async (req, res) => {
 
     if (role === 'VENDOR') {
       if (!businessName || !area) {
-        return res.status(400).json({ error: 'Khanawal / Shop name and area are required for Vendor sign up.' });
+        return res.status(400).json({ error: 'Khanaval / Shop name and area are required for Vendor sign up.' });
       }
       if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
         return res.status(400).json({
@@ -88,7 +93,7 @@ router.post('/register', async (req, res) => {
       }
       if (!isNotHotelConfirmed || !termsAccepted) {
         return res.status(400).json({
-          error: 'Please confirm this is a homely Khanawal (Not Hotels & No Restaurants) and accept Terms.',
+          error: 'Please confirm this is a homely Khanaval (Not Hotels & No Restaurants) and accept Terms.',
         });
       }
     }
@@ -102,6 +107,17 @@ router.post('/register', async (req, res) => {
       .first();
     if (existing) {
       return res.status(409).json({ error: 'An account with this phone or email already exists. Please log in.' });
+    }
+
+    let verifiedPayment = null;
+    if (role === 'VENDOR') {
+      const expectedFee = RAZORPAY_TIER_FEE[onboardingTier] || 500;
+      verifiedPayment = await verifyRazorpayPayment({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+        expectedAmountInr: expectedFee,
+      });
     }
 
     const user = await prisma.orm.public.User.create({
@@ -130,6 +146,8 @@ router.post('/register', async (req, res) => {
         combinedCheck.includes(w)
       );
 
+      const cityCenter = CITY_CENTERS[String(city).trim()] || CITY_CENTERS.Pune;
+
       createdKhanawal = await prisma.transaction(async (tx) => {
         const khanawal = await tx.orm.public.Khanawal.create({
           slug,
@@ -139,6 +157,8 @@ router.post('/register', async (req, res) => {
           address: String(address || `${area}, ${city}`).trim(),
           area: `${area}${String(area).toLowerCase().includes(city.toLowerCase()) ? '' : `, ${city}`}`,
           city: String(city).trim(),
+          lat: cityCenter.lat,
+          lng: cityCenter.lng,
           kind,
           typeLabel,
           description: 'Fresh home-cooked meals prepared daily.',
@@ -154,15 +174,17 @@ router.post('/register', async (req, res) => {
           aadhaarDocUrl: aadhaarDocUrl || null,
           onboardingTier,
           marketingPlan,
-          feeAmount: TIER_FEE[onboardingTier] || 500,
-          feeStatus: 'UNPAID',
+          feeAmount: verifiedPayment ? verifiedPayment.amountInr : (TIER_FEE[onboardingTier] || 500),
+          feeStatus: verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
           status: 'PENDING_REVIEW',
           isNotHotelConfirmed: true,
           termsAccepted: true,
           aiCheckStatus: hasBlocked ? 'NEEDS_REVIEW' : 'PASSED',
-          aiCheckNotes: hasBlocked
-            ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
-            : 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.',
+          aiCheckNotes: `${
+            hasBlocked
+              ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
+              : 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.'
+          }${verifiedPayment ? ` · Razorpay Paid (${verifiedPayment.paymentId})` : ''}`,
         });
         await tx.orm.public.MenuItem.create({
           khanawalId: khanawal.id,
@@ -187,6 +209,7 @@ router.post('/register', async (req, res) => {
         email: cleanEmail,
         khanawalId: createdKhanawal?.id || null,
         hasFoodSafetyDoc: Boolean(foodSafetyDocUrl),
+        razorpayPaymentId: verifiedPayment?.paymentId || null,
       },
     });
 
@@ -209,7 +232,7 @@ router.post('/register', async (req, res) => {
       user: sanitizeUser(user),
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -276,7 +299,7 @@ router.post('/login', async (req, res) => {
 
     res.json({ success: true, token, user: sanitizeUser(user) });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 

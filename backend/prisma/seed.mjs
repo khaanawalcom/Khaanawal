@@ -26,6 +26,18 @@ async function main() {
   await db.orm.public.Khanawal.where((f) => f.id.isNotNull()).deleteAll();
   await db.orm.public.OtpRecord.where((f) => f.id.isNotNull()).deleteAll();
   await db.orm.public.User.where((f) => f.id.isNotNull()).deleteAll();
+  await db.orm.public.City.where((f) => f.id.isNotNull()).deleteAll();
+
+  const defaultCities = [
+    { name: 'Pune', defaultArea: 'Kothrud, Pune', lat: 18.5074, lng: 73.8077, sortOrder: 1, isActive: true },
+    { name: 'Mumbai', defaultArea: 'Dadar West, Mumbai', lat: 19.0178, lng: 72.8478, sortOrder: 2, isActive: true },
+    { name: 'Nashik', defaultArea: 'College Road, Nashik', lat: 20.0059, lng: 73.7611, sortOrder: 3, isActive: true },
+    { name: 'Kolhapur', defaultArea: 'Rajarampuri, Kolhapur', lat: 16.6956, lng: 74.2433, sortOrder: 4, isActive: true },
+    { name: 'Nagpur', defaultArea: 'Dharampeth, Nagpur', lat: 21.1418, lng: 79.0609, sortOrder: 5, isActive: true },
+  ];
+  for (const c of defaultCities) {
+    await db.orm.public.City.create(c);
+  }
 
   const admin = await db.orm.public.User.create({
     phone: '+919900000001',
@@ -75,6 +87,36 @@ async function main() {
     city: 'Pune',
     role: 'VENDOR',
     preferredLang: 'mr',
+  });
+
+  const vendorCamp = await db.orm.public.User.create({
+    phone: '+919823011201',
+    email: 'camp@khanawal.in',
+    passwordHash: hashPassword('khanawal123'),
+    name: 'Farida Irani',
+    city: 'Pune',
+    role: 'VENDOR',
+    preferredLang: 'en',
+  });
+
+  const vendorStation = await db.orm.public.User.create({
+    phone: '+919823011202',
+    email: 'station@khanawal.in',
+    passwordHash: hashPassword('khanawal123'),
+    name: 'Suresh Pawar',
+    city: 'Pune',
+    role: 'VENDOR',
+    preferredLang: 'mr',
+  });
+
+  const vendorViman = await db.orm.public.User.create({
+    phone: '+919823011203',
+    email: 'viman@khanawal.in',
+    passwordHash: hashPassword('khanawal123'),
+    name: 'Anjali Kulkarni',
+    city: 'Pune',
+    role: 'VENDOR',
+    preferredLang: 'en',
   });
 
   const customer = await db.orm.public.User.create({
@@ -279,6 +321,139 @@ async function main() {
     ]
   );
 
+  // Pune east & station corridor vendors (Camp, Pune Railway Station, Viman Nagar)
+  await createKhanawal(
+    {
+      slug: 'irani-camp',
+      name: 'Irani Ghar & Mess',
+      ownerId: vendorCamp.id,
+      phone: '+91 98230 11201',
+      address: 'East Street, Near MG Road, Camp, Pune 411001',
+      area: 'Camp, Pune',
+      city: 'Pune',
+      lat: 18.5158,
+      lng: 73.8791,
+      mapX: 68,
+      mapY: 42,
+      googleMapsUrl: 'https://maps.google.com/?q=18.5158,73.8791',
+      kind: 'both',
+      typeLabel: 'Veg & Non-Veg',
+      rating: 4.8,
+      reviewCount: 62,
+      badgeTag: 'Camp heritage taste',
+      priceRange: '₹120–₹220',
+      distanceKm: 7.6,
+      travelTimeMin: 24,
+      description: 'Home-style Camp meals featuring homely chicken dhansak, cutlets, and fresh veg thalis.',
+      hours: '11:30 AM – 3:30 PM · 7:00 PM – 10:00 PM',
+      todaysSpecial: 'Homely Chicken Dhansak & Brown Rice',
+      coverImage: unsplash('photo-1565299624946-b28f40a0ae38'),
+      photosJson: JSON.stringify([unsplash('photo-1565299624946-b28f40a0ae38'), unsplash('photo-1547592180-85f173990554')]),
+      licenseNumber: 'FSSAI-MH-21524098005511',
+      status: 'LIVE',
+      onboardingTier: 'SELF_500',
+      feeAmount: 500,
+      feeStatus: 'PAID_CONFIRMED',
+      planBillingCycle: 'MONTHLY',
+      renewalDate: nextMonth,
+      adminTagsJson: JSON.stringify(['Camp Favourite', 'Homely']),
+      isCallOrderEnabled: true,
+    },
+    [
+      { name: 'Chicken Dhansak Thali', price: 210, imageUrl: unsplash('photo-1565299624946-b28f40a0ae38'), category: 'Thali', isSpecial: true },
+      { name: 'Veg Cutlet & Dal Meal', price: 130, imageUrl: unsplash('photo-1547592180-85f173990554'), category: 'Meal' },
+      { name: 'Baked Caramel Custard', price: 70, imageUrl: unsplash('photo-1512621776951-a57141f2eefd'), category: 'Sweet' },
+    ]
+  );
+
+  await createKhanawal(
+    {
+      slug: 'pravas-station',
+      name: 'Pravas Homely Khanawal',
+      ownerId: vendorStation.id,
+      phone: '+91 98230 11202',
+      address: 'Agarkar Nagar, Near Pune Railway Station, Pune 411001',
+      area: 'Pune Railway Station, Pune',
+      city: 'Pune',
+      lat: 18.5289,
+      lng: 73.8744,
+      mapX: 66,
+      mapY: 34,
+      googleMapsUrl: 'https://maps.google.com/?q=18.5289,73.8744',
+      kind: 'veg',
+      typeLabel: 'Pure Veg',
+      rating: 4.7,
+      reviewCount: 91,
+      badgeTag: 'Near Railway Station',
+      priceRange: '₹90–₹150',
+      distanceKm: 7.4,
+      travelTimeMin: 22,
+      description: 'Clean, quick homely veg thalis and varan bhaat steps away from Pune Junction.',
+      hours: '10:30 AM – 3:30 PM · 6:30 PM – 10:30 PM',
+      todaysSpecial: 'Hot Chapati Bhaji, Varan Bhaat & Masala Taak',
+      coverImage: '/images/thali-hero.jpg',
+      photosJson: JSON.stringify(['/images/thali-hero.jpg', unsplash('photo-1512621776951-a57141f2eefd')]),
+      licenseNumber: 'FSSAI-MH-21524098005522',
+      status: 'LIVE',
+      onboardingTier: 'SELF_500',
+      feeAmount: 500,
+      feeStatus: 'PAID_CONFIRMED',
+      planBillingCycle: 'MONTHLY',
+      renewalDate: nextMonth,
+      adminTagsJson: JSON.stringify(['Traveller Friendly', 'Pure Veg']),
+      isCallOrderEnabled: true,
+    },
+    [
+      { name: 'Station Express Homely Thali', price: 130, imageUrl: '/images/thali-hero.jpg', category: 'Thali', isSpecial: true },
+      { name: 'Dal Tadka Jeera Rice', price: 110, imageUrl: unsplash('photo-1512621776951-a57141f2eefd'), category: 'Rice' },
+      { name: 'Sabudana Khichdi & Curd', price: 85, imageUrl: unsplash('photo-1547592180-85f173990554'), category: 'Comfort' },
+    ]
+  );
+
+  await createKhanawal(
+    {
+      slug: 'gruhalaxmi-viman',
+      name: 'Gruhalaxmi Viman Mess',
+      ownerId: vendorViman.id,
+      phone: '+91 98230 11203',
+      address: 'Datta Mandir Chowk, Viman Nagar, Pune 411014',
+      area: 'Viman Nagar, Pune',
+      city: 'Pune',
+      lat: 18.5679,
+      lng: 73.9143,
+      mapX: 80,
+      mapY: 18,
+      googleMapsUrl: 'https://maps.google.com/?q=18.5679,73.9143',
+      kind: 'both',
+      typeLabel: 'Veg & Non-Veg',
+      rating: 4.8,
+      reviewCount: 74,
+      badgeTag: 'Viman Nagar favourite',
+      priceRange: '₹110–₹210',
+      distanceKm: 7.9,
+      travelTimeMin: 25,
+      description: 'Nutritious daily student & family mess in Viman Nagar serving homestyle veg and chicken meals.',
+      hours: '11:30 AM – 3:00 PM · 7:30 PM – 10:15 PM',
+      todaysSpecial: 'Matki Usal Bhakri & Homestyle Chicken Curry',
+      coverImage: unsplash('photo-1546069901-ba9599a7e63c'),
+      photosJson: JSON.stringify([unsplash('photo-1546069901-ba9599a7e63c'), unsplash('photo-1565299624946-b28f40a0ae38')]),
+      licenseNumber: 'FSSAI-MH-21524098005533',
+      status: 'LIVE',
+      onboardingTier: 'SELF_500',
+      feeAmount: 500,
+      feeStatus: 'PAID_CONFIRMED',
+      planBillingCycle: 'MONTHLY',
+      renewalDate: nextMonth,
+      adminTagsJson: JSON.stringify(['Student Choice', 'Viman Nagar']),
+      isCallOrderEnabled: true,
+    },
+    [
+      { name: 'Viman Homely Veg Thali', price: 120, imageUrl: unsplash('photo-1547592180-85f173990554'), category: 'Thali', isSpecial: true },
+      { name: 'Homestyle Chicken Masala Thali', price: 195, imageUrl: unsplash('photo-1565299624946-b28f40a0ae38'), category: 'Thali' },
+      { name: 'Ghee Puran Poli (2 pcs)', price: 110, imageUrl: unsplash('photo-1512621776951-a57141f2eefd'), category: 'Sweet' },
+    ]
+  );
+
   // Additional pilot cities so city chips show real DB data
   await createKhanawal(
     {
@@ -288,6 +463,8 @@ async function main() {
       address: 'Gokhale Road North, Dadar West, Mumbai 400028',
       area: 'Dadar West, Mumbai',
       city: 'Mumbai',
+      lat: 19.0178,
+      lng: 72.8478,
       mapX: 28,
       mapY: 36,
       googleMapsUrl: 'https://maps.google.com/?q=19.0178,72.8478',
@@ -323,6 +500,8 @@ async function main() {
       address: 'College Road, Near Jehan Circle, Nashik 422005',
       area: 'College Road, Nashik',
       city: 'Nashik',
+      lat: 20.0059,
+      lng: 73.7611,
       mapX: 44,
       mapY: 32,
       googleMapsUrl: 'https://maps.google.com/?q=20.0059,73.7611',
@@ -357,6 +536,8 @@ async function main() {
       address: 'Rajarampuri 6th Lane, Kolhapur 416008',
       area: 'Rajarampuri, Kolhapur',
       city: 'Kolhapur',
+      lat: 16.6956,
+      lng: 74.2433,
       mapX: 35,
       mapY: 54,
       googleMapsUrl: 'https://maps.google.com/?q=16.6956,74.2433',
@@ -392,6 +573,8 @@ async function main() {
       address: 'Dharampeth Extension, Nagpur 440010',
       area: 'Dharampeth, Nagpur',
       city: 'Nagpur',
+      lat: 21.1418,
+      lng: 79.0609,
       mapX: 60,
       mapY: 42,
       googleMapsUrl: 'https://maps.google.com/?q=21.1418,79.0609',
@@ -561,21 +744,135 @@ async function main() {
     await db.orm.public.Review.create(review);
   }
 
-  // Featured kitchen spotlight campaigns
+  // Featured carousel slides (fully editable by Admin, with English + Marathi + Hindi copy)
   for (const ad of [
     {
       khanawalId: aai.id,
       planType: 'FEATURED_DISH',
-      headline: 'Fresh Pithla Bhakri Thali at ₹140',
-      subtext: 'Featured Kitchen · Kothrud, Pune · Dine-in & Advance Arrival',
-      city: 'Pune',
+      badge: 'Featured Homely Kitchen · Pune',
+      headline: 'Homely Maharashtrian food',
+      line2: 'cooked fresh every morning',
+      subtext: 'in real family kitchens.',
+      imageUrl: '/images/carousel-marathi-thali.jpg',
+      isCutout: false,
+      ctaLabel: 'Visit Aai’s Kitchen',
+      ctaType: 'KHANAWAL',
+      mealType: 'veg',
+      city: 'All',
+      sortOrder: 1,
+      isActive: true,
+      translationsJson: JSON.stringify({
+        mr: {
+          badge: 'विशेष घरगुती खानावळ · पुणे',
+          headline: 'घरगुती महाराष्ट्रीयन जेवण',
+          line2: 'दररोज सकाळी ताजे बनवलेले',
+          subtext: 'अस्सल घरगुती स्वयंपाकघरांतून.',
+          ctaLabel: 'भेट द्या: आईची खानावळ',
+        },
+        hi: {
+          badge: 'प्रमुख घरेलू खानावळ · पुणे',
+          headline: 'घर जैसा महाराष्ट्रीयन खाना',
+          line2: 'हर सुबह ताज़ा बनाया हुआ',
+          subtext: 'असली पारिवारिक रसोई से।',
+          ctaLabel: 'देखें: आई की रसोई',
+        },
+      }),
+    },
+    {
+      khanawalId: aai.id,
+      planType: 'FEATURED_DISH',
+      badge: 'Featured Kitchen · Pune',
+      headline: 'Fresh Pithla Bhakri Thali',
+      line2: 'served hot at Aai’s Kitchen,',
+      subtext: 'just ₹140 · pure homely veg.',
+      imageUrl: '/images/carousel-veg-thali.jpg',
+      isCutout: true,
+      ctaLabel: 'Visit Aai’s Kitchen',
+      ctaType: 'KHANAWAL',
+      mealType: 'veg',
+      city: 'All',
+      sortOrder: 2,
+      isActive: true,
+      translationsJson: JSON.stringify({
+        mr: {
+          badge: 'विशेष खानावळ · पुणे',
+          headline: 'ताजी पिठलं भाकरी थाळी',
+          line2: 'आईच्या खानावळीत गरमागरम,',
+          subtext: 'फक्त ₹140 · शुद्ध घरगुती शाकाहारी.',
+          ctaLabel: 'भेट द्या: आईची खानावळ',
+        },
+        hi: {
+          badge: 'प्रमुख खानावळ · पुणे',
+          headline: 'ताज़ा पिठला भाकरी थाली',
+          line2: 'आई की रसोई में गरमागरम,',
+          subtext: 'सिर्फ ₹140 · शुद्ध घरेलू शाकाहारी।',
+          ctaLabel: 'देखें: आई की रसोई',
+        },
+      }),
     },
     {
       khanawalId: mauli.id,
       planType: 'WEEKEND_SPECIAL',
-      headline: 'Weekend Kala Masala Gavran Chicken Batch',
-      subtext: 'Featured Local Kitchen · Ideal Colony, Pune',
-      city: 'Pune',
+      badge: 'Featured Kitchen · Pune',
+      headline: 'Weekend Gavran Chicken',
+      line2: 'slow-cooked in kala masala,',
+      subtext: 'limited fresh batches at Mauli.',
+      imageUrl: '/images/carousel-gavran-thali.jpg',
+      isCutout: true,
+      ctaLabel: 'Visit Mauli Khanawal',
+      ctaType: 'KHANAWAL',
+      mealType: 'nonveg',
+      city: 'All',
+      sortOrder: 3,
+      isActive: true,
+      translationsJson: JSON.stringify({
+        mr: {
+          badge: 'विशेष खानावळ · पुणे',
+          headline: 'वीकेंड स्पेशल गावरान चिकन',
+          line2: 'काळा मसाला थाळी माऊली खानावळीत,',
+          subtext: 'मर्यादित ताज्या बॅचमध्ये उपलब्ध.',
+          ctaLabel: 'भेट द्या: माऊली खानावळ',
+        },
+        hi: {
+          badge: 'प्रमुख खानावळ · पुणे',
+          headline: 'वीकेंड स्पेशल गावरान चिकन',
+          line2: 'काला मसाला थाली माऊली खानावळ में,',
+          subtext: 'सीमित ताज़ा बैच में उपलब्ध।',
+          ctaLabel: 'देखें: माऊली खानावळ',
+        },
+      }),
+    },
+    {
+      khanawalId: null,
+      planType: 'PARTNER_PROMO',
+      badge: 'Partner With Khanaval',
+      headline: 'Serve families nearby',
+      line2: 'with dignified home dining',
+      subtext: 'and zero commission traps.',
+      imageUrl: '/images/thali-hero.jpg',
+      isCutout: false,
+      ctaLabel: 'List your Khanaval',
+      ctaType: 'ENROLL',
+      mealType: 'all',
+      city: 'All',
+      sortOrder: 4,
+      isActive: true,
+      translationsJson: JSON.stringify({
+        mr: {
+          badge: 'खानावळसोबत भागीदारी करा',
+          headline: 'जवळच्या कुटुंबांपर्यंत पोहोचा',
+          line2: 'सन्मानजनक घरगुती जेवणासह',
+          subtext: 'कोणत्याही कमिशनच्या कटकटीशिवाय.',
+          ctaLabel: 'तुमची खानावळ जोडा',
+        },
+        hi: {
+          badge: 'खानावळ के साथ जुड़ें',
+          headline: 'पास के परिवारों को परोसें',
+          line2: 'सम्मानजनक घरेलू भोजन के साथ',
+          subtext: 'बिना किसी कमीशन झंझट के।',
+          ctaLabel: 'अपनी खानावळ जोड़ें',
+        },
+      }),
     },
   ]) {
     await db.orm.public.AdCampaign.create(ad);

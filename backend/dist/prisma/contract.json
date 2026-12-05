@@ -12,6 +12,10 @@
       "model": "AuditLog",
       "namespace": "public"
     },
+    "City": {
+      "model": "City",
+      "namespace": "public"
+    },
     "Khanawal": {
       "model": "Khanawal",
       "namespace": "public"
@@ -47,6 +51,13 @@
         "models": {
           "AdCampaign": {
             "fields": {
+              "badge": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "city": {
                 "nullable": false,
                 "type": {
@@ -64,6 +75,20 @@
                   }
                 }
               },
+              "ctaLabel": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "ctaType": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "headline": {
                 "nullable": false,
                 "type": {
@@ -78,6 +103,13 @@
                   "kind": "scalar"
                 }
               },
+              "imageUrl": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "isActive": {
                 "nullable": false,
                 "type": {
@@ -85,7 +117,28 @@
                   "kind": "scalar"
                 }
               },
+              "isCutout": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "khanawalId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "line2": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "mealType": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
@@ -99,7 +152,21 @@
                   "kind": "scalar"
                 }
               },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "subtext": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "translationsJson": {
                 "nullable": false,
                 "type": {
                   "codecId": "pg/text@1",
@@ -110,7 +177,7 @@
             "relations": {
               "khanawal": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "khanawalId"
@@ -127,11 +194,20 @@
             },
             "storage": {
               "fields": {
+                "badge": {
+                  "column": "badge"
+                },
                 "city": {
                   "column": "city"
                 },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "ctaLabel": {
+                  "column": "ctaLabel"
+                },
+                "ctaType": {
+                  "column": "ctaType"
                 },
                 "headline": {
                   "column": "headline"
@@ -139,17 +215,35 @@
                 "id": {
                   "column": "id"
                 },
+                "imageUrl": {
+                  "column": "imageUrl"
+                },
                 "isActive": {
                   "column": "isActive"
+                },
+                "isCutout": {
+                  "column": "isCutout"
                 },
                 "khanawalId": {
                   "column": "khanawalId"
                 },
+                "line2": {
+                  "column": "line2"
+                },
+                "mealType": {
+                  "column": "mealType"
+                },
                 "planType": {
                   "column": "planType"
                 },
+                "sortOrder": {
+                  "column": "sortOrder"
+                },
                 "subtext": {
                   "column": "subtext"
+                },
+                "translationsJson": {
+                  "column": "translationsJson"
                 }
               },
               "namespaceId": "public",
@@ -248,6 +342,100 @@
               },
               "namespaceId": "public",
               "table": "AuditLog"
+            }
+          },
+          "City": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "defaultArea": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "lat": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "lng": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/float8@1",
+                  "kind": "scalar"
+                }
+              },
+              "name": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "defaultArea": {
+                  "column": "defaultArea"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isActive": {
+                  "column": "isActive"
+                },
+                "lat": {
+                  "column": "lat"
+                },
+                "lng": {
+                  "column": "lng"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "sortOrder": {
+                  "column": "sortOrder"
+                }
+              },
+              "namespaceId": "public",
+              "table": "City"
             }
           },
           "Khanawal": {
@@ -1833,9 +2021,22 @@
           "table": {
             "AdCampaign": {
               "columns": {
+                "badge": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "Featured Kitchen"
+                  },
+                  "nullable": false
+                },
                 "city": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "All"
+                  },
                   "nullable": false
                 },
                 "createdAt": {
@@ -1850,6 +2051,24 @@
                     "precision": 3
                   }
                 },
+                "ctaLabel": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "Visit Khanawal"
+                  },
+                  "nullable": false
+                },
+                "ctaType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "KHANAWAL"
+                  },
+                  "nullable": false
+                },
                 "headline": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1858,6 +2077,15 @@
                 "id": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": false
+                },
+                "imageUrl": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "/images/carousel-veg-thali.jpg"
+                  },
                   "nullable": false
                 },
                 "isActive": {
@@ -1869,19 +2097,72 @@
                   },
                   "nullable": false
                 },
+                "isCutout": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "khanawalId": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "nullable": true
+                },
+                "line2": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": ""
+                  },
+                  "nullable": false
+                },
+                "mealType": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "all"
+                  },
                   "nullable": false
                 },
                 "planType": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "FEATURED_DISH"
+                  },
+                  "nullable": false
+                },
+                "sortOrder": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
                   "nullable": false
                 },
                 "subtext": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": ""
+                  },
+                  "nullable": false
+                },
+                "translationsJson": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "{}"
+                  },
                   "nullable": false
                 }
               },
@@ -1969,6 +2250,93 @@
               },
               "foreignKeys": [],
               "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "City": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "defaultArea": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": ""
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "isActive": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "lat": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "default": {
+                    "kind": "literal",
+                    "value": 18.5074
+                  },
+                  "nullable": false
+                },
+                "lng": {
+                  "codecId": "pg/float8@1",
+                  "dataType": "pg/float8",
+                  "default": {
+                    "kind": "literal",
+                    "value": 73.8077
+                  },
+                  "nullable": false
+                },
+                "name": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "sortOrder": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "name"
+                  ],
+                  "name": "City_name_key",
+                  "unique": true
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3072,10 +3440,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2fca9175681d922d55214067e40b329a3544717663648ec86e08ece3f4d1c6e1"
+    "storageHash": "424fcf331910ec7c9ae83437ac258e28225135d8b129cf5355353e2bce3353c3"
   },
   "execution": {
-    "executionHash": "e38d58ec521e061074ab583184f2fcb411585f439f96aa36f67cf2c3ac346fb8",
+    "executionHash": "c7b4c93422355887c867fe57125ee2fdc1e2e3e644d8cc30bdadb491260028aa",
     "mutations": {
       "defaults": [
         {
@@ -3124,6 +3492,31 @@
           },
           "ref": {
             "entry": "AuditLog",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "City",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "cuid2",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "City",
             "field": "id",
             "namespace": "public"
           }

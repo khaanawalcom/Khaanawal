@@ -52,6 +52,12 @@ export interface VendorTranslationStrings {
   highlightTag: string;
   distanceKmLabel: string;
   travelTimeMinLabel: string;
+  mapPinTitle: string;
+  mapPinHint: string;
+  latitudeLabel: string;
+  longitudeLabel: string;
+  useGpsBtn: string;
+  extractMapsBtn: string;
   fullAddress: string;
   aboutKitchen: string;
   servingHours: string;
@@ -117,7 +123,7 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     signInAsVendorPrompt: "Sign in with a Vendor Shop Owner account below to access your shop dashboard.",
     switchAccount: "Switch account",
     ownerDashboard: "Owner Dashboard",
-    myKhanawal: "My Khanawal",
+    myKhanawal: "My Khanaval",
     dashboardSubtitle:
       "Edit every detail of your shop, photos, timings, menu items, carousel ads, and incoming orders.",
     viewPublicShop: "View Public Shop Page ↗",
@@ -125,11 +131,11 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     spoken: "Spoken",
     onLabel: "ON",
     offLabel: "OFF",
-    spokenEnabledMsg: "Spoken request alerts enabled for your Khanawal.",
+    spokenEnabledMsg: "Spoken request alerts enabled for your Khanaval.",
     noShopTitle: "No shop linked yet",
     noShopDesc:
-      "Create your Khanawal shop to customize your menu, upload photos, and accept dine-in requests.",
-    createShopBtn: "+ Create Your Khanawal Shop",
+      "Create your Khanaval shop to customize your menu, upload photos, and accept dine-in requests.",
+    createShopBtn: "+ Create Your Khanaval Shop",
     shopStatus: "Shop Status",
     feeLabel: "Fee",
     reasonLabel: "Reason",
@@ -165,6 +171,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     highlightTag: "Highlight Tag",
     distanceKmLabel: "Distance (km)",
     travelTimeMinLabel: "Travel Time (min)",
+    mapPinTitle: "Discovery Map Pin & GPS Coordinates",
+    mapPinHint: "Click anywhere on the map box to position your pin or paste a Google Maps URL.",
+    latitudeLabel: "Latitude",
+    longitudeLabel: "Longitude",
+    useGpsBtn: "Use GPS",
+    extractMapsBtn: "Read from Maps URL",
     fullAddress: "Full Street Address",
     aboutKitchen: "About Your Kitchen",
     servingHours: "Serving Hours",
@@ -277,6 +289,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     highlightTag: "विशेष टॅग",
     distanceKmLabel: "अंतर (किमी)",
     travelTimeMinLabel: "प्रवास वेळ (मिनिटे)",
+    mapPinTitle: "नकाशा पिन आणि GPS लोकेशन",
+    mapPinHint: "तुमचा पिन सेट करण्यासाठी नकाशावर क्लिक करा किंवा Google Maps लिंक पेस्ट करा.",
+    latitudeLabel: "अक्षांश (Latitude)",
+    longitudeLabel: "रेखांश (Longitude)",
+    useGpsBtn: "GPS वापरा",
+    extractMapsBtn: "Maps लिंकमधून घ्या",
     fullAddress: "संपूर्ण पत्ता",
     aboutKitchen: "खानावळीबद्दल माहिती",
     servingHours: "जेवणाच्या वेळा",
@@ -389,6 +407,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     highlightTag: "हाइलाइट टैग",
     distanceKmLabel: "दूरी (किमी)",
     travelTimeMinLabel: "यात्रा समय (मिनट)",
+    mapPinTitle: "मैप पिन और GPS लोकेशन",
+    mapPinHint: "अपना पिन सेट करने के लिए मैप बॉक्स पर क्लिक करें या Google Maps लिंक पेस्ट करें।",
+    latitudeLabel: "अक्षांश (Latitude)",
+    longitudeLabel: "देशांतर (Longitude)",
+    useGpsBtn: "GPS उपयोग करें",
+    extractMapsBtn: "Maps लिंक से लें",
     fullAddress: "पूरा पता",
     aboutKitchen: "आपकी रसोई के बारे में",
     servingHours: "परोसने का समय",

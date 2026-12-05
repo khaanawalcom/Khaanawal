@@ -79,6 +79,11 @@ export const TRANSLATIONS: Record<
     partnerSlideL1: string;
     partnerSlideL2: string;
     partnerSlideL3: string;
+    vendorSignUp: string;
+    vendorLogIn: string;
+    adminLogIn: string;
+    vendorDashboard: string;
+    adminPanel: string;
   }
 > = {
   en: {
@@ -86,12 +91,12 @@ export const TRANSLATIONS: Record<
     heroTitleTop: "Find your kind",
     heroTitleEm: "of homely.",
     heroDesc:
-      "Discover local Khanawals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
+      "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
     allMeals: "🍽 All meals",
     veg: "🟢 Veg",
     nonVeg: "🔴 Non-Veg",
     artNote: "Freshly made. Just like home. 🍲",
-    searchPlaceholder: "Search city, area, or Khanawal",
+    searchPlaceholder: "Search city, area, or Khanaval",
     useLocation: "◎ Use my location",
     popularCities: "Popular cities",
     resultsHeading: "Homely food around you",
@@ -100,12 +105,12 @@ export const TRANSLATIONS: Record<
     step1Title: "Find a local kitchen",
     step1Desc: "Explore real home kitchens and small food spots around your location.",
     step2Title: "Order for your arrival",
-    step2Desc: "Choose your meal and expected time. The Khanawal accepts before you pay.",
+    step2Desc: "Choose your meal and expected time. The Khanaval accepts before you pay.",
     step3Title: "Enjoy it there, fresh",
-    step3Desc: "Head to the Khanawal and sit down to a freshly prepared homely meal.",
-    listYourKhanawal: "List your Khanawal",
+    step3Desc: "Head to the Khanaval and sit down to a freshly prepared homely meal.",
+    listYourKhanawal: "List your Khanaval",
     loginCta: "Sign up / Log in",
-    noHotelNotice: "Homely Khanawals only — No Hotels & No Restaurants",
+    noHotelNotice: "Homely Khanavals only — No Hotels & No Restaurants",
     featuredKitchen: "Featured Kitchen",
     featuredHomelyKitchen: "Featured Homely Kitchen",
     visitPrefix: "Visit",
@@ -114,7 +119,7 @@ export const TRANSLATIONS: Record<
       "Browse authentic home kitchens & messes near you — verified kitchens, no commercial hotels or restaurants.",
     showcaseTag: "Authentic Maharashtrian Thali",
     showcaseCtaFallback: "Aai’s Kitchen",
-    partnerBadge: "List Your Khanawal · Homely Kitchens",
+    partnerBadge: "List Your Khanaval · Homely Kitchens",
     partnerTitle: "Bring your home kitchen to nearby daily diners",
     partnerSub:
       "Self-submit your kitchen at ₹500 or choose team-assisted onboarding at ₹1,500 after food safety verification.",
@@ -127,8 +132,13 @@ export const TRANSLATIONS: Record<
     heroSlide2L2: "authentic Maharashtrian thalis,",
     heroSlide2L3: "from verified kitchens nearby.",
     partnerSlideL1: "Cook with love at home?",
-    partnerSlideL2: "bring your Khanawal to nearby diners,",
+    partnerSlideL2: "bring your Khanaval to nearby diners,",
     partnerSlideL3: "join after food safety check.",
+    vendorSignUp: "Vendor Sign Up",
+    vendorLogIn: "Vendor Log In",
+    adminLogIn: "Admin Log In",
+    vendorDashboard: "Vendor Dashboard",
+    adminPanel: "Admin Panel",
   },
   mr: {
     eyebrow: "तुम्ही कुठेही असलात तरी घरची चव",
@@ -178,6 +188,11 @@ export const TRANSLATIONS: Record<
     partnerSlideL1: "घरी प्रेमाने स्वयंपाक करता?",
     partnerSlideL2: "तुमची खानावळ जवळच्या ग्राहकांपर्यंत न्या,",
     partnerSlideL3: "अन्न सुरक्षा पडताळणीनंतर सहभागी व्हा.",
+    vendorSignUp: "खानावळ नोंदणी (Sign Up)",
+    vendorLogIn: "खानावळ लॉग इन",
+    adminLogIn: "प्रशासक लॉग इन",
+    vendorDashboard: "खानावळ डॅशबोर्ड",
+    adminPanel: "प्रशासक पॅनेल",
   },
   hi: {
     eyebrow: "जहां भी रहें, घर जैसा स्वाद",
@@ -227,5 +242,10 @@ export const TRANSLATIONS: Record<
     partnerSlideL1: "घर पर प्यार से खाना बनाते हैं?",
     partnerSlideL2: "अपनी खानावळ पास के लोगों तक पहुँचाएं,",
     partnerSlideL3: "फूड सेफ्टी जांच के बाद जुड़ें।",
+    vendorSignUp: "खानावळ रजिस्टर (Sign Up)",
+    vendorLogIn: "खानावळ लॉग इन",
+    adminLogIn: "एडमिन लॉग इन",
+    vendorDashboard: "खानावळ डैशबोर्ड",
+    adminPanel: "एडमिन पैनल",
   },
 };

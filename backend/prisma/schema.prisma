@@ -163,15 +163,24 @@ model Review {
 }
 
 model AdCampaign {
-  id         String   @id @default(cuid())
-  khanawalId String
-  khanawal   Khanawal @relation(fields: [khanawalId], references: [id], onDelete: Cascade)
-  planType   String
+  id         String    @id @default(cuid())
+  khanawalId String?
+  khanawal   Khanawal? @relation(fields: [khanawalId], references: [id], onDelete: Cascade)
+  planType   String    @default("FEATURED_DISH")
+  badge      String    @default("Featured Kitchen")
   headline   String
-  subtext    String
-  city       String
-  isActive   Boolean  @default(true)
-  createdAt  DateTime @default(now())
+  line2      String    @default("")
+  subtext    String    @default("")
+  imageUrl   String    @default("/images/carousel-veg-thali.jpg")
+  isCutout   Boolean   @default(false)
+  ctaLabel   String    @default("Visit Khanawal")
+  ctaType    String    @default("KHANAWAL") // KHANAWAL | ENROLL
+  mealType   String    @default("all") // all | veg | nonveg
+  city       String    @default("All")
+  sortOrder        Int       @default(0)
+  isActive         Boolean   @default(true)
+  translationsJson String    @default("{}")
+  createdAt        DateTime  @default(now())
 }
 
 model AuditLog {
@@ -182,5 +191,16 @@ model AuditLog {
   entityType  String
   entityId    String
   detailsJson String   @default("{}")
+  createdAt   DateTime @default(now())
+}
+
+model City {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  defaultArea String   @default("")
+  lat         Float    @default(18.5074)
+  lng         Float    @default(73.8077)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
 }
