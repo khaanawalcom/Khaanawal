@@ -8,7 +8,7 @@ import contractJson from "./backend/src/prisma/contract.json" with { type: "json
 
 const catalogData = dataContract(contractJson);
 
-export default appRoot("khanawad", ({ provision }) => {
+export default appRoot("khaanawal", ({ provision }) => {
   const jwtSecret = provision(variable.secret({ name: "JWT_SECRET" })); // Signs the API's login tokens.
   const db = provision(postgres({ name: "db", contract: catalogData, config: "./prisma.config.ts" }));
 
