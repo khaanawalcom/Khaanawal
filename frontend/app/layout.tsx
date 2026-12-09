@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   title: "Khanaval | Homely meals near you",
   description:
     "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
+  icons: {
+    icon: encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png"),
+  },
 };
 
 export default function RootLayout({

@@ -266,14 +266,14 @@ export default function HomePage() {
         {/* STEP 2 & STEP 3: Modern Floating Discovery Dock (Cities + Location Search) */}
         <section
           aria-label="Cities and Location Search"
-          className="mt-4 mb-7 rounded-[24px] border border-[#e3e9de] bg-white p-4 sm:p-5 shadow-[0_14px_40px_-14px_rgba(32,43,36,0.09)] space-y-4"
+          className="mt-3 sm:mt-4 mb-5 sm:mb-7 rounded-[20px] sm:rounded-[24px] border border-[#e3e9de] bg-white p-3 sm:p-5 shadow-[0_14px_40px_-14px_rgba(32,43,36,0.09)] space-y-2.5 sm:space-y-4"
         >
           {/* STEP 2: Cities (Icon + Dropdown on Mobile, Pills on Desktop) */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             {/* Mobile City Dropdown */}
-            <div className="flex sm:hidden items-center gap-2.5 w-full">
+            <div className="flex sm:hidden items-center gap-2 w-full">
               <span
-                className="w-10 h-10 rounded-[12px] bg-[#f0f6ed] text-[#286647] grid place-items-center shrink-0"
+                className="w-9 h-9 rounded-[11px] bg-[#f0f6ed] text-[#286647] grid place-items-center shrink-0"
                 aria-hidden="true"
               >
                 <svg
@@ -284,7 +284,7 @@ export default function HomePage() {
                   strokeWidth="2.1"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="w-[18px] h-[18px]"
+                  className="w-[16px] h-[16px]"
                 >
                   <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                   <circle cx="12" cy="10" r="3" />
@@ -296,7 +296,7 @@ export default function HomePage() {
                   aria-label={t.popularCities}
                   value={city}
                   onChange={(e) => handleCitySelect(e.target.value)}
-                  className="w-full appearance-none rounded-[14px] border border-[#286647]/35 bg-[#f0f6ed] text-[#286647] font-bold text-[14px] px-4 py-2.5 pr-9 outline-none focus:border-[#286647]"
+                  className="w-full appearance-none rounded-[12px] border border-[#286647]/35 bg-[#f0f6ed] text-[#286647] font-bold text-[13px] px-3.5 py-2 pr-8 outline-none focus:border-[#286647]"
                 >
                   {cities.map((c) => (
                     <option key={c.id} value={c.name}>
@@ -343,8 +343,8 @@ export default function HomePage() {
 
           {/* STEP 3: Location Search & Radius */}
           <div className="flex flex-row gap-2 sm:gap-3 items-stretch">
-            <label className="flex-1 min-w-0 h-[50px] sm:h-[54px] border border-[#dde3d7] rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#286647] focus-within:ring-4 focus-within:ring-[#286647]/10 cursor-text">
-              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] bg-[#e8f1e7] text-[#286647] grid place-items-center shrink-0">
+            <label className="flex-1 min-w-0 h-[44px] sm:h-[54px] border border-[#dde3d7] rounded-[13px] sm:rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#286647] focus-within:ring-4 focus-within:ring-[#286647]/10 cursor-text">
+              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] bg-[#e8f1e7] text-[#286647] grid place-items-center shrink-0">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
@@ -353,7 +353,7 @@ export default function HomePage() {
                   strokeWidth="2.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="w-[17px] h-[17px]"
+                  className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]"
                   aria-hidden="true"
                 >
                   <circle cx="11" cy="11" r="7" />
@@ -364,7 +364,7 @@ export default function HomePage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchPlaceholder}
-                className="border-0 outline-0 w-full min-w-0 bg-transparent text-[14px] sm:text-[15px] text-[#202b24] placeholder:text-[#8f9991]"
+                className="border-0 outline-0 w-full min-w-0 bg-transparent text-[13px] sm:text-[15px] text-[#202b24] placeholder:text-[#8f9991]"
               />
               {searchQuery && (
                 <button
@@ -374,7 +374,7 @@ export default function HomePage() {
                     e.preventDefault();
                     setSearchQuery("");
                   }}
-                  className="w-7 h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[15px] font-bold shrink-0 cursor-pointer transition"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[14px] sm:text-[15px] font-bold shrink-0 cursor-pointer transition"
                 >
                   ×
                 </button>
@@ -386,7 +386,7 @@ export default function HomePage() {
               onClick={handleUseLocation}
               aria-label={t.useLocation.replace(/^◎\s*/, "")}
               title={t.useLocation.replace(/^◎\s*/, "")}
-              className="w-[50px] sm:w-auto h-[50px] sm:h-[54px] shrink-0 bg-[#202b24] hover:bg-[#286647] text-white rounded-[15px] sm:px-5 font-semibold text-[13.5px] cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2 shadow-sm transition"
+              className="w-[44px] sm:w-auto h-[44px] sm:h-[54px] shrink-0 bg-[#202b24] hover:bg-[#286647] text-white rounded-[13px] sm:rounded-[15px] sm:px-5 font-semibold text-[13.5px] cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2 shadow-sm transition"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -410,8 +410,8 @@ export default function HomePage() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pt-1.5 text-[12.5px] sm:text-[13px] text-[#536058]">
-            <div className="flex flex-wrap items-center gap-x-5 sm:gap-x-7 gap-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 pt-1 text-[11.5px] sm:text-[13px] text-[#536058]">
+            <div className="flex flex-wrap items-center gap-x-4 sm:gap-x-7 gap-y-2">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap overflow-x-auto">
                 <span className="text-[#738078] font-medium whitespace-nowrap">
                   <span className="sm:hidden">{h.radiusShort}</span>
@@ -422,7 +422,7 @@ export default function HomePage() {
                     key={r}
                     type="button"
                     onClick={() => setRadiusKm(r)}
-                    className={`px-3 py-1 rounded-full border text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${radiusKm === r
+                    className={`px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${radiusKm === r
                       ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
                       : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8]"
                       }`}
@@ -450,7 +450,7 @@ export default function HomePage() {
                     key={option.value}
                     type="button"
                     onClick={() => setMealFilter(option.value)}
-                    className={`rounded-full px-3 sm:px-3.5 py-1 text-[12px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer transition ${mealFilter === option.value
+                    className={`rounded-full px-2.5 sm:px-3.5 py-1 text-[11.5px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer transition ${mealFilter === option.value
                       ? "bg-white text-[#286647] shadow-sm"
                       : "bg-transparent text-[#55645a] hover:text-[#202b24]"
                       }`}
@@ -603,12 +603,12 @@ export default function HomePage() {
                   onMouseEnter={() => setHoveredId(v.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => router.push(`/khanawal/${v.slug}`)}
-                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[104px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2 rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${hoveredId === v.id
+                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[92px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2.5 rounded-[18px] sm:rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${hoveredId === v.id
                     ? "bg-[#f4f9f2] border border-[#286647] shadow-[0_14px_30px_-10px_rgba(40,102,71,0.18)]"
                     : "bg-white border border-[#e5eae0] hover:border-[#9ec2a5]"
                     }`}
                 >
-                  <div className="h-[148px] max-[850px]:h-[135px] max-[520px]:h-[126px] rounded-[14px] overflow-hidden relative">
+                  <div className="h-[148px] max-[850px]:h-[135px] max-[520px]:h-[112px] rounded-[12px] sm:rounded-[14px] overflow-hidden relative">
                     <img
                       src={v.coverImage}
                       alt={`Home style food at ${v.name}`}
@@ -629,14 +629,14 @@ export default function HomePage() {
                   <div className="min-w-0 flex flex-col">
                     <div className="flex justify-between gap-1 items-start">
                       <div>
-                        <h3 className="mt-[1px] mb-1 text-[16px] max-[520px]:text-[14px] font-bold tracking-[-0.25px]">
+                        <h3 className="mt-[1px] mb-1 text-[16px] max-[520px]:text-[13.5px] font-bold tracking-[-0.25px]">
                           {tr(v.name)}
                         </h3>
-                        <p className="text-[#738078] text-[12px] mt-0 mb-[9px] max-[520px]:mb-[5px]">
+                        <p className="text-[#738078] text-[12px] max-[520px]:text-[11px] mt-0 mb-[9px] max-[520px]:mb-[5px]">
                           {tr(v.area)}
                         </p>
                       </div>
-                      <span className="text-[#286647] bg-[#f0f6ed] px-2 py-0.5 rounded-full text-[12px] font-bold whitespace-nowrap">
+                      <span className="text-[#286647] bg-[#f0f6ed] px-2 py-0.5 rounded-full text-[12px] max-[520px]:text-[11px] font-bold whitespace-nowrap">
                         ★ {v.rating}
                       </span>
                     </div>
@@ -710,7 +710,14 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="bg-[#f5f6f0] border-t border-[#e7e9e2] py-8 text-[#788279] text-[13px]">
         <div className="w-full px-3 sm:px-5 flex justify-between gap-5 flex-wrap items-center">
-          <span>⌂ &nbsp;Khanaval · Find the comfort of home · No Hotels &amp; No Restaurants</span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <img
+              src={encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png")}
+              alt="Khanaval"
+              className="h-[34px] w-auto object-contain mix-blend-multiply"
+            />
+            <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>
+          </div>
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#286647]">
               {t.vendorDashboard}

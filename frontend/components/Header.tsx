@@ -33,17 +33,17 @@ export default function Header({
 
   return (
     <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="h-[74px] max-[520px]:h-[60px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="h-[74px] max-[520px]:h-[56px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
-          className="flex items-center gap-2 font-bold text-[20px] max-[520px]:text-[18px] tracking-[-0.5px] group shrink-0"
+          aria-label="Khanaval Home"
+          className="flex items-center gap-2 group shrink-0"
         >
-          <div className="w-[38px] h-[38px] max-[520px]:w-[34px] max-[520px]:h-[34px] rounded-[12px] bg-gradient-to-br from-[#2e7451] to-[#20553b] text-white grid place-items-center text-[18px] shadow-[0_6px_14px_rgba(40,102,71,0.25)] transition group-hover:scale-105">
-            ⌂
-          </div>
-          <div>
-            Kha<span className="text-[#286647]">naval</span>
-          </div>
+          <img
+            src={encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png")}
+            alt="Khanaval"
+            className="h-[46px] max-[520px]:h-[34px] w-auto object-contain mix-blend-multiply transition group-hover:scale-[1.03]"
+          />
         </Link>
 
         {/* Desktop Actions */}
@@ -136,7 +136,7 @@ export default function Header({
             onClick={cycleLanguage}
             aria-label="Switch language"
             title="Switch language"
-            className="w-9 h-9 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#286647] grid place-items-center cursor-pointer relative"
+            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#286647] grid place-items-center cursor-pointer relative"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -166,7 +166,7 @@ export default function Header({
                   href="/vendor"
                   aria-label="My Shop Dashboard"
                   title="My Shop Dashboard"
-                  className="w-9 h-9 rounded-full bg-[#286647] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-[#286647] text-white grid place-items-center"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -190,7 +190,7 @@ export default function Header({
                   href="/admin"
                   aria-label="Admin Panel"
                   title="Admin Panel"
-                  className="w-9 h-9 rounded-full bg-[#286647] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-[#286647] text-white grid place-items-center"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -215,7 +215,7 @@ export default function Header({
                 onClick={onOpenLogin}
                 aria-label={t.loginCta}
                 title={t.loginCta}
-                className="w-9 h-9 rounded-full bg-[#202b24] text-white grid place-items-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#202b24] text-white grid place-items-center cursor-pointer"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -240,7 +240,7 @@ export default function Header({
             type="button"
             aria-label="Toggle menu"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="w-9 h-9 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#202b24] grid place-items-center cursor-pointer"
+            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#202b24] grid place-items-center cursor-pointer"
           >
             {mobileMenuOpen ? (
               <span className="text-[18px] leading-none font-bold">×</span>

@@ -198,7 +198,7 @@ export default function AdCarousel({
         }
         touchStartX.current = null;
       }}
-      className="relative w-full bg-white border-b border-[#e6ece2] overflow-hidden min-h-[300px] sm:min-h-[340px]"
+      className="relative w-full bg-white border-b border-[#e6ece2] overflow-hidden min-h-[200px] sm:min-h-[330px]"
     >
       {/* Faint decorative kitchen pot & cloche watermark doodles */}
       <svg
@@ -207,7 +207,7 @@ export default function AdCarousel({
         fill="none"
         stroke="currentColor"
         strokeWidth="2.5"
-        className="pointer-events-none absolute top-7 left-7 w-14 h-14 text-[#2aa153] opacity-[0.07] -rotate-12"
+        className="pointer-events-none hidden sm:block absolute top-7 left-7 w-14 h-14 text-[#2aa153] opacity-[0.07] -rotate-12"
       >
         <path d="M16 24h32v20a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V24Z" />
         <path d="M12 24h40M26 16h12M10 30h6M48 30h6" strokeLinecap="round" />
@@ -223,49 +223,25 @@ export default function AdCarousel({
         <path d="M12 42h40M16 42a16 16 0 0 1 32 0M32 20v6" strokeLinecap="round" />
       </svg>
 
-      {/* Main Slide Layout: Circular Dish on Left, Pill-Stacked Headline on Right */}
+      {/* Main Slide Layout: Pill-Stacked Copy on Left, Circular Dish on Right */}
       <div
         key={`${slide.id}-${safeIndex}`}
-        className="w-full px-3 sm:px-5 grid grid-cols-1 md:grid-cols-[0.88fr_1.12fr] items-center gap-4 md:gap-8 pt-6 pb-20 md:py-8 relative z-[1]"
+        className="w-full px-3 sm:px-5 grid grid-cols-[1.18fr_0.82fr] sm:grid-cols-[1.14fr_0.86fr] md:grid-cols-[1.12fr_0.88fr] items-center gap-2 sm:gap-5 md:gap-8 pt-4 pb-12 sm:pt-6 sm:pb-16 md:py-8 relative z-[1]"
       >
-        {/* Left Side: Crisp Circular Food Platter */}
-        <div className="flex items-center justify-center">
-          <div
-            style={{ animationDelay: "60ms" }}
-            className="animate-slide-left flex items-center justify-center"
-          >
-            {slide.isCutout ? (
-              <img
-                src={slide.image}
-                alt={`${slide.line1} ${slide.line2}`}
-                className="w-[210px] h-[210px] sm:w-[255px] sm:h-[255px] lg:w-[290px] lg:h-[290px] object-contain mix-blend-multiply brightness-[1.03] contrast-[1.03] [mask-image:radial-gradient(circle,black_60%,transparent_72%)] select-none"
-              />
-            ) : (
-              <div className="w-[195px] h-[195px] sm:w-[235px] sm:h-[235px] lg:w-[260px] lg:h-[260px] rounded-full overflow-hidden ring-[7px] ring-[#eef7f0] shadow-[0_20px_42px_-10px_rgba(21,94,44,0.22)] bg-[#f4f8f4]">
-                <img
-                  src={slide.image}
-                  alt={`${slide.line1} ${slide.line2}`}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Side: Tilted Mint & Deep Green Pill Stacked Copy */}
-        <div className="flex flex-col items-start justify-center min-w-0">
+        {/* Left Side: Tilted Mint & Deep Green Pill Stacked Copy */}
+        <div className="order-1 flex flex-col items-start text-left justify-center min-w-0">
           <div
             style={{ animationDelay: "0ms" }}
-            className="animate-slide-right inline-flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[1.4px] text-[#286647] mb-3"
+            className="animate-slide-right inline-flex items-center gap-1 sm:gap-2 text-[8.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.8px] sm:tracking-[1.4px] text-[#286647] mb-1.5 sm:mb-3"
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-[#286647]" />
-            <span>{slide.badge}</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[#286647] shrink-0" />
+            <span className="truncate">{slide.badge}</span>
           </div>
 
-          <div className="flex flex-col items-start gap-1.5 sm:gap-2 max-w-full">
+          <div className="flex flex-col items-start gap-1 sm:gap-2 max-w-full">
             <span
               style={{ animationDelay: "120ms" }}
-              className="animate-slide-right inline-block bg-[#eaf8ec] text-[#17211a] font-bold px-4 sm:px-5 py-1.5 sm:py-2 rounded-[14px] -rotate-[0.7deg] text-[17px] sm:text-[23px] lg:text-[26px] leading-[1.2] tracking-[-0.35px] shadow-[0_2px_10px_rgba(21,94,44,0.04)]"
+              className="animate-slide-right inline-block bg-[#eaf8ec] text-[#17211a] font-bold px-2.5 sm:px-5 py-1 sm:py-2 rounded-[8px] sm:rounded-[14px] -rotate-[0.7deg] text-[11.5px] min-[420px]:text-[13px] sm:text-[22px] lg:text-[26px] leading-[1.2] tracking-[-0.25px] sm:tracking-[-0.35px] shadow-[0_2px_10px_rgba(21,94,44,0.04)]"
             >
               {slide.line1}
             </span>
@@ -276,16 +252,16 @@ export default function AdCarousel({
             >
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-[3px] rounded-[18px] border border-[#155e2c]/45 rotate-[0.9deg]"
+                className="pointer-events-none absolute -inset-[2px] sm:-inset-[3px] rounded-[11px] sm:rounded-[18px] border border-[#155e2c]/45 rotate-[0.9deg]"
               />
-              <span className="relative block bg-[#155e2c] text-white font-bold px-5 sm:px-7 py-2 sm:py-3 rounded-[16px] text-[18px] sm:text-[25px] lg:text-[29px] leading-[1.18] tracking-[-0.45px] shadow-[0_14px_28px_-10px_rgba(21,94,44,0.42)]">
+              <span className="relative block bg-[#155e2c] text-white font-bold px-3 sm:px-7 py-1 sm:py-3 rounded-[10px] sm:rounded-[16px] text-[12.5px] min-[420px]:text-[14px] sm:text-[24px] lg:text-[29px] leading-[1.18] tracking-[-0.3px] sm:tracking-[-0.45px] shadow-[0_14px_28px_-10px_rgba(21,94,44,0.42)]">
                 {slide.line2}
               </span>
             </div>
 
             <span
               style={{ animationDelay: "360ms" }}
-              className="animate-slide-right inline-block bg-[#eaf8ec] text-[#17211a] font-bold px-4 sm:px-5 py-1.5 sm:py-2 rounded-[14px] -rotate-[0.4deg] text-[17px] sm:text-[23px] lg:text-[26px] leading-[1.2] tracking-[-0.35px] shadow-[0_2px_10px_rgba(21,94,44,0.04)]"
+              className="animate-slide-right inline-block bg-[#eaf8ec] text-[#17211a] font-bold px-2.5 sm:px-5 py-1 sm:py-2 rounded-[8px] sm:rounded-[14px] -rotate-[0.4deg] text-[11.5px] min-[420px]:text-[13px] sm:text-[22px] lg:text-[26px] leading-[1.2] tracking-[-0.25px] sm:tracking-[-0.35px] shadow-[0_2px_10px_rgba(21,94,44,0.04)]"
             >
               {slide.line3}
             </span>
@@ -293,24 +269,48 @@ export default function AdCarousel({
 
           <div
             style={{ animationDelay: "460ms" }}
-            className="animate-slide-right mt-4"
+            className="animate-slide-right mt-2 sm:mt-4"
           >
             <button
               type="button"
               onClick={() => handleSlideAction(slide)}
-              className="group inline-flex items-center gap-2 bg-[#f5faf6] hover:bg-[#155e2c] border border-[#cfe2d3] hover:border-[#155e2c] text-[#155e2c] hover:text-white rounded-full px-4 py-2 text-[12.5px] sm:text-[13px] font-semibold cursor-pointer transition shadow-xs"
+              className="group inline-flex items-center gap-1 sm:gap-2 bg-[#f5faf6] hover:bg-[#155e2c] border border-[#cfe2d3] hover:border-[#155e2c] text-[#155e2c] hover:text-white rounded-full px-3 sm:px-4 py-1 sm:py-2 text-[10.5px] sm:text-[13px] font-semibold cursor-pointer transition shadow-xs"
             >
               <span>{slide.ctaLabel}</span>
               <span className="transition-transform group-hover:translate-x-1">→</span>
             </button>
           </div>
         </div>
+
+        {/* Right Side: Crisp Circular Food Platter */}
+        <div className="order-2 flex items-center justify-center">
+          <div
+            style={{ animationDelay: "60ms" }}
+            className="animate-slide-left flex items-center justify-center"
+          >
+            {slide.isCutout ? (
+              <img
+                src={slide.image}
+                alt={`${slide.line1} ${slide.line2}`}
+                className="w-[118px] h-[118px] min-[420px]:w-[138px] min-[420px]:h-[138px] sm:w-[225px] sm:h-[225px] lg:w-[275px] lg:h-[275px] object-contain mix-blend-multiply brightness-[1.03] contrast-[1.03] [mask-image:radial-gradient(circle,black_60%,transparent_72%)] select-none"
+              />
+            ) : (
+              <div className="w-[112px] h-[112px] min-[420px]:w-[132px] min-[420px]:h-[132px] sm:w-[215px] sm:h-[215px] lg:w-[255px] lg:h-[255px] rounded-full overflow-hidden ring-[4px] sm:ring-[7px] ring-[#eef7f0] shadow-[0_20px_42px_-10px_rgba(21,94,44,0.22)] bg-[#f4f8f4]">
+                <img
+                  src={slide.image}
+                  alt={`${slide.line1} ${slide.line2}`}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Bottom-Right Curved Green Wave with Dots & Arrows */}
       {slides.length > 1 && (
-        <div className="absolute bottom-0 right-0 z-10 bg-gradient-to-tr from-[#137c39] to-[#1aa24d] rounded-tl-[96px] sm:rounded-tl-[150px] pl-10 sm:pl-16 pr-5 sm:pr-8 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex items-center gap-4 sm:gap-6 shadow-[0_-8px_24px_rgba(20,131,61,0.18)]">
-          <div className="flex items-center gap-2" role="tablist" aria-label="Carousel slides">
+        <div className="absolute bottom-0 right-0 z-10 bg-gradient-to-tr from-[#137c39] to-[#1aa24d] rounded-tl-[64px] sm:rounded-tl-[150px] pl-6 sm:pl-16 pr-3.5 sm:pr-8 pt-2.5 sm:pt-5 pb-2.5 sm:pb-4 flex items-center gap-3 sm:gap-6 shadow-[0_-8px_24px_rgba(20,131,61,0.18)]">
+          <div className="flex items-center gap-1.5 sm:gap-2" role="tablist" aria-label="Carousel slides">
             {slides.map((s, i) => {
               const active = i === safeIndex;
               return (
@@ -321,21 +321,21 @@ export default function AdCarousel({
                   aria-selected={active}
                   aria-label={`Go to slide ${i + 1}`}
                   onClick={() => setIndex(i)}
-                  className={`h-2 sm:h-2.5 rounded-full transition-all duration-300 cursor-pointer ${active
-                    ? "w-8 sm:w-11 bg-white"
-                    : "w-2 sm:w-2.5 bg-white/45 hover:bg-white/80"
+                  className={`h-1.5 sm:h-2.5 rounded-full transition-all duration-300 cursor-pointer ${active
+                    ? "w-5 sm:w-11 bg-white"
+                    : "w-1.5 sm:w-2.5 bg-white/45 hover:bg-white/80"
                     }`}
                 />
               );
             })}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               aria-label="Previous slide"
               onClick={goPrev}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white/60 text-white hover:bg-white/15 grid place-items-center transition cursor-pointer"
+              className="w-7 h-7 sm:w-10 sm:h-10 rounded-full border border-white/60 text-white hover:bg-white/15 grid place-items-center transition cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -345,7 +345,7 @@ export default function AdCarousel({
                 strokeWidth="2.1"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-4 h-4"
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4"
               >
                 <path d="m15 18-6-6 6-6" />
               </svg>
@@ -354,7 +354,7 @@ export default function AdCarousel({
               type="button"
               aria-label="Next slide"
               onClick={goNext}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white/60 text-white hover:bg-white/15 grid place-items-center transition cursor-pointer"
+              className="w-7 h-7 sm:w-10 sm:h-10 rounded-full border border-white/60 text-white hover:bg-white/15 grid place-items-center transition cursor-pointer"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -364,7 +364,7 @@ export default function AdCarousel({
                 strokeWidth="2.1"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-4 h-4"
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4"
               >
                 <path d="m9 18 6-6-6-6" />
               </svg>
