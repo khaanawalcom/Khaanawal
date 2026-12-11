@@ -23,6 +23,13 @@ function getRazorpayConfig() {
   return { keyId, keySecret };
 }
 
+function isRazorpayEnabled() {
+  if (String(process.env.RAZORPAY_ENABLED || '').trim().toLowerCase() === 'false') {
+    return false;
+  }
+  return Boolean(getRazorpayConfig());
+}
+
 function authHeader(cfg) {
   return `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64')}`;
 }
@@ -159,6 +166,7 @@ module.exports = {
   TIER_FEE,
   PLAN_ADDON_FEE,
   getRazorpayConfig,
+  isRazorpayEnabled,
   createRazorpayOrder,
   verifyRazorpayPayment,
 };

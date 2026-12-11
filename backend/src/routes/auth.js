@@ -2,7 +2,11 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { CITY_CENTERS } = require('../lib/geo');
-const { TIER_FEE: RAZORPAY_TIER_FEE, verifyRazorpayPayment } = require('../lib/razorpay');
+const {
+  TIER_FEE: RAZORPAY_TIER_FEE,
+  isRazorpayEnabled,
+  verifyRazorpayPayment,
+} = require('../lib/razorpay');
 const {
   hashPassword,
   verifyPassword,
@@ -110,7 +114,7 @@ router.post('/register', async (req, res) => {
     }
 
     let verifiedPayment = null;
-    if (role === 'VENDOR') {
+    if (role === 'VENDOR' && isRazorpayEnabled()) {
       const expectedFee = RAZORPAY_TIER_FEE[onboardingTier] || 500;
       verifiedPayment = await verifyRazorpayPayment({
         razorpay_order_id,

@@ -5,7 +5,7 @@ const { normalizePhone, optionalAuth } = require('../middleware/auth');
 const {
   TIER_FEE,
   PLAN_ADDON_FEE,
-  getRazorpayConfig,
+  isRazorpayEnabled,
   createRazorpayOrder,
 } = require('../lib/razorpay');
 
@@ -13,8 +13,7 @@ const router = express.Router();
 
 // GET /api/payments/razorpay/status -> Check if Razorpay gateway keys are configured
 router.get('/razorpay/status', (_req, res) => {
-  const cfg = getRazorpayConfig();
-  res.json({ configured: Boolean(cfg) });
+  res.json({ configured: isRazorpayEnabled() });
 });
 
 // POST /api/payments/razorpay/vendor-order -> Validate vendor application first, then create Razorpay order
@@ -54,6 +53,9 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       }
 
       const amountInr = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
+      if (!isRazorpayEnabled()) {
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+      }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `enroll_${Date.now()}`,
@@ -128,6 +130,9 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
     }
 
     const amountInr = TIER_FEE[onboardingTier] || 500;
+    if (!isRazorpayEnabled()) {
+      return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+    }
     const order = await createRazorpayOrder({
       amountInr,
       receipt: `vendor_${Date.now()}`,

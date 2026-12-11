@@ -3,7 +3,7 @@ const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
 const { clamp, extractCoordsFromGoogleMapsUrl } = require('../lib/geo');
-const { verifyRazorpayPayment } = require('../lib/razorpay');
+const { isRazorpayEnabled, verifyRazorpayPayment } = require('../lib/razorpay');
 
 const router = express.Router();
 
@@ -131,12 +131,15 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : 'Pure Veg';
     const feeAmount = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
 
-    const verifiedPayment = await verifyRazorpayPayment({
-      razorpay_order_id,
-      razorpay_payment_id,
-      razorpay_signature,
-      expectedAmountInr: feeAmount,
-    });
+    let verifiedPayment = null;
+    if (isRazorpayEnabled()) {
+      verifiedPayment = await verifyRazorpayPayment({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+        expectedAmountInr: feeAmount,
+      });
+    }
 
     const parsedMenu =
       Array.isArray(menuItems) && menuItems.length > 0
@@ -196,9 +199,9 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         isNotHotelConfirmed: Boolean(isNotHotelConfirmed),
         termsAccepted: Boolean(termsAccepted),
         aiCheckStatus: aiCheck.status,
-        aiCheckNotes: `${aiCheck.notes} · Razorpay Paid (${verifiedPayment.paymentId})`,
-        feeAmount: verifiedPayment.amountInr,
-        feeStatus: 'PAID_CONFIRMED',
+        aiCheckNotes: `${aiCheck.notes}${verifiedPayment ? ` · Razorpay Paid (${verifiedPayment.paymentId})` : ''}`,
+        feeAmount: verifiedPayment ? verifiedPayment.amountInr : feeAmount,
+        feeStatus: verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
         adminTagsJson: JSON.stringify(['New Enrollment']),
       });
       for (const item of parsedMenu) {
@@ -213,7 +216,14 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       action: 'VENDOR_ENROLLED',
       entityType: 'KHANAWAL',
       entityId: khanawal.id,
-      details: { name: khanawal.name, city: khanawal.city, onboardingTier, marketingPlan, aiCheck, razorpayPaymentId: verifiedPayment.paymentId },
+      details: {
+        name: khanawal.name,
+        city: khanawal.city,
+        onboardingTier,
+        marketingPlan,
+        aiCheck,
+        ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
+      },
     });
 
     res.status(201).json({ khanawal, aiCheck });
