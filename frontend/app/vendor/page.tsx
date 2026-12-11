@@ -396,10 +396,13 @@ export default function VendorDashboardPage() {
   }
 
   async function handleToggleDish(menuItemId: string, current: boolean) {
-    await apiFetch(`/api/vendor/menu/${menuItemId}`, {
+    const res = await apiFetch<{ todaysSpecial?: string | null }>(`/api/vendor/menu/${menuItemId}`, {
       method: "PATCH",
       body: JSON.stringify({ isAvailable: !current }),
     });
+    if (res.todaysSpecial !== undefined) {
+      setTodaysSpecial(res.todaysSpecial ?? "");
+    }
     await loadDashboard(false);
   }
 
@@ -413,7 +416,7 @@ export default function VendorDashboardPage() {
   }
 
   async function saveEditDish(menuItemId: string) {
-    await apiFetch(`/api/vendor/menu/${menuItemId}`, {
+    const res = await apiFetch<{ todaysSpecial?: string | null }>(`/api/vendor/menu/${menuItemId}`, {
       method: "PATCH",
       body: JSON.stringify({
         name: editDishName,
@@ -423,13 +426,21 @@ export default function VendorDashboardPage() {
         isSpecial: editDishSpecial,
       }),
     });
+    if (res.todaysSpecial !== undefined) {
+      setTodaysSpecial(res.todaysSpecial ?? "");
+    }
     setEditingDishId(null);
     setToast(v.toastDishUpdated);
     await loadDashboard(false);
   }
 
   async function handleDeleteDish(menuItemId: string) {
-    await apiFetch(`/api/vendor/menu/${menuItemId}`, { method: "DELETE" });
+    const res = await apiFetch<{ todaysSpecial?: string | null }>(`/api/vendor/menu/${menuItemId}`, {
+      method: "DELETE",
+    });
+    if (res.todaysSpecial !== undefined) {
+      setTodaysSpecial(res.todaysSpecial ?? "");
+    }
     setToast(v.toastDishRemoved);
     await loadDashboard(false);
   }
@@ -437,16 +448,22 @@ export default function VendorDashboardPage() {
   async function handleAddDish(e: React.FormEvent) {
     e.preventDefault();
     if (!activeKhanawal || !newDishName.trim()) return;
-    await apiFetch(`/api/vendor/menu/${activeKhanawal.id}`, {
-      method: "POST",
-      body: JSON.stringify({
-        name: newDishName,
-        price: Number(newDishPrice) || 130,
-        category: newDishCategory,
-        imageUrl: newDishImage,
-        isSpecial: newDishSpecial,
-      }),
-    });
+    const res = await apiFetch<{ todaysSpecial?: string | null }>(
+      `/api/vendor/menu/${activeKhanawal.id}`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: newDishName,
+          price: Number(newDishPrice) || 130,
+          category: newDishCategory,
+          imageUrl: newDishImage,
+          isSpecial: newDishSpecial,
+        }),
+      }
+    );
+    if (res.todaysSpecial !== undefined) {
+      setTodaysSpecial(res.todaysSpecial ?? "");
+    }
     setNewDishName("");
     setNewDishSpecial(false);
     setToast(v.toastDishAdded);

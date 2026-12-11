@@ -863,9 +863,9 @@ export default function HomePage() {
         <div className="w-full px-3 sm:px-5 flex justify-between gap-5 flex-wrap items-center">
           <div className="flex items-center gap-2.5 flex-wrap">
             <img
-              src={encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png")}
+              src={encodeURI("/images/Marathi Thali Logo.png")}
               alt="Khanaval"
-              className="h-[34px] w-auto object-contain mix-blend-multiply"
+              className="h-[58px] max-[520px]:h-[48px] w-auto object-contain mix-blend-multiply"
             />
             <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>
           </div>

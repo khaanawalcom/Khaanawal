@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   description:
     "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
   icons: {
-    icon: encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png"),
+    icon: encodeURI("/images/Marathi Thali Logo.png"),
   },
 };
 

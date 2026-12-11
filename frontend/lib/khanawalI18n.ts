@@ -150,6 +150,8 @@ export const DETAIL_I18N: Record<
     submitFeedback: string;
     rateLabel: string;
     ratingWords: string[];
+    slideOrTapStars: string;
+    selectRatingPrompt: string;
     yourNamePlaceholder: string;
     reviewPostedToast: string;
     noReviewsYet: string;
@@ -187,7 +189,7 @@ export const DETAIL_I18N: Record<
     todaysMenu: "Today’s menu",
     todaysMenuSub: "Freshly prepared in small batches · Dine in at the Khanaval",
     addBtn: "Add +",
-    dinerFeedbackTitle: "Honest Reviews & 1–5★ Diner Ratings",
+    dinerFeedbackTitle: "Honest Review",
     veryGood: "🤩 Very Good",
     good: "🙂 Good",
     bad: "😞 Bad",
@@ -201,6 +203,8 @@ export const DETAIL_I18N: Record<
     submitFeedback: "Submit Honest Review",
     rateLabel: "Your Rating (1 to 5 Stars)",
     ratingWords: ["1 · Poor", "2 · Fair", "3 · Good", "4 · Very Good", "5 · Excellent"],
+    slideOrTapStars: "Slide or tap 1–5★",
+    selectRatingPrompt: "Please select 1 to 5 stars on the bar first.",
     yourNamePlaceholder: "Your name (optional)",
     reviewPostedToast: "Thank you! Your honest review is now live on this kitchen's review section.",
     noReviewsYet: "No reviews yet. Be the first diner to rate 1–5★ and share an honest review!",
@@ -244,7 +248,7 @@ export const DETAIL_I18N: Record<
     todaysMenu: "आजचा मेनू",
     todaysMenuSub: "लहान बॅचमध्ये ताजे बनवलेले · खानावळीत बसून जेवण",
     addBtn: "जोडा +",
-    dinerFeedbackTitle: "प्रामाणिक अभिप्राय आणि १ ते ५★ रेटिंग",
+    dinerFeedbackTitle: "प्रामाणिक रिव्ह्यू",
     veryGood: "🤩 खूप छान",
     good: "🙂 चांगले",
     bad: "😞 वाईट",
@@ -258,6 +262,8 @@ export const DETAIL_I18N: Record<
     submitFeedback: "प्रामाणिक रिव्ह्यू पाठवा",
     rateLabel: "तुमचे रेटिंग (१ ते ५ स्टार)",
     ratingWords: ["१ · खराब", "२ · ठीक", "३ · चांगले", "४ · खूप छान", "५ · उत्कृष्ट"],
+    slideOrTapStars: "स्लाइड करा किंवा १–५★ निवडा",
+    selectRatingPrompt: "कृपया आधी १ ते ५ स्टार रेटिंग निवडा.",
     yourNamePlaceholder: "तुमचे नाव (पर्यायी)",
     reviewPostedToast: "धन्यवाद! तुमचा प्रामाणिक रिव्ह्यू या खानावळीच्या रिव्ह्यू विभागात प्रसिद्ध झाला आहे.",
     noReviewsYet: "अद्याप कोणताही रिव्ह्यू नाही. १–५★ रेटिंग देणारे पहिले ग्राहक बना!",
@@ -301,7 +307,7 @@ export const DETAIL_I18N: Record<
     todaysMenu: "आज का मेनू",
     todaysMenuSub: "छोटे बैच में ताज़ा बना हुआ · खानावळ में बैठकर भोजन",
     addBtn: "जोड़ें +",
-    dinerFeedbackTitle: "ईमानदार समीक्षाएं और 1–5★ रेटिंग",
+    dinerFeedbackTitle: "ईमानदार समीक्षा",
     veryGood: "🤩 बहुत बढ़िया",
     good: "🙂 अच्छा",
     bad: "😞 खराब",
@@ -315,6 +321,8 @@ export const DETAIL_I18N: Record<
     submitFeedback: "ईमानदार समीक्षा भेजें",
     rateLabel: "आपकी रेटिंग (1 से 5 स्टार)",
     ratingWords: ["1 · खराब", "2 · ठीक", "3 · अच्छा", "4 · बहुत बढ़िया", "5 · शानदार"],
+    slideOrTapStars: "स्लाइड करें या 1–5★ चुनें",
+    selectRatingPrompt: "कृपया पहले 1 से 5 स्टार चुनें।",
     yourNamePlaceholder: "आपका नाम (वैकल्पिक)",
     reviewPostedToast: "धन्यवाद! आपकी ईमानदार समीक्षा अब इस रसोई के रिव्यू सेक्शन में दिख रही है।",
     noReviewsYet: "अभी तक कोई समीक्षा नहीं। 1–5★ रेटिंग देने वाले पहले ग्राहक बनें!",

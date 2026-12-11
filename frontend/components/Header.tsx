@@ -33,16 +33,16 @@ export default function Header({
 
   return (
     <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="h-[74px] max-[520px]:h-[56px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="h-[84px] max-[520px]:h-[66px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
           aria-label="Khanaval Home"
           className="flex items-center gap-2 group shrink-0"
         >
           <img
-            src={encodeURI("/images/खानावळ Thali Logo Without Top Swoosh.png")}
+            src={encodeURI("/images/Marathi Thali Logo.png")}
             alt="Khanaval"
-            className="h-[46px] max-[520px]:h-[34px] w-auto object-contain mix-blend-multiply transition group-hover:scale-[1.03]"
+            className="h-[72px] max-[520px]:h-[54px] w-auto object-contain mix-blend-multiply transition group-hover:scale-[1.03]"
           />
         </Link>
 

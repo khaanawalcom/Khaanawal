@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { CSSProperties, Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Header from "@/components/Header";
@@ -16,42 +16,88 @@ const STAR_REACTIONS: Record<
   1 | 2 | 3 | 4 | 5,
   {
     emoji: string;
+    burstEmojis: string[];
     sentiment: "BAD" | "GOOD" | "VERY_GOOD";
-    boxClass: string;
-    badgeClass: string;
+    barClass: string;
+    pillClass: string;
+    runnerSizeClass: string;
+    particleSizeClass: string;
+    shockwaveClass: string;
+    blastSpread: number;
   }
 > = {
   1: {
     emoji: "😞",
+    burstEmojis: ["😞", "😣", "💧", "😔"],
     sentiment: "BAD",
-    boxClass: "border-[#f3c5c0] bg-[#fff5f4] text-[#9b2f25]",
-    badgeClass: "bg-[#fde8e6] text-[#9b2f25]",
+    barClass: "from-[#e25348] to-[#f07b71]",
+    pillClass: "bg-[#fde8e6] text-[#9b2f25] border-[#f3c5c0]",
+    runnerSizeClass: "w-7 h-7 text-[15px] border-[#e25348]",
+    particleSizeClass: "text-[16px] sm:text-[18px]",
+    shockwaveClass: "border-[#e25348]/50",
+    blastSpread: 0.7,
   },
   2: {
     emoji: "😕",
+    burstEmojis: ["😕", "😐", "💭", "🫤"],
     sentiment: "BAD",
-    boxClass: "border-[#f5d5a7] bg-[#fff9ef] text-[#9c5a11]",
-    badgeClass: "bg-[#fef0d9] text-[#9c5a11]",
+    barClass: "from-[#ea7a2b] to-[#f5a145]",
+    pillClass: "bg-[#fef0d9] text-[#9c5a11] border-[#f5d5a7]",
+    runnerSizeClass: "w-8 h-8 text-[19px] border-[#ea7a2b]",
+    particleSizeClass: "text-[19px] sm:text-[21px]",
+    shockwaveClass: "border-[#ea7a2b]/55",
+    blastSpread: 0.85,
   },
   3: {
     emoji: "🙂",
+    burstEmojis: ["🙂", "👍", "✨", "💫"],
     sentiment: "GOOD",
-    boxClass: "border-[#cfe3c8] bg-[#f4faf1] text-[#2f6841]",
-    badgeClass: "bg-[#e6f3e1] text-[#2f6841]",
+    barClass: "from-[#eab308] to-[#87b838]",
+    pillClass: "bg-[#f2f9e8] text-[#3b6c22] border-[#cde3ad]",
+    runnerSizeClass: "w-9 h-9 text-[23px] border-[#87b838]",
+    particleSizeClass: "text-[22px] sm:text-[25px]",
+    shockwaveClass: "border-[#87b838]/60",
+    blastSpread: 1.05,
   },
   4: {
     emoji: "😊",
+    burstEmojis: ["😊", "🌿", "✨", "👏"],
     sentiment: "GOOD",
-    boxClass: "border-[#a9d5b2] bg-[#edf8ee] text-[#24603a]",
-    badgeClass: "bg-[#daf0de] text-[#24603a]",
+    barClass: "from-[#4fa85f] to-[#286647]",
+    pillClass: "bg-[#e8f4ea] text-[#24603a] border-[#a9d5b2]",
+    runnerSizeClass: "w-11 h-11 text-[27px] border-[#286647]",
+    particleSizeClass: "text-[26px] sm:text-[29px]",
+    shockwaveClass: "border-[#286647]/65",
+    blastSpread: 1.25,
   },
   5: {
     emoji: "🤩",
+    burstEmojis: ["🤩", "⭐", "✨", "🎉", "🔥"],
     sentiment: "VERY_GOOD",
-    boxClass: "border-[#286647] bg-[#e8f4ea] text-[#1f5639]",
-    badgeClass: "bg-[#286647] text-white",
+    barClass: "from-[#286647] via-[#348a5f] to-[#eab308]",
+    pillClass: "bg-[#286647] text-white border-[#1f5339]",
+    runnerSizeClass:
+      "w-12 h-12 sm:w-14 sm:h-14 text-[30px] sm:text-[35px] border-[#286647] ring-4 ring-[#eab308]/35",
+    particleSizeClass: "text-[30px] sm:text-[36px]",
+    shockwaveClass: "border-[#eab308]/80",
+    blastSpread: 1.5,
   },
 };
+
+const BLAST_PARTICLES = [
+  { tx: "-74px", ty: "-58px", rot: "-28deg", sc: 1.35, delay: "0ms" },
+  { tx: "-48px", ty: "-82px", rot: "-16deg", sc: 1.5, delay: "25ms" },
+  { tx: "-18px", ty: "-94px", rot: "10deg", sc: 1.45, delay: "40ms" },
+  { tx: "16px", ty: "-96px", rot: "-12deg", sc: 1.55, delay: "15ms" },
+  { tx: "46px", ty: "-80px", rot: "22deg", sc: 1.4, delay: "35ms" },
+  { tx: "76px", ty: "-54px", rot: "30deg", sc: 1.35, delay: "20ms" },
+  { tx: "-86px", ty: "-18px", rot: "-35deg", sc: 1.2, delay: "45ms" },
+  { tx: "86px", ty: "-18px", rot: "35deg", sc: 1.25, delay: "50ms" },
+  { tx: "-58px", ty: "26px", rot: "-24deg", sc: 1.15, delay: "60ms" },
+  { tx: "60px", ty: "24px", rot: "24deg", sc: 1.15, delay: "55ms" },
+  { tx: "-28px", ty: "-48px", rot: "-18deg", sc: 1.65, delay: "10ms" },
+  { tx: "30px", ty: "-46px", rot: "18deg", sc: 1.65, delay: "30ms" },
+] as const;
 
 function KhanawalProfileContent() {
   const params = useParams<{ slug: string }>();
@@ -72,11 +118,13 @@ function KhanawalProfileContent() {
 
   // Review form
   const [showReviewForm, setShowReviewForm] = useState(false);
-  const [reviewRating, setReviewRating] = useState<1 | 2 | 3 | 4 | 5>(5);
+  const [reviewRating, setReviewRating] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [hoverRating, setHoverRating] = useState<0 | 1 | 2 | 3 | 4 | 5>(0);
+  const [blastSeed, setBlastSeed] = useState(0);
+  const [isDraggingBar, setIsDraggingBar] = useState(false);
   const [reviewerName, setReviewerName] = useState("");
   const [emojiSentiment, setEmojiSentiment] = useState<"BAD" | "GOOD" | "VERY_GOOD">("VERY_GOOD");
   const [reviewComment, setReviewComment] = useState("");
-  const [reviewTags, setReviewTags] = useState("Homely, Fresh");
   const [reviewVideoUrl, setReviewVideoUrl] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewSuccess, setReviewSuccess] = useState("");
@@ -161,6 +209,46 @@ function KhanawalProfileContent() {
     });
   }
 
+  function renderAddControl(menuItemId: string, compact = false) {
+    const qty = basket[menuItemId] || 0;
+    if (qty === 0) {
+      return (
+        <button
+          type="button"
+          onClick={() => adjustQty(menuItemId, 1)}
+          className={`border border-[#b7cfb8] bg-white text-[#286647] rounded-[9px] font-bold cursor-pointer hover:bg-[#f0f6ed] shrink-0 ${
+            compact ? "px-2.5 py-1.5 text-[12px]" : "px-4 py-2 text-[13px]"
+          }`}
+        >
+          {d.addBtn}
+        </button>
+      );
+    }
+    return (
+      <div
+        className={`inline-flex items-center bg-[#286647] text-white rounded-[9px] font-bold shrink-0 ${
+          compact ? "gap-1.5 px-2 py-1 text-[12px]" : "gap-2.5 px-2.5 py-1.5 text-[13px]"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => adjustQty(menuItemId, -1)}
+          className="px-1 cursor-pointer"
+        >
+          −
+        </button>
+        <span>{qty}</span>
+        <button
+          type="button"
+          onClick={() => adjustQty(menuItemId, 1)}
+          className="px-1 cursor-pointer"
+        >
+          +
+        </button>
+      </div>
+    );
+  }
+
   const totalItems = Object.values(basket).reduce((a, b) => a + b, 0);
   const totalAmount =
     detail?.menuItems.reduce((sum, item) => sum + (basket[item.id] || 0) * item.price, 0) || 0;
@@ -204,9 +292,25 @@ function KhanawalProfileContent() {
     }
   }
 
+  function triggerRatingChange(star: 1 | 2 | 3 | 4 | 5) {
+    setReviewRating(star);
+    setEmojiSentiment(STAR_REACTIONS[star].sentiment);
+    setReviewError("");
+    setBlastSeed((prev) => prev + 1);
+  }
+
+  function ratingFromPointer(clientX: number, rect: DOMRect): 1 | 2 | 3 | 4 | 5 {
+    const ratio = Math.max(0, Math.min(0.9999, (clientX - rect.left) / Math.max(1, rect.width)));
+    return (Math.floor(ratio * 5) + 1) as 1 | 2 | 3 | 4 | 5;
+  }
+
   async function handleReviewSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!detail || !reviewComment.trim()) return;
+    if (reviewRating === 0) {
+      setReviewError(d.selectRatingPrompt);
+      return;
+    }
     setSubmittingReview(true);
     setReviewError("");
     setReviewSuccess("");
@@ -219,17 +323,16 @@ function KhanawalProfileContent() {
           emojiSentiment,
           rating: reviewRating,
           comment: reviewComment.trim(),
-          tags: reviewTags
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
+          tags: [],
           videoUrl: reviewVideoUrl.trim() || undefined,
         }),
       });
       setReviewComment("");
       setReviewerName("");
       setReviewVideoUrl("");
-      setReviewRating(5);
+      setReviewRating(0);
+      setHoverRating(0);
+      setBlastSeed(0);
       setEmojiSentiment("VERY_GOOD");
       setShowReviewForm(Boolean(user));
       setReviewSuccess(d.reviewPostedToast);
@@ -295,11 +398,6 @@ function KhanawalProfileContent() {
 
                 <div className="p-5 sm:p-7 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <span className="text-[#286647] text-[12px] font-bold tracking-[1.6px] uppercase">
-                        {tr(detail.area)} · {detail.distanceKm} {d.kmAway} ({detail.travelTimeMin} {d.minUnit})
-                      </span>
-                    </div>
                     <h1 className="font-playfair font-bold text-[34px] sm:text-[42px] leading-[1.1] m-0">
                       {tr(detail.name)}
                     </h1>
@@ -332,24 +430,55 @@ function KhanawalProfileContent() {
                       </div>
                     </div>
 
-                    {detail.todaysSpecial && (
-                      <div className="mt-3 bg-[#f8f8f1] border border-[#e7e9e2] rounded-[12px] px-3.5 py-2.5 text-[13px]">
-                        <span className="text-[#286647] font-bold">🍲 {d.todaysSpecial}</span>{" "}
-                        {tr(detail.todaysSpecial)}
-                      </div>
-                    )}
+                    {(() => {
+                      const specialDishes = detail.menuItems.filter(
+                        (m) => m.isSpecial && m.isAvailable
+                      );
+                      if (specialDishes.length === 0 && !detail.todaysSpecial) {
+                        return null;
+                      }
+                      return (
+                        <div className="mt-3 bg-[#f8f8f1] border border-[#e7e9e2] rounded-[12px] p-3 text-[13px] space-y-2">
+                          <div className="text-[#286647] font-bold">
+                            🍲 {d.todaysSpecial}
+                          </div>
+                          {specialDishes.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {specialDishes.map((item) => (
+                                <div
+                                  key={item.id}
+                                  className="flex items-center gap-2.5 bg-white border border-[#e7e9e2] rounded-[10px] p-2 min-w-0"
+                                >
+                                  <img
+                                    src={item.imageUrl}
+                                    alt={tr(item.name)}
+                                    className="w-11 h-11 rounded-[8px] object-cover border border-[#e7e9e2] shrink-0"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="font-bold text-[13px] text-[#202b24] truncate">
+                                      {tr(item.name)}
+                                    </div>
+                                    <div className="text-[12px] text-[#738078] truncate">
+                                      {tr(item.category)} ·{" "}
+                                      <b className="text-[#202b24]">₹{item.price}</b>
+                                    </div>
+                                  </div>
+                                  {renderAddControl(item.id, true)}
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="text-[#202b24]">{tr(detail.todaysSpecial!)}</div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Contact, Direct Call & OTP-gated full address */}
                   <div className="mt-5 pt-4 border-t border-[#e7e9e2] flex flex-wrap items-center justify-between gap-3">
                     <div className="text-[13px]">
                       <div className="font-semibold text-[#202b24]">{tr(detail.address)}</div>
-                      <a
-                        href={`tel:${detail.phone.replace(/\s+/g, "")}`}
-                        className="inline-flex items-center gap-1.5 text-[#286647] font-semibold mt-1 hover:underline"
-                      >
-                        📞 {detail.phone}
-                      </a>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
@@ -407,9 +536,7 @@ function KhanawalProfileContent() {
                   </div>
 
                   <div>
-                    {detail.menuItems.map((item) => {
-                      const qty = basket[item.id] || 0;
-                      return (
+                    {detail.menuItems.map((item) => (
                         <div
                           key={item.id}
                           className="flex items-center gap-3.5 border-t border-[#e7e9e2] py-3.5"
@@ -433,70 +560,18 @@ function KhanawalProfileContent() {
                             </div>
                           </div>
 
-                          {qty === 0 ? (
-                            <button
-                              type="button"
-                              onClick={() => adjustQty(item.id, 1)}
-                              className="border border-[#b7cfb8] bg-white text-[#286647] rounded-[9px] px-4 py-2 font-bold text-[13px] cursor-pointer hover:bg-[#f0f6ed]"
-                            >
-                              {d.addBtn}
-                            </button>
-                          ) : (
-                            <div className="inline-flex items-center gap-2.5 bg-[#286647] text-white rounded-[9px] px-2.5 py-1.5 text-[13px] font-bold">
-                              <button
-                                type="button"
-                                onClick={() => adjustQty(item.id, -1)}
-                                className="px-1.5 cursor-pointer"
-                              >
-                                −
-                              </button>
-                              <span>{qty}</span>
-                              <button
-                                type="button"
-                                onClick={() => adjustQty(item.id, 1)}
-                                className="px-1.5 cursor-pointer"
-                              >
-                                +
-                              </button>
-                            </div>
-                          )}
+                          {renderAddControl(item.id)}
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
                 </section>
 
                 {/* Diner Feedback, 1-5 Star Ratings & Review Videos */}
                 <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-5 sm:p-6">
                   <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
-                    <div>
-                      <div className="flex items-center gap-2.5 flex-wrap">
-                        <h2 className="font-playfair font-bold text-[24px] m-0">
-                          {d.dinerFeedbackTitle}
-                        </h2>
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[12px] font-bold">
-                          ★ {detail.rating} / 5 ({detail.reviews.length})
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2.5 text-[12px] text-[#536058] mt-1.5">
-                        {[5, 4, 3, 2, 1].map((star) => (
-                          <span
-                            key={star}
-                            className="px-2 py-0.5 rounded-full bg-[#f6f8f4] border border-[#e5eae0] font-semibold"
-                          >
-                            {star}★: {detail.starCounts?.[String(star)] ?? detail.reviews.filter((r) => Math.round(r.rating) === star).length}
-                          </span>
-                        ))}
-                        {detail.emojiCounts && (
-                          <>
-                            <span>·</span>
-                            <span>{d.veryGood}: {detail.emojiCounts.VERY_GOOD}</span>
-                            <span>{d.good}: {detail.emojiCounts.GOOD}</span>
-                            <span>{d.bad}: {detail.emojiCounts.BAD}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                    <h2 className="font-playfair font-bold text-[24px] m-0">
+                      {d.dinerFeedbackTitle}
+                    </h2>
                     <button
                       type="button"
                       onClick={() => {
@@ -527,14 +602,10 @@ function KhanawalProfileContent() {
                   )}
 
                   {showReviewForm && (() => {
-                    const activeReaction = STAR_REACTIONS[reviewRating];
-                    const sentimentLabel = (
-                      activeReaction.sentiment === "VERY_GOOD"
-                        ? d.veryGood
-                        : activeReaction.sentiment === "GOOD"
-                        ? d.good
-                        : d.bad
-                    ).replace(/^\S+\s*/, "");
+                    const displayRating = (hoverRating || reviewRating) as 0 | 1 | 2 | 3 | 4 | 5;
+                    const activeReaction = reviewRating > 0 ? STAR_REACTIONS[reviewRating as 1 | 2 | 3 | 4 | 5] : null;
+                    const barReaction = displayRating > 0 ? STAR_REACTIONS[displayRating as 1 | 2 | 3 | 4 | 5] : null;
+                    const progressPct = (displayRating / 5) * 100;
                     return (
                     <form
                       onSubmit={handleReviewSubmit}
@@ -557,64 +628,184 @@ function KhanawalProfileContent() {
                         </div>
                       )}
 
-                      {/* 1 to 5 Star Interactive Rating Picker + Auto-Matched Emoji Card */}
-                      <div className="bg-white border border-[#e7e9e2] rounded-[12px] p-3 space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[12.5px] font-bold text-[#202b24]">
-                            {d.rateLabel}
-                          </span>
-                          <span className="text-[12.5px] font-bold text-[#9b6a09] bg-[#fef7e6] px-2.5 py-0.5 rounded-full">
-                            {d.ratingWords[reviewRating - 1]}
-                          </span>
+                      {/* Interactive Progress Strip (Upper Area) + 1 to 5 Star Rating + Blasting Emoji Burst */}
+                      <div className="relative bg-white border border-[#e7e9e2] rounded-[12px] p-3.5 space-y-3">
+                        <div className="flex items-center justify-end gap-2">
+                          {displayRating > 0 && barReaction ? (
+                            <span className={`text-[12px] font-bold px-2.5 py-0.5 rounded-full border transition-colors ${barReaction.pillClass}`}>
+                              {d.ratingWords[displayRating - 1]}
+                            </span>
+                          ) : (
+                            <span className="text-[11.5px] font-semibold text-[#738078] bg-[#f4f6f0] px-2.5 py-0.5 rounded-full">
+                              {d.slideOrTapStars}
+                            </span>
+                          )}
                         </div>
+
+                        {/* Interactive Progress Strip right above the stars */}
+                        <div className="relative pt-5 pb-2">
+                          {/* Blasting Emoji Particle Explosion from active reaction runner position */}
+                          {blastSeed > 0 && activeReaction && (
+                            <div
+                              key={`blast-${blastSeed}`}
+                              aria-hidden="true"
+                              className="pointer-events-none absolute top-1/2 z-20"
+                              style={{ left: `${Math.min(93, Math.max(8, (reviewRating / 5) * 100))}%` }}
+                            >
+                              <span
+                                className={`animate-emoji-shockwave absolute w-12 h-12 rounded-full border-2 ${activeReaction.shockwaveClass}`}
+                              />
+                              {BLAST_PARTICLES.map((p, idx) => {
+                                const char =
+                                  activeReaction.burstEmojis[idx % activeReaction.burstEmojis.length];
+                                return (
+                                  <span
+                                    key={idx}
+                                    className={`animate-emoji-blast absolute ${activeReaction.particleSizeClass} leading-none select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.2)]`}
+                                    style={
+                                      {
+                                        "--tx": `calc(${p.tx} * ${activeReaction.blastSpread})`,
+                                        "--ty": `calc(${p.ty} * ${activeReaction.blastSpread})`,
+                                        "--rot": p.rot,
+                                        "--sc": p.sc,
+                                        animationDelay: p.delay,
+                                      } as CSSProperties
+                                    }
+                                  >
+                                    {char}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Interactive clickable & draggable progress track */}
+                          <div
+                            role="slider"
+                            tabIndex={0}
+                            aria-label={d.rateLabel}
+                            aria-valuemin={1}
+                            aria-valuemax={5}
+                            aria-valuenow={reviewRating || 0}
+                            onKeyDown={(e) => {
+                              if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                                e.preventDefault();
+                                const next = Math.min(5, (reviewRating || 0) + 1) as 1 | 2 | 3 | 4 | 5;
+                                triggerRatingChange(next);
+                              } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                                e.preventDefault();
+                                const next = Math.max(1, (reviewRating || 2) - 1) as 1 | 2 | 3 | 4 | 5;
+                                triggerRatingChange(next);
+                              }
+                            }}
+                            onPointerDown={(e) => {
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              setIsDraggingBar(true);
+                              const star = ratingFromPointer(
+                                e.clientX,
+                                e.currentTarget.getBoundingClientRect()
+                              );
+                              setHoverRating(star);
+                              triggerRatingChange(star);
+                            }}
+                            onPointerMove={(e) => {
+                              const star = ratingFromPointer(
+                                e.clientX,
+                                e.currentTarget.getBoundingClientRect()
+                              );
+                              setHoverRating(star);
+                              if (isDraggingBar && star !== reviewRating) {
+                                triggerRatingChange(star);
+                              }
+                            }}
+                            onPointerUp={() => {
+                              setIsDraggingBar(false);
+                              setHoverRating(0);
+                            }}
+                            onPointerCancel={() => {
+                              setIsDraggingBar(false);
+                              setHoverRating(0);
+                            }}
+                            onPointerLeave={() => {
+                              if (!isDraggingBar) setHoverRating(0);
+                            }}
+                            className="relative h-3.5 w-full rounded-full bg-[#edf1e7] border border-[#dce3d4] cursor-pointer select-none touch-none shadow-inner"
+                          >
+                            {/* Animated gradient progress fill */}
+                            <div
+                              className={`relative h-full rounded-full overflow-hidden transition-all duration-300 ease-out bg-gradient-to-r ${
+                                barReaction ? barReaction.barClass : "from-[#cbd5c4] to-[#cbd5c4]"
+                              }`}
+                              style={{ width: `${progressPct}%` }}
+                            >
+                              {displayRating > 0 && (
+                                <span className="animate-progress-sheen absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+                              )}
+                            </div>
+
+                            {/* 5 Step segment markers */}
+                            <div className="pointer-events-none absolute inset-0 grid grid-cols-5 items-center">
+                              {[1, 2, 3, 4, 5].map((step) => (
+                                <div key={step} className="flex justify-end pr-2">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                                      displayRating >= step ? "bg-white/75" : "bg-[#c6cfc0]"
+                                    }`}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+
+                            {/* Moving Emoji Runner on the Progress Tip (grows per reaction 1★ -> 5★ medium-big) */}
+                            {reviewRating > 0 && activeReaction && (
+                              <div
+                                key={`runner-${blastSeed}`}
+                                className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-300 ease-out z-10"
+                                style={{ left: `${Math.min(93, Math.max(8, (displayRating / 5) * 100))}%` }}
+                              >
+                                <span
+                                  className={`animate-emoji-hero inline-flex items-center justify-center rounded-full bg-white border-2 shadow-[0_6px_18px_rgba(32,43,36,0.24)] leading-none transition-all duration-300 ${activeReaction.runnerSizeClass}`}
+                                  role="img"
+                                  aria-hidden="true"
+                                >
+                                  {activeReaction.emoji}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 1 to 5 Star Interactive Buttons */}
                         <div className="grid grid-cols-5 gap-2">
                           {([1, 2, 3, 4, 5] as const).map((star) => {
-                            const selected = reviewRating >= star;
+                            const active = displayRating >= star;
+                            const isPicked = reviewRating === star;
                             return (
                               <button
                                 key={star}
                                 type="button"
-                                onClick={() => {
-                                  setReviewRating(star);
-                                  setEmojiSentiment(STAR_REACTIONS[star].sentiment);
-                                }}
-                                className={`py-2 px-2 rounded-[10px] border text-[14px] font-bold cursor-pointer transition flex items-center justify-center gap-1 ${
-                                  reviewRating === star
-                                    ? "border-[#286647] bg-[#e8f1e7] text-[#286647] ring-1 ring-[#286647]"
-                                    : selected
+                                onMouseEnter={() => setHoverRating(star)}
+                                onMouseLeave={() => setHoverRating(0)}
+                                onClick={() => triggerRatingChange(star)}
+                                className={`py-2 px-2 rounded-[10px] border text-[14px] font-bold cursor-pointer transition-all duration-150 flex items-center justify-center gap-1 active:scale-95 ${
+                                  isPicked
+                                    ? "border-[#286647] bg-[#e8f1e7] text-[#286647] ring-1 ring-[#286647] shadow-[0_4px_12px_rgba(40,102,71,0.14)] -translate-y-0.5"
+                                    : active
                                     ? "border-[#f0cf7d] bg-[#fff9e9] text-[#b57a09]"
-                                    : "border-[#e7e9e2] bg-white text-[#738078] hover:border-[#286647]"
+                                    : "border-[#e7e9e2] bg-white text-[#738078] hover:border-[#286647] hover:bg-[#f7faf5]"
                                 }`}
                               >
-                                <span className={selected ? "text-[#e59d12]" : "text-[#b6bdb7]"}>★</span>
+                                <span
+                                  className={`transition-transform duration-150 ${
+                                    active ? "text-[#e59d12] scale-110" : "text-[#b6bdb7]"
+                                  }`}
+                                >
+                                  ★
+                                </span>
                                 <span>{star}</span>
                               </button>
                             );
                           })}
-                        </div>
-
-                        {/* Opened Emoji Card synced to the selected star */}
-                        <div
-                          key={reviewRating}
-                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[11px] border transition-all duration-200 ${activeReaction.boxClass}`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="text-[28px] leading-none shrink-0" role="img" aria-label={sentimentLabel}>
-                              {activeReaction.emoji}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-[13.5px] font-bold leading-tight truncate">
-                                {d.ratingWords[reviewRating - 1]}
-                              </div>
-                              <div className="text-[11.5px] opacity-85 tracking-wide">
-                                {"★".repeat(reviewRating)}
-                                {"☆".repeat(5 - reviewRating)}
-                              </div>
-                            </div>
-                          </div>
-                          <span className={`shrink-0 text-[12px] font-bold px-2.5 py-1 rounded-full ${activeReaction.badgeClass}`}>
-                            {sentimentLabel}
-                          </span>
                         </div>
                       </div>
 
@@ -635,20 +826,12 @@ function KhanawalProfileContent() {
                         placeholder={d.reviewPlaceholder}
                         className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
                       />
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <input
-                          value={reviewTags}
-                          onChange={(e) => setReviewTags(e.target.value)}
-                          placeholder={d.reviewTagsPlaceholder}
-                          className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[12px]"
-                        />
-                        <input
-                          value={reviewVideoUrl}
-                          onChange={(e) => setReviewVideoUrl(e.target.value)}
-                          placeholder={d.reviewVideoPlaceholder}
-                          className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[12px]"
-                        />
-                      </div>
+                      <input
+                        value={reviewVideoUrl}
+                        onChange={(e) => setReviewVideoUrl(e.target.value)}
+                        placeholder={d.reviewVideoPlaceholder}
+                        className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
+                      />
                       <button
                         type="submit"
                         disabled={submittingReview}
