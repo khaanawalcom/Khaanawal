@@ -190,37 +190,40 @@ export function AuthPanel({
       } = {};
 
       if (role === "VENDOR") {
-        // 1. Validate vendor form & create Razorpay order BEFORE allowing form submission
+        // 1. Validate vendor form & check Razorpay order (skips checkout automatically in testing phase)
         const orderRes = await apiFetch<{
-          keyId: string;
-          orderId: string;
-          amount: number;
+          paymentSkipped?: boolean;
+          keyId?: string;
+          orderId?: string;
+          amount?: number;
           amountInr: number;
-          currency: string;
+          currency?: string;
         }>("/api/payments/razorpay/vendor-order", {
           method: "POST",
           body: JSON.stringify({ ...payload, flow: "SIGNUP" }),
         });
 
-        // 2. Open Razorpay Checkout popup — rejects without submitting if user cancels or fails
-        paymentProof = await openRazorpayCheckout({
-          keyId: orderRes.keyId,
-          orderId: orderRes.orderId,
-          amountPaise: orderRes.amount,
-          currency: orderRes.currency,
-          title: "Khanaval Vendor Onboarding",
-          description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
-          prefill: {
-            name: name.trim(),
-            email: email.trim() || undefined,
-            contact: phone.trim(),
-          },
-          notes: {
-            businessName: businessName.trim(),
-            city,
-            onboardingTier,
-          },
-        });
+        // 2. Open Razorpay Checkout popup only when gateway keys are configured
+        if (!orderRes.paymentSkipped && orderRes.keyId && orderRes.orderId && orderRes.amount) {
+          paymentProof = await openRazorpayCheckout({
+            keyId: orderRes.keyId,
+            orderId: orderRes.orderId,
+            amountPaise: orderRes.amount,
+            currency: orderRes.currency || "INR",
+            title: "Khanaval Vendor Onboarding",
+            description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+            prefill: {
+              name: name.trim(),
+              email: email.trim() || undefined,
+              contact: phone.trim(),
+            },
+            notes: {
+              businessName: businessName.trim(),
+              city,
+              onboardingTier,
+            },
+          });
+        }
       }
 
       const res = await apiFetch<{
@@ -239,7 +242,7 @@ export function AuthPanel({
       if (res.pendingApproval) {
         setPendingSuccessMsg(
           res.message ||
-            "Payment verified and your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials."
+            "Your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials."
         );
         return;
       }

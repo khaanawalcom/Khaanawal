@@ -85,33 +85,42 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
       };
 
       const orderRes = await apiFetch<{
-        keyId: string;
-        orderId: string;
-        amount: number;
+        paymentSkipped?: boolean;
+        keyId?: string;
+        orderId?: string;
+        amount?: number;
         amountInr: number;
-        currency: string;
+        currency?: string;
       }>("/api/payments/razorpay/vendor-order", {
         method: "POST",
         body: JSON.stringify({ ...payload, flow: "ENROLL" }),
       });
 
-      const paymentProof = await openRazorpayCheckout({
-        keyId: orderRes.keyId,
-        orderId: orderRes.orderId,
-        amountPaise: orderRes.amount,
-        currency: orderRes.currency,
-        title: "Khanaval Enrollment Fee",
-        description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
-        prefill: {
-          name: name.trim(),
-          contact: phone.trim(),
-        },
-        notes: {
-          businessName: name.trim(),
-          city,
-          onboardingTier,
-        },
-      });
+      let paymentProof: {
+        razorpay_payment_id?: string;
+        razorpay_order_id?: string;
+        razorpay_signature?: string;
+      } = {};
+
+      if (!orderRes.paymentSkipped && orderRes.keyId && orderRes.orderId && orderRes.amount) {
+        paymentProof = await openRazorpayCheckout({
+          keyId: orderRes.keyId,
+          orderId: orderRes.orderId,
+          amountPaise: orderRes.amount,
+          currency: orderRes.currency || "INR",
+          title: "Khanaval Enrollment Fee",
+          description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+          prefill: {
+            name: name.trim(),
+            contact: phone.trim(),
+          },
+          notes: {
+            businessName: name.trim(),
+            city,
+            onboardingTier,
+          },
+        });
+      }
 
       const res = await apiFetch<{
         khanawal: { name: string; feeAmount: number; aiCheckStatus: string; aiCheckNotes?: string };
