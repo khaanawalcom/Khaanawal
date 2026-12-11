@@ -35,6 +35,7 @@ const AREA_CENTERS = [
 ];
 
 const geocodeCache = new Map();
+const reverseGeocodeCache = new Map();
 
 function findSearchedLocality(query) {
   const q = String(query || '').trim().toLowerCase();
@@ -130,11 +131,86 @@ function computeRelativeMapPin(refLat, refLng, shopLat, shopLng) {
   return { mapX, mapY };
 }
 
+/** Reverse-geocode coordinates into a clean locality + city label (Nominatim + built-in area fallback). */
+async function reverseGeocodeCoords(lat, lng) {
+  const cleanLat = Number(lat);
+  const cleanLng = Number(lng);
+  if (!Number.isFinite(cleanLat) || !Number.isFinite(cleanLng)) return null;
+
+  const cacheKey = `${cleanLat.toFixed(3)},${cleanLng.toFixed(3)}`;
+  if (reverseGeocodeCache.has(cacheKey)) return reverseGeocodeCache.get(cacheKey);
+
+  // Nearest built-in fallback
+  let nearestArea = null;
+  let nearestDist = Infinity;
+  for (const entry of AREA_CENTERS) {
+    const d = haversineKm(cleanLat, cleanLng, entry.lat, entry.lng);
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestArea = entry;
+    }
+  }
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
+      cleanLat
+    )}&lon=${encodeURIComponent(cleanLng)}&zoom=16&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'KhanawalApp/1.0' },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const addr = data?.address || {};
+      const locality =
+        addr.suburb ||
+        addr.neighbourhood ||
+        addr.city_district ||
+        addr.town ||
+        addr.village ||
+        addr.county ||
+        '';
+      const cityName = addr.city || addr.town || addr.state_district || addr.state || '';
+      const parts = [locality, cityName].filter(Boolean);
+      const uniqueParts = [...new Set(parts.map((p) => p.trim()))];
+      const label =
+        uniqueParts.join(', ') ||
+        (data?.display_name ? String(data.display_name).split(',').slice(0, 2).join(', ').trim() : '');
+      if (label) {
+        const result = { label, area: locality || label, city: cityName || '' };
+        reverseGeocodeCache.set(cacheKey, result);
+        return result;
+      }
+    }
+  } catch {
+    // Fall back to nearest built-in area below
+  }
+
+  if (nearestArea && nearestDist <= 25) {
+    const parts = nearestArea.label.split(',').map((s) => s.trim());
+    const result = {
+      label: nearestArea.label,
+      area: parts[0] || nearestArea.label,
+      city: parts[1] || '',
+    };
+    reverseGeocodeCache.set(cacheKey, result);
+    return result;
+  }
+
+  const fallback = {
+    label: `GPS (${cleanLat.toFixed(3)}, ${cleanLng.toFixed(3)})`,
+    area: 'Current Location',
+    city: '',
+  };
+  return fallback;
+}
+
 module.exports = {
   CITY_CENTERS,
   AREA_CENTERS,
   findSearchedLocality,
   resolveLocalityCoords,
+  reverseGeocodeCoords,
   clamp,
   haversineKm,
   extractCoordsFromGoogleMapsUrl,

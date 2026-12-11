@@ -7,6 +7,7 @@ const {
   computeRelativeMapPin,
   CITY_CENTERS,
   resolveLocalityCoords,
+  reverseGeocodeCoords,
 } = require('../lib/geo');
 
 const router = express.Router();
@@ -40,9 +41,11 @@ router.get('/', optionalAuth, async (req, res) => {
       sort = 'recommended',
       lat,
       lng,
+      gpsActive,
     } = req.query;
 
-    const queryLower = String(q).trim().toLowerCase();
+    const useExactGps = gpsActive === '1' || gpsActive === 'true';
+    const queryLower = useExactGps ? '' : String(q).trim().toLowerCase();
     const userLat = lat !== undefined && lat !== '' ? Number(lat) : null;
     const userLng = lng !== undefined && lng !== '' ? Number(lng) : null;
     const hasExplicitGeo =
@@ -184,6 +187,21 @@ router.get('/', optionalAuth, async (req, res) => {
       userCoords: hasExplicitGeo && !searchedLocality ? { lat: userLat, lng: userLng } : null,
       centerCoords,
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/khanawals/reverse-geocode?lat=...&lng=... -> Resolve GPS coords to readable locality + city
+router.get('/reverse-geocode', async (req, res) => {
+  try {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ error: 'Valid lat and lng query parameters are required.' });
+    }
+    const geo = await reverseGeocodeCoords(lat, lng);
+    res.json(geo || { label: `GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`, area: '', city: '' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

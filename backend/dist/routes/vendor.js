@@ -377,6 +377,19 @@ router.patch('/listing/:id', requireRole('VENDOR'), async (req, res) => {
   }
 });
 
+async function syncTodaysSpecialFromMenu(khanawalId) {
+  const items = await prisma.orm.public.MenuItem.where({ khanawalId }).all();
+  const specialNames = items
+    .filter((m) => m.isSpecial && m.isAvailable)
+    .map((m) => m.name)
+    .filter(Boolean);
+  const nextSpecial = specialNames.join(', ');
+  await prisma.orm.public.Khanawal
+    .where({ id: khanawalId })
+    .update({ todaysSpecial: nextSpecial || null });
+  return nextSpecial;
+}
+
 // PATCH /api/vendor/menu/:menuItemId -> Edit dish details or toggle availability (owner only)
 router.patch('/menu/:menuItemId', requireRole('VENDOR'), async (req, res) => {
   try {
@@ -397,7 +410,17 @@ router.patch('/menu/:menuItemId', requireRole('VENDOR'), async (req, res) => {
       ...(isAvailable !== undefined ? { isAvailable: Boolean(isAvailable) } : {}),
       ...(isSpecial !== undefined ? { isSpecial: Boolean(isSpecial) } : {}),
     });
-    res.json({ menuItem: item });
+
+    let todaysSpecial;
+    if (
+      isSpecial !== undefined ||
+      isAvailable !== undefined ||
+      (name !== undefined && existing.isSpecial)
+    ) {
+      todaysSpecial = await syncTodaysSpecialFromMenu(existing.khanawalId);
+    }
+
+    res.json({ menuItem: item, ...(todaysSpecial !== undefined ? { todaysSpecial } : {}) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -414,7 +437,11 @@ router.delete('/menu/:menuItemId', requireRole('VENDOR'), async (req, res) => {
       return res.status(403).json({ error: 'Access denied.' });
     }
     await prisma.orm.public.MenuItem.where({ id: existing.id }).delete();
-    res.json({ success: true });
+    let todaysSpecial;
+    if (existing.isSpecial) {
+      todaysSpecial = await syncTodaysSpecialFromMenu(existing.khanawalId);
+    }
+    res.json({ success: true, ...(todaysSpecial !== undefined ? { todaysSpecial } : {}) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -438,7 +465,11 @@ router.post('/menu/:khanawalId', requireRole('VENDOR'), async (req, res) => {
         imageUrl ||
         'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80',
     });
-    res.status(201).json({ menuItem: item });
+    let todaysSpecial;
+    if (item.isSpecial) {
+      todaysSpecial = await syncTodaysSpecialFromMenu(check.shop.id);
+    }
+    res.status(201).json({ menuItem: item, ...(todaysSpecial !== undefined ? { todaysSpecial } : {}) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
