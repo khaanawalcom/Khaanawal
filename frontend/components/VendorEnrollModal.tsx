@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ShiftHoursEditor from "@/components/ShiftHoursEditor";
 import { apiFetch } from "@/lib/api";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useCities } from "@/lib/useCities";
@@ -55,6 +56,10 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!hours.trim()) {
+      setError("1st Shift opening and closing time is compulsory.");
+      return;
+    }
     if (!isNotHotelConfirmed) {
       setError("Mandatory Alert: Please confirm this is a homely Khanaval and NOT a hotel or restaurant.");
       return;
@@ -290,28 +295,20 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[13px] font-semibold mb-1.5">Meal type</label>
-                <select
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value)}
-                  className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#9fc2a1]"
-                >
-                  <option value="veg">Pure Veg</option>
-                  <option value="nonveg">Non-Veg</option>
-                  <option value="both">Veg &amp; Non-Veg</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[13px] font-semibold mb-1.5">Serving hours</label>
-                <input
-                  value={hours}
-                  onChange={(e) => setHours(e.target.value)}
-                  className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1]"
-                />
-              </div>
+            <div>
+              <label className="block text-[13px] font-semibold mb-1.5">Meal type</label>
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+                className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#9fc2a1]"
+              >
+                <option value="veg">Pure Veg</option>
+                <option value="nonveg">Non-Veg</option>
+                <option value="both">Veg &amp; Non-Veg</option>
+              </select>
             </div>
+
+            <ShiftHoursEditor value={hours} onChange={setHours} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

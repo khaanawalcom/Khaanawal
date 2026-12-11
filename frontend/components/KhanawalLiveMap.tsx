@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type LType from "leaflet";
+import { getShopOpenStatus } from "@/lib/shifts";
 import { Khanawal } from "@/lib/types";
 
 interface KhanawalLiveMapProps {
@@ -438,10 +439,17 @@ export default function KhanawalLiveMap({
     titleRow.appendChild(title);
     titleRow.appendChild(closeBtn);
 
+    const openInfo = getShopOpenStatus(selectedKitchen.hours);
     const sub = document.createElement("div");
-    sub.textContent = `${selectedKitchen.area} · ${selectedKitchen.typeLabel}`;
+    sub.textContent = `${selectedKitchen.area} · ${selectedKitchen.typeLabel}${
+      openInfo
+        ? ` · ${openInfo.isOpen ? "Open" : "Closed"} (${
+            openInfo.isOpen ? "Closes" : "Opens"
+          } ${openInfo.nextTimeLabel})`
+        : ""
+    }`;
     sub.style.fontSize = "11px";
-    sub.style.color = "#738078";
+    sub.style.color = openInfo ? (openInfo.isOpen ? "#1f6a42" : "#a73c31") : "#738078";
     sub.style.marginTop = "2px";
 
     const meta = document.createElement("div");

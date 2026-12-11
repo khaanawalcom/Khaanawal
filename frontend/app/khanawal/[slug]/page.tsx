@@ -9,6 +9,7 @@ import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { DETAIL_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
+import { getLocalizedOpenStatusText, getShopOpenStatus } from "@/lib/shifts";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { Khanawal, Order, User } from "@/lib/types";
 
@@ -108,6 +109,13 @@ function KhanawalProfileContent() {
   const [detail, setDetail] = useState<Khanawal | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [nowClock, setNowClock] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNowClock(new Date());
+    const id = setInterval(() => setNowClock(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [arrivalWindow, setArrivalWindow] = useState("In 30 minutes");
@@ -409,6 +417,29 @@ function KhanawalProfileContent() {
                           ({detail.reviewCount} {d.reviewsWord})
                         </span>
                       </span>
+                      {(() => {
+                        const openStatus = nowClock ? getShopOpenStatus(detail.hours, nowClock) : null;
+                        const openLabel = openStatus
+                          ? getLocalizedOpenStatusText(openStatus, lang)
+                          : null;
+                        if (!openStatus || !openLabel) return null;
+                        return (
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full text-[11px] px-3 py-1 font-bold border ${
+                              openStatus.isOpen
+                                ? "bg-[#e9f5ec] text-[#1f6a42] border-[#b9dfc4]"
+                                : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
+                            }`}
+                          >
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                openStatus.isOpen ? "bg-[#20a153]" : "bg-[#d9483b]"
+                              }`}
+                            />
+                            {openLabel.statusWord} · {openLabel.timingNote}
+                          </span>
+                        );
+                      })()}
                       <span className="bg-[#f2f5ec] text-[#687a4c] rounded-full text-[11px] px-3 py-1 font-bold">
                         ✦ {tr(detail.badgeTag)}
                       </span>

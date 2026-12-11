@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Header from "@/components/Header";
+import ShiftHoursEditor from "@/components/ShiftHoursEditor";
 import VendorMapPicker from "@/components/VendorMapPicker";
 import VendorOrderDetailsSection, {
   OrderFilterTab,
@@ -362,6 +363,11 @@ export default function VendorDashboardPage() {
   async function handleSaveListing(e: React.FormEvent) {
     e.preventDefault();
     if (!activeKhanawal) return;
+    if (!hours.trim()) {
+      setErrorMsg(v.shiftRequiredError);
+      return;
+    }
+    setErrorMsg("");
     await apiFetch(`/api/vendor/listing/${activeKhanawal.id}`, {
       method: "PATCH",
       body: JSON.stringify({
@@ -1118,28 +1124,29 @@ export default function VendorDashboardPage() {
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block text-[12px] font-semibold mb-1">
-                            {v.servingHours}
-                          </label>
-                          <input
-                            value={hours}
-                            onChange={(e) => setHours(e.target.value)}
-                            className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[12px] font-semibold mb-1">
-                            {v.priceRange}
-                          </label>
-                          <input
-                            value={priceRange}
-                            onChange={(e) => setPriceRange(e.target.value)}
-                            placeholder="₹90–₹160"
-                            className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
-                          />
-                        </div>
+                      <ShiftHoursEditor
+                        value={hours}
+                        onChange={setHours}
+                        lang={lang}
+                        labels={{
+                          title: v.servingHours,
+                          shift1Label: v.shift1RequiredLabel,
+                          shift2Label: v.shift2OptionalLabel,
+                          fromLabel: v.shiftFromLabel,
+                          toLabel: v.shiftToLabel,
+                        }}
+                      />
+
+                      <div>
+                        <label className="block text-[12px] font-semibold mb-1">
+                          {v.priceRange}
+                        </label>
+                        <input
+                          value={priceRange}
+                          onChange={(e) => setPriceRange(e.target.value)}
+                          placeholder="₹90–₹160"
+                          className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
+                        />
                       </div>
 
                       <div>

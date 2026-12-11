@@ -11,6 +11,7 @@ import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { TRANSLATIONS, usePersistedLang } from "@/lib/i18n";
 import { HOME_EXTRA_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
+import { getLocalizedOpenStatusText, getShopOpenStatus } from "@/lib/shifts";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { AdCampaign, CityItem, Khanawal, User } from "@/lib/types";
 import { FALLBACK_CITIES, useCities } from "@/lib/useCities";
@@ -57,6 +58,13 @@ export default function HomePage() {
   const [ads, setAds] = useState<AdCampaign[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [nowClock, setNowClock] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNowClock(new Date());
+    const id = setInterval(() => setNowClock(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
 
   const [loginOpen, setLoginOpen] = useState(false);
   const [authRole, setAuthRole] = useState<AuthRole>("CUSTOMER");
@@ -748,7 +756,10 @@ export default function HomePage() {
                 {h.noFilterMatches}
               </p>
             ) : (
-              (khanawals.length > 0 ? khanawals : nearestFallback).map((v) => (
+              (khanawals.length > 0 ? khanawals : nearestFallback).map((v) => {
+                const openStatus = nowClock ? getShopOpenStatus(v.hours, nowClock) : null;
+                const openLabel = openStatus ? getLocalizedOpenStatusText(openStatus, lang) : null;
+                return (
                 <article
                   key={v.id}
                   onMouseEnter={() => setHoveredId(v.id)}
@@ -779,11 +790,11 @@ export default function HomePage() {
 
                   <div className="min-w-0 flex flex-col">
                     <div className="flex justify-between gap-1 items-start">
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="mt-[1px] mb-1 text-[16px] max-[520px]:text-[13.5px] font-bold tracking-[-0.25px]">
                           {tr(v.name)}
                         </h3>
-                        <p className="text-[#738078] text-[12px] max-[520px]:text-[11px] mt-0 mb-[9px] max-[520px]:mb-[5px]">
+                        <p className="text-[#738078] text-[12px] max-[520px]:text-[11px] mt-0 mb-1">
                           {tr(v.area)}
                         </p>
                       </div>
@@ -792,7 +803,23 @@ export default function HomePage() {
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      {openStatus && openLabel && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full text-[10.5px] max-[520px]:text-[9.5px] px-2 py-0.5 font-bold border ${
+                            openStatus.isOpen
+                              ? "bg-[#e9f5ec] text-[#1f6a42] border-[#b9dfc4]"
+                              : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              openStatus.isOpen ? "bg-[#20a153]" : "bg-[#d9483b]"
+                            }`}
+                          />
+                          {openLabel.statusWord} · {openLabel.timingNote}
+                        </span>
+                      )}
                       <span className="self-start bg-[#f4f7f0] text-[#5d6f49] rounded-full text-[10px] max-[520px]:text-[9px] px-2.5 py-1 font-bold">
                         ✦ {tr(v.badgeTag)}
                       </span>
@@ -802,6 +829,12 @@ export default function HomePage() {
                         </span>
                       )}
                     </div>
+
+                    {v.hours && (
+                      <div className="text-[11px] max-[520px]:text-[10px] text-[#6d7a72] mt-1.5 truncate">
+                        🕒 {v.hours}
+                      </div>
+                    )}
 
                     <div className="flex justify-between items-end mt-auto pt-2 gap-2">
                       <span className="text-[12px] max-[520px]:text-[11px] text-[#58645d]">
@@ -840,7 +873,8 @@ export default function HomePage() {
                     </div>
                   </div>
                 </article>
-              ))
+                );
+              })
             )}
           </div>
         </section>

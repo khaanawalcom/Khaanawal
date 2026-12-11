@@ -61,6 +61,11 @@ export interface VendorTranslationStrings {
   fullAddress: string;
   aboutKitchen: string;
   servingHours: string;
+  shift1RequiredLabel: string;
+  shift2OptionalLabel: string;
+  shiftFromLabel: string;
+  shiftToLabel: string;
+  shiftRequiredError: string;
   priceRange: string;
   todaysSpecial: string;
   googleMapsUrl: string;
@@ -205,7 +210,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     extractMapsBtn: "Read from Maps URL",
     fullAddress: "Full Street Address",
     aboutKitchen: "About Your Kitchen",
-    servingHours: "Serving Hours",
+    servingHours: "Serving Hours (Shifts)",
+    shift1RequiredLabel: "1st Shift (Compulsory *)",
+    shift2OptionalLabel: "2nd Shift (Optional)",
+    shiftFromLabel: "From",
+    shiftToLabel: "To",
+    shiftRequiredError: "1st Shift opening and closing time is compulsory.",
     priceRange: "Typical Price Range",
     todaysSpecial: "Today’s Special",
     googleMapsUrl: "Google Maps URL",
@@ -350,7 +360,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     extractMapsBtn: "Maps लिंकमधून घ्या",
     fullAddress: "संपूर्ण पत्ता",
     aboutKitchen: "खानावळीबद्दल माहिती",
-    servingHours: "जेवणाच्या वेळा",
+    servingHours: "जेवणाच्या वेळा (शिफ्ट्स)",
+    shift1RequiredLabel: "पहिली शिफ्ट (अनिवार्य *)",
+    shift2OptionalLabel: "दुसरी शिफ्ट (ऐच्छिक / पर्यायी)",
+    shiftFromLabel: "सुरुवात",
+    shiftToLabel: "समाप्ती",
+    shiftRequiredError: "पहिली शिफ्टची वेळ भरणे अनिवार्य आहे.",
     priceRange: "अंदाजे किंमत श्रेणी",
     todaysSpecial: "आजचा खास पदार्थ",
     googleMapsUrl: "Google Maps लिंक",
@@ -495,7 +510,12 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     extractMapsBtn: "Maps लिंक से लें",
     fullAddress: "पूरा पता",
     aboutKitchen: "आपकी रसोई के बारे में",
-    servingHours: "परोसने का समय",
+    servingHours: "परोसने का समय (शिफ्ट)",
+    shift1RequiredLabel: "पहली शिफ्ट (अनिवार्य *)",
+    shift2OptionalLabel: "दूसरी शिफ्ट (वैकल्पिक)",
+    shiftFromLabel: "से",
+    shiftToLabel: "तक",
+    shiftRequiredError: "पहली शिफ्ट का समय भरना अनिवार्य है।",
     priceRange: "अनुमानित कीमत सीमा",
     todaysSpecial: "आज का स्पेशल",
     googleMapsUrl: "Google Maps लिंक",
