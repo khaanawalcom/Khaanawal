@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import SmartVideoPlayer from "@/components/SmartVideoPlayer";
+import { isVideoMediaUrl } from "@/lib/media";
 import { Review } from "@/lib/types";
 
 interface MediaItem {
@@ -16,18 +18,6 @@ interface KitchenMediaCarouselProps {
   coverImage: string;
   photosJson?: string;
   reviews?: Review[];
-}
-
-function isVideoSrc(src: string): boolean {
-  const lower = src.toLowerCase();
-  return (
-    lower.startsWith("data:video/") ||
-    lower.endsWith(".mp4") ||
-    lower.endsWith(".webm") ||
-    lower.endsWith(".mov") ||
-    lower.includes(".mp4?") ||
-    lower.includes(".webm?")
-  );
 }
 
 export default function KitchenMediaCarousel({
@@ -50,7 +40,7 @@ export default function KitchenMediaCarousel({
       if (!clean || seen.has(clean)) return;
       seen.add(clean);
       list.push({
-        type: type || (isVideoSrc(clean) ? "video" : "image"),
+        type: type || (isVideoMediaUrl(clean) ? "video" : "image"),
         src: clean,
         caption,
       });
@@ -101,12 +91,10 @@ export default function KitchenMediaCarousel({
       className="h-[300px] lg:h-[380px] relative bg-[#d8e4d1] overflow-hidden select-none"
     >
       {current.type === "video" ? (
-        <video
-          key={current.src}
+        <SmartVideoPlayer
           src={current.src}
-          controls
-          playsInline
-          className="w-full h-full object-cover bg-black"
+          title={current.caption || name}
+          className="w-full h-full"
         />
       ) : (
         <img
@@ -177,9 +165,13 @@ export default function KitchenMediaCarousel({
         </>
       )}
 
-      {/* Bottom Dots & Caption inside Carousel */}
+      {/* Bottom Dots & Caption inside Carousel (lifted slightly on videos so player controls remain clickable) */}
       {items.length > 1 && (
-        <div className="absolute bottom-3 left-4 right-4 z-10 flex items-center justify-between gap-2 pointer-events-none">
+        <div
+          className={`absolute left-4 right-4 z-10 flex items-center justify-between gap-2 pointer-events-none ${
+            current.type === "video" ? "bottom-12" : "bottom-3"
+          }`}
+        >
           {current.caption ? (
             <span className="bg-white/90 backdrop-blur-md text-[#202b24] text-[11px] font-semibold px-3 py-1 rounded-full shadow-xs">
               {current.caption}

@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import Header from "@/components/Header";
 import KitchenMediaCarousel from "@/components/KitchenMediaCarousel";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
+import SmartVideoPlayer from "@/components/SmartVideoPlayer";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { DETAIL_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
@@ -927,10 +928,10 @@ function KhanawalProfileContent() {
                             </div>
                             <p className="text-[13.5px] text-[#35423a] mt-2 mb-2 leading-[1.5]">{tr(rev.comment)}</p>
                             {rev.videoUrl && (
-                              <video
+                              <SmartVideoPlayer
                                 src={rev.videoUrl}
-                                controls
-                                className="w-full max-h-[240px] rounded-[12px] bg-black mb-2"
+                                title={`Review video by ${rev.authorName}`}
+                                className="w-full h-[220px] sm:h-[260px] rounded-[12px] overflow-hidden mb-2"
                               />
                             )}
                             {tags.length > 0 && (

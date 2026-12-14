@@ -127,6 +127,10 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       .replace(/(^-|-$)/g, '');
     const slug = `${slugBase || 'khanawal'}-${Date.now().toString().slice(-4)}`;
 
+    if (hours !== undefined && !String(hours).trim()) {
+      return res.status(400).json({ error: '1st Shift serving hours are compulsory.' });
+    }
+
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : 'Pure Veg';
     const feeAmount = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
@@ -308,6 +312,10 @@ router.patch('/listing/:id', requireRole('VENDOR'), async (req, res) => {
       foodSafetyDocUrl,
       isCallOrderEnabled,
     } = req.body;
+
+    if (hours !== undefined && !String(hours).trim()) {
+      return res.status(400).json({ error: '1st Shift serving hours are compulsory.' });
+    }
 
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : kind === 'veg' ? 'Pure Veg' : undefined;

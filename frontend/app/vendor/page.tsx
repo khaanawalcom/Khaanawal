@@ -15,6 +15,7 @@ import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { VENDOR_TRANSLATIONS } from "@/lib/vendorI18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
+import { getYouTubeThumbnailUrl, isVideoMediaUrl } from "@/lib/media";
 import { Khanawal, MenuItem, Order, User } from "@/lib/types";
 import { useCities } from "@/lib/useCities";
 
@@ -905,19 +906,30 @@ export default function VendorDashboardPage() {
                         {galleryPhotos.length > 0 && (
                           <div className="flex flex-wrap gap-2.5">
                             {galleryPhotos.map((photo, idx) => {
-                              const isVid =
-                                photo.toLowerCase().includes(".mp4") ||
-                                photo.toLowerCase().includes(".webm") ||
-                                photo.toLowerCase().startsWith("data:video/");
+                              const isVid = isVideoMediaUrl(photo);
+                              const ytThumb = getYouTubeThumbnailUrl(photo);
                               return (
                                 <div
                                   key={`${photo.slice(0, 24)}-${idx}`}
                                   className="relative group border border-[#e7e9e2] rounded-[10px] p-1 bg-white space-y-1"
                                 >
                                   {isVid ? (
-                                    <div className="w-20 h-16 rounded-[8px] bg-[#202b24] text-white text-[10px] font-bold grid place-items-center text-center p-1">
-                                      🎥 Video
-                                    </div>
+                                    ytThumb ? (
+                                      <div className="relative w-20 h-16 rounded-[8px] overflow-hidden bg-black">
+                                        <img
+                                          src={ytThumb}
+                                          alt={`YouTube ${idx + 1}`}
+                                          className="w-full h-full object-cover opacity-85"
+                                        />
+                                        <span className="absolute inset-0 grid place-items-center text-[10px] font-bold text-white bg-black/30">
+                                          ▶ YouTube
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <div className="w-20 h-16 rounded-[8px] bg-[#202b24] text-white text-[10px] font-bold grid place-items-center text-center p-1">
+                                        🎥 Video
+                                      </div>
+                                    )
                                   ) : (
                                     <img
                                       src={photo}

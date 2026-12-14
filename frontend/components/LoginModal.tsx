@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
+import { AUTH_I18N } from "@/lib/authI18n";
 import { LangCode } from "@/lib/i18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
 import { openRazorpayCheckout } from "@/lib/razorpay";
+import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { User } from "@/lib/types";
 import { useCities } from "@/lib/useCities";
 
@@ -40,6 +42,11 @@ export function AuthPanel({
 }: AuthPanelProps) {
   const router = useRouter();
   const { cities } = useCities();
+  const a = AUTH_I18N[lang];
+  const tr = useAutoTranslate(lang, [
+    ...cities.map((c) => c.name),
+    ...DEMO_VENDORS.map((v) => v.label),
+  ]);
   const [role, setRole] = useState<AuthRole>(defaultRole);
   const [mode, setMode] = useState<AuthMode>(defaultMode);
 
@@ -112,12 +119,12 @@ export function AuthPanel({
         setName(file.name);
       } else {
         if (file.size > 2 * 1024 * 1024) {
-          setError("Document size must be under 2 MB.");
+          setError(a.docTooLargeErr);
           return;
         }
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
-          reader.onerror = () => reject(new Error("Could not read document."));
+          reader.onerror = () => reject(new Error(a.docReadErr));
           reader.onload = () => resolve(String(reader.result));
           reader.readAsDataURL(file);
         });
@@ -125,7 +132,7 @@ export function AuthPanel({
         setName(file.name);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to attach document.");
+      setError(err instanceof Error ? err.message : a.docAttachErr);
     }
   }
 
@@ -145,7 +152,7 @@ export function AuthPanel({
       setStoredAuth(res.token, res.user);
       finishAuth(res.user);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(err instanceof Error ? err.message : a.loginFailedErr);
     } finally {
       setLoading(false);
     }
@@ -210,8 +217,8 @@ export function AuthPanel({
             orderId: orderRes.orderId,
             amountPaise: orderRes.amount,
             currency: orderRes.currency || "INR",
-            title: "Khanaval Vendor Onboarding",
-            description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+            title: a.razorpayTitle,
+            description: `${onboardingTier === "TEAM_1500" ? a.razorpayTeamSetup : a.razorpaySelfSubmit} ${a.razorpayFeeWord} (₹${orderRes.amountInr})`,
             prefill: {
               name: name.trim(),
               email: email.trim() || undefined,
@@ -241,8 +248,7 @@ export function AuthPanel({
 
       if (res.pendingApproval) {
         setPendingSuccessMsg(
-          res.message ||
-            "Your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials."
+          lang === "en" ? res.message || a.pendingApprovalFallbackMsg : a.pendingApprovalFallbackMsg
         );
         return;
       }
@@ -252,25 +258,23 @@ export function AuthPanel({
         finishAuth(res.user);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Sign up failed");
+      setError(err instanceof Error ? err.message : a.signupFailedErr);
     } finally {
       setLoading(false);
     }
   }
 
   const roleTitle =
-    role === "VENDOR"
-      ? "Vendor Shop Portal"
-      : role === "ADMIN"
-      ? "Admin Governance Portal"
-      : "A little taste of home";
+    role === "VENDOR" ? a.titleVendor : role === "ADMIN" ? a.titleAdmin : a.titleClient;
+  const roleLabel =
+    role === "VENDOR" ? a.roleVendor : role === "ADMIN" ? a.roleAdmin : a.roleClient;
 
   return (
     <div className="bg-white rounded-[24px] w-[min(540px,100%)] max-h-[92vh] overflow-auto shadow-[0_25px_80px_#0003] p-6 border border-[#e5eae0]">
       <div className="flex justify-between items-start gap-3">
         <div>
           <div className="text-[#286647] text-[11px] font-bold tracking-[1.8px] uppercase">
-            Khanaval Access · {role === "CUSTOMER" ? "Client" : role}
+            {a.accessEyebrowPrefix} · {roleLabel}
           </div>
           <h2 className="font-playfair font-bold text-[26px] my-1">{roleTitle}</h2>
         </div>
@@ -294,9 +298,9 @@ export function AuthPanel({
         >
           {(
             [
-              { key: "CUSTOMER", label: "Client" },
-              { key: "VENDOR", label: "Vendor" },
-              { key: "ADMIN", label: "Admin" },
+              { key: "CUSTOMER", label: a.roleClient },
+              { key: "VENDOR", label: a.roleVendor },
+              { key: "ADMIN", label: a.roleAdmin },
             ] as const
           )
             .filter((tab) => !allowedRoles || allowedRoles.includes(tab.key))
@@ -333,7 +337,7 @@ export function AuthPanel({
                 : "border-transparent text-[#738078]"
             }`}
           >
-            Log In
+            {a.tabLogin}
           </button>
           <button
             type="button"
@@ -348,12 +352,12 @@ export function AuthPanel({
                 : "border-transparent text-[#738078]"
             }`}
           >
-            {role === "VENDOR" ? "List your Khanaval (Sign Up)" : "Create Client Account"}
+            {role === "VENDOR" ? a.tabVendorSignup : a.tabClientSignup}
           </button>
         </div>
       ) : (
         <div className="mt-3 mb-4 text-[13px] text-[#738078] border-b border-[#e7e9e2] pb-2.5">
-          Authorized Administrator Log In
+          {a.adminLoginBanner}
         </div>
       )}
 
@@ -369,7 +373,7 @@ export function AuthPanel({
             ✓
           </div>
           <div className="text-[11px] font-bold uppercase tracking-[1.6px] text-[#286647]">
-            Sent for Admin Approval
+            {a.sentForApprovalBadge}
           </div>
           <h3 className="font-playfair font-bold text-[24px] m-0">{businessName}</h3>
           <p className="text-[13.5px] text-[#5e6c63] leading-[1.6] m-0">
@@ -377,7 +381,7 @@ export function AuthPanel({
           </p>
           {foodSafetyDocName && (
             <div className="text-[12px] bg-[#f6f8f4] border border-[#e3e9de] rounded-[10px] px-3 py-2 text-[#286647] font-semibold">
-              📄 Attached Food Safety Doc: {foodSafetyDocName}
+              📄 {a.attachedFoodSafetyPrefix} {foodSafetyDocName}
             </div>
           )}
           <div className="pt-2 flex flex-col sm:flex-row gap-2">
@@ -390,7 +394,7 @@ export function AuthPanel({
               }}
               className="flex-1 bg-[#286647] text-white rounded-[11px] px-4 py-2.5 font-bold text-[13px] cursor-pointer"
             >
-              Go to Vendor Log In →
+              {a.goToVendorLoginBtn}
             </button>
             {onClose && (
               <button
@@ -398,7 +402,7 @@ export function AuthPanel({
                 onClick={onClose}
                 className="px-4 py-2.5 rounded-[11px] border border-[#e7e9e2] text-[13px] font-semibold cursor-pointer"
               >
-                Close
+                {a.closeBtn}
               </button>
             )}
           </div>
@@ -408,10 +412,10 @@ export function AuthPanel({
           <div>
             <label className="block text-[13px] font-semibold mb-1.5">
               {role === "VENDOR"
-                ? "Owner Email or Mobile"
+                ? a.labelVendorEmailPhone
                 : role === "ADMIN"
-                ? "Admin Email or Mobile"
-                : "Email or Mobile Number"}
+                ? a.labelAdminEmailPhone
+                : a.labelClientEmailPhone}
             </label>
             <input
               required
@@ -419,22 +423,22 @@ export function AuthPanel({
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder={
                 role === "VENDOR"
-                  ? "aai@khanawal.in or +919822011223"
+                  ? a.placeholderVendorId
                   : role === "ADMIN"
-                  ? "admin@khanawal.in"
-                  : "client@khanawal.in or +919876543210"
+                  ? a.placeholderAdminId
+                  : a.placeholderClientId
               }
               className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1]"
             />
           </div>
           <div>
-            <label className="block text-[13px] font-semibold mb-1.5">Password</label>
+            <label className="block text-[13px] font-semibold mb-1.5">{a.labelPassword}</label>
             <input
               required
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
+              placeholder={a.placeholderPassword}
               className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1]"
             />
           </div>
@@ -444,18 +448,18 @@ export function AuthPanel({
             className="bg-[#286647] hover:bg-[#20553a] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer transition"
           >
             {loading
-              ? "Signing in..."
+              ? a.signingInBtn
               : role === "VENDOR"
-              ? "Open My Shop Dashboard →"
+              ? a.openShopDashboardBtn
               : role === "ADMIN"
-              ? "Open Admin Panel →"
-              : "Log In as Client →"}
+              ? a.openAdminPanelBtn
+              : a.loginAsClientBtn}
           </button>
 
           {role === "CUSTOMER" && (
             <div className="bg-[#f3f6ee] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
               <span>
-                Demo Client: <b>client@khanawal.in</b> / <b>client123</b>
+                {a.demoClientPrefix} <b>client@khanawal.in</b> / <b>client123</b>
               </span>
               <button
                 type="button"
@@ -465,7 +469,7 @@ export function AuthPanel({
                 }}
                 className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer"
               >
-                Fill Client
+                {a.fillClientBtn}
               </button>
             </div>
           )}
@@ -473,7 +477,7 @@ export function AuthPanel({
           {role === "VENDOR" && (
             <div className="bg-[#f3f6ee] rounded-[12px] p-3 space-y-2">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[#286647]">
-                Quick Demo Approved Shop Owners (password: khanawal123)
+                {a.demoVendorHeading}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {DEMO_VENDORS.map((v) => (
@@ -486,7 +490,7 @@ export function AuthPanel({
                     }}
                     className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer hover:bg-[#e8f1e7]"
                   >
-                    {v.label}
+                    {tr(v.label)}
                   </button>
                 ))}
               </div>
@@ -496,7 +500,7 @@ export function AuthPanel({
           {role === "ADMIN" && (
             <div className="bg-[#f3f6ee] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
               <span>
-                Demo Admin: <b>admin@khanawal.in</b> / <b>admin123</b>
+                {a.demoAdminPrefix} <b>admin@khanawal.in</b> / <b>admin123</b>
               </span>
               <button
                 type="button"
@@ -506,7 +510,7 @@ export function AuthPanel({
                 }}
                 className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer"
               >
-                Fill Admin
+                {a.fillAdminBtn}
               </button>
             </div>
           )}
@@ -515,22 +519,22 @@ export function AuthPanel({
         <form onSubmit={handleSignup} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Full Name *</label>
+              <label className="block text-[12px] font-semibold mb-1">{a.fullNameLabel}</label>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Sunita Deshmukh"
+                placeholder={a.fullNamePlaceholder}
                 className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Mobile Number *</label>
+              <label className="block text-[12px] font-semibold mb-1">{a.mobileLabel}</label>
               <input
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98XXXXXXXX"
+                placeholder={a.mobilePlaceholder}
                 className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
               />
             </div>
@@ -539,26 +543,26 @@ export function AuthPanel({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block text-[12px] font-semibold mb-1">
-                Email {role === "CUSTOMER" ? "(optional)" : "*"}
+                {a.emailLabel} {role === "CUSTOMER" ? a.optionalTag : "*"}
               </label>
               <input
                 type="email"
                 required={role !== "CUSTOMER"}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
+                placeholder={a.emailPlaceholder}
                 className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
               />
             </div>
             <div>
-              <label className="block text-[12px] font-semibold mb-1">Password * (min 6 chars)</label>
+              <label className="block text-[12px] font-semibold mb-1">{a.signupPasswordLabel}</label>
               <input
                 type="password"
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create password"
+                placeholder={a.signupPasswordPlaceholder}
                 className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
               />
             </div>
@@ -566,7 +570,7 @@ export function AuthPanel({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[12px] font-semibold mb-1">City</label>
+              <label className="block text-[12px] font-semibold mb-1">{a.cityLabel}</label>
               <select
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
@@ -574,17 +578,17 @@ export function AuthPanel({
               >
                 {cities.map((c) => (
                   <option key={c.id} value={c.name}>
-                    {c.name}
+                    {tr(c.name)}
                   </option>
                 ))}
                 {!cities.some((c) => c.name === city) && city && (
-                  <option value={city}>{city}</option>
+                  <option value={city}>{tr(city)}</option>
                 )}
               </select>
             </div>
             {role === "CUSTOMER" && (
               <div>
-                <label className="block text-[12px] font-semibold mb-1">Date of Birth</label>
+                <label className="block text-[12px] font-semibold mb-1">{a.dobLabel}</label>
                 <input
                   type="date"
                   value={dob}
@@ -595,15 +599,15 @@ export function AuthPanel({
             )}
             {role === "VENDOR" && (
               <div>
-                <label className="block text-[12px] font-semibold mb-1">Meal Type</label>
+                <label className="block text-[12px] font-semibold mb-1">{a.mealTypeLabel}</label>
                 <select
                   value={kind}
                   onChange={(e) => setKind(e.target.value)}
                   className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
                 >
-                  <option value="veg">Pure Veg</option>
-                  <option value="nonveg">Non-Veg</option>
-                  <option value="both">Veg &amp; Non-Veg</option>
+                  <option value="veg">{a.pureVeg}</option>
+                  <option value="nonveg">{a.nonVeg}</option>
+                  <option value="both">{a.vegNonVeg}</option>
                 </select>
               </div>
             )}
@@ -613,33 +617,33 @@ export function AuthPanel({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[12px] font-semibold mb-1">Khanaval / Shop Name *</label>
+                  <label className="block text-[12px] font-semibold mb-1">{a.shopNameLabel}</label>
                   <input
                     required
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    placeholder="e.g. Asli Khanaval"
+                    placeholder={a.shopNamePlaceholder}
                     className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[12px] font-semibold mb-1">Area / Locality *</label>
+                  <label className="block text-[12px] font-semibold mb-1">{a.areaLabel}</label>
                   <input
                     required
                     value={area}
                     onChange={(e) => setArea(e.target.value)}
-                    placeholder="e.g. Kothrud"
+                    placeholder={a.areaPlaceholder}
                     className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[12px] font-semibold mb-1">Shop Address</label>
+                <label className="block text-[12px] font-semibold mb-1">{a.shopAddressLabel}</label>
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Lane, landmark, pin code"
+                  placeholder={a.shopAddressPlaceholder}
                   className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                 />
               </div>
@@ -647,26 +651,26 @@ export function AuthPanel({
               {/* Verification Documents: Food Safety + PAN Card + Aadhaar Card */}
               <div className="p-3 rounded-[12px] border border-[#dce4d7] bg-[#f8faf6] space-y-3">
                 <div className="text-[12px] font-bold text-[#286647]">
-                  Required KYC &amp; Food Safety Documents *
+                  {a.kycHeading}
                 </div>
 
                 {/* 1. FSSAI / Food Safety */}
                 <div className="space-y-1.5 pb-2.5 border-b border-[#e5eae0]">
                   <label className="block text-[11.5px] font-semibold">
-                    FSSAI / Food Safety License Number
+                    {a.fssaiNumberLabel}
                   </label>
                   <input
                     value={licenseNumber}
                     onChange={(e) => setLicenseNumber(e.target.value)}
-                    placeholder="e.g. FSSAI-MH-21524098001122"
+                    placeholder={a.fssaiNumberPlaceholder}
                     className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <span className="text-[11.5px] font-semibold">
-                      Food Safety Document (PDF / Photo)
+                      {a.foodSafetyDocLabel}
                     </span>
                     <label className="px-3 py-1 rounded-full bg-[#286647] text-white text-[11px] font-bold cursor-pointer hover:bg-[#20553a]">
-                      {foodSafetyDocUrl ? "Change FSSAI Doc" : "+ Upload FSSAI Doc"}
+                      {foodSafetyDocUrl ? a.changeFssaiBtn : a.uploadFssaiBtn}
                       <input
                         type="file"
                         accept=".pdf,image/*"
@@ -691,9 +695,9 @@ export function AuthPanel({
                 {/* 2. PAN Card */}
                 <div className="space-y-1.5 pb-2.5 border-b border-[#e5eae0]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-semibold">PAN Card (Number &amp; File) *</span>
+                    <span className="text-[11.5px] font-semibold">{a.panLabel}</span>
                     <label className="px-3 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer hover:bg-[#f0f6ed]">
-                      {panDocUrl ? "Change PAN" : "+ Upload PAN Card"}
+                      {panDocUrl ? a.changePanBtn : a.uploadPanBtn}
                       <input
                         type="file"
                         accept=".pdf,image/*"
@@ -707,13 +711,13 @@ export function AuthPanel({
                   <input
                     value={panNumber}
                     onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                    placeholder="PAN Number (e.g. ABCDE1234F)"
+                    placeholder={a.panPlaceholder}
                     maxLength={10}
                     className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white uppercase"
                   />
                   {panDocName && (
                     <div className="text-[11px] text-[#286647] font-semibold bg-[#e8f1e7] px-2.5 py-1 rounded-[8px]">
-                      🪪 PAN Attached: {panDocName}
+                      🪪 {a.panAttachedPrefix} {panDocName}
                     </div>
                   )}
                 </div>
@@ -722,10 +726,10 @@ export function AuthPanel({
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11.5px] font-semibold">
-                      Aadhaar Card (Number &amp; File) *
+                      {a.aadhaarLabel}
                     </span>
                     <label className="px-3 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer hover:bg-[#f0f6ed]">
-                      {aadhaarDocUrl ? "Change Aadhaar" : "+ Upload Aadhaar Card"}
+                      {aadhaarDocUrl ? a.changeAadhaarBtn : a.uploadAadhaarBtn}
                       <input
                         type="file"
                         accept=".pdf,image/*"
@@ -739,13 +743,13 @@ export function AuthPanel({
                   <input
                     value={aadhaarNumber}
                     onChange={(e) => setAadhaarNumber(e.target.value)}
-                    placeholder="Aadhaar Number (e.g. 1234 5678 9012)"
+                    placeholder={a.aadhaarPlaceholder}
                     maxLength={16}
                     className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
                   />
                   {aadhaarDocName && (
                     <div className="text-[11px] text-[#286647] font-semibold bg-[#e8f1e7] px-2.5 py-1 rounded-[8px]">
-                      🪪 Aadhaar Attached: {aadhaarDocName}
+                      🪪 {a.aadhaarAttachedPrefix} {aadhaarDocName}
                     </div>
                   )}
                 </div>
@@ -762,8 +766,8 @@ export function AuthPanel({
                       : "border-[#e7e9e2] bg-white"
                   }`}
                 >
-                  <div className="font-bold text-[12px]">Self Submit · ₹500</div>
-                  <div className="text-[11px] text-[#738078]">DIY shop setup</div>
+                  <div className="font-bold text-[12px]">{a.tierSelfTitle}</div>
+                  <div className="text-[11px] text-[#738078]">{a.tierSelfDesc}</div>
                 </button>
                 <button
                   type="button"
@@ -774,8 +778,8 @@ export function AuthPanel({
                       : "border-[#e7e9e2] bg-white"
                   }`}
                 >
-                  <div className="font-bold text-[12px]">Team Setup · ₹1,500</div>
-                  <div className="text-[11px] text-[#738078]">Photo &amp; menu assist</div>
+                  <div className="font-bold text-[12px]">{a.tierTeamTitle}</div>
+                  <div className="text-[11px] text-[#738078]">{a.tierTeamDesc}</div>
                 </button>
               </div>
 
@@ -788,7 +792,7 @@ export function AuthPanel({
                     className="mt-0.5 accent-[#286647]"
                   />
                   <span>
-                    <b>Mandatory:</b> My shop is a genuine homely Khanaval (Not a Hotel or Restaurant).
+                    <b>{a.mandatoryBold}</b> {a.notHotelConfirmText}
                   </span>
                 </label>
                 <label className="flex items-start gap-2 cursor-pointer">
@@ -798,9 +802,7 @@ export function AuthPanel({
                     onChange={(e) => setTermsAccepted(e.target.checked)}
                     className="mt-0.5 accent-[#286647]"
                   />
-                  <span>
-                    I accept Terms &amp; Conditions. Account activates after Admin approval.
-                  </span>
+                  <span>{a.termsConfirmText}</span>
                 </label>
               </div>
             </>
@@ -812,10 +814,10 @@ export function AuthPanel({
             className="bg-[#286647] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer disabled:opacity-60"
           >
             {loading
-              ? "Submitting..."
+              ? a.submittingBtn
               : role === "VENDOR"
-              ? "Submit"
-              : "Create Client Account →"}
+              ? a.vendorSubmitBtn
+              : a.createClientAccountBtn}
           </button>
         </form>
       )}
