@@ -25,7 +25,7 @@ interface KhanawalLiveMapProps {
 function createPinElement(k: Khanawal, isHovered: boolean): HTMLElement {
   const pill = document.createElement("div");
   pill.className = isHovered
-    ? "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold whitespace-nowrap bg-[#286647] text-white border border-[#286647] shadow-xl scale-105 transition cursor-pointer"
+    ? "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold whitespace-nowrap bg-[#617947] text-white border border-[#617947] shadow-xl scale-105 transition cursor-pointer"
     : "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold whitespace-nowrap bg-white/95 text-[#202b24] border border-[#dfe5d9] shadow-md hover:scale-105 transition cursor-pointer";
 
   const dot = document.createElement("span");
@@ -37,7 +37,7 @@ function createPinElement(k: Khanawal, isHovered: boolean): HTMLElement {
   } else if (k.kind === "both") {
     dot.style.color = "#bd8243";
   } else {
-    dot.style.color = "#286647";
+    dot.style.color = "#617947";
   }
 
   const label = document.createElement("span");
@@ -148,7 +148,7 @@ export default function KhanawalLiveMap({
 
         if (coords && coords.length > 1) {
           const line = L.polyline(coords, {
-            color: mode === "foot" ? "#286647" : "#1565c0",
+            color: mode === "foot" ? "#617947" : "#1565c0",
             weight: 5,
             dashArray: mode === "foot" ? "4 8" : undefined,
             opacity: 0.9,
@@ -174,7 +174,7 @@ export default function KhanawalLiveMap({
           [k.lat, k.lng],
         ],
         {
-          color: mode === "foot" ? "#286647" : "#1565c0",
+          color: mode === "foot" ? "#617947" : "#1565c0",
           weight: 4,
           dashArray: "8 8",
           opacity: 0.9,
@@ -245,10 +245,10 @@ export default function KhanawalLiveMap({
       // Trigger first render of radius & pins once map is ready
       const circle = L.circle([centerLat, centerLng], {
         radius: radiusKm * 1000,
-        color: "#286647",
+        color: "#617947",
         weight: 1.5,
         dashArray: "6 6",
-        fillColor: "#286647",
+        fillColor: "#617947",
         fillOpacity: 0.08,
       }).addTo(map);
       circleRef.current = circle;
@@ -449,7 +449,7 @@ export default function KhanawalLiveMap({
         : ""
     }`;
     sub.style.fontSize = "11px";
-    sub.style.color = openInfo ? (openInfo.isOpen ? "#1f6a42" : "#a73c31") : "#738078";
+    sub.style.color = openInfo ? (openInfo.isOpen ? "#617947" : "#a73c31") : "#738078";
     sub.style.marginTop = "2px";
 
     const meta = document.createElement("div");
@@ -458,7 +458,7 @@ export default function KhanawalLiveMap({
       : `${selectedKitchen.distanceKm} km · ${selectedKitchen.travelTimeMin} min · ${selectedKitchen.priceRange}`;
     meta.style.fontSize = "11.5px";
     meta.style.fontWeight = "600";
-    meta.style.color = "#286647";
+    meta.style.color = "#617947";
     meta.style.marginTop = "3px";
 
     info.appendChild(titleRow);
@@ -478,9 +478,9 @@ export default function KhanawalLiveMap({
     dirBtn.style.flex = "1";
     dirBtn.style.padding = "7px 10px";
     dirBtn.style.borderRadius = "9999px";
-    dirBtn.style.border = "1px solid rgba(40,102,71,0.35)";
-    dirBtn.style.background = "#eef7f0";
-    dirBtn.style.color = "#286647";
+    dirBtn.style.border = "1px solid rgba(97,121,71,0.35)";
+    dirBtn.style.background = "#f4f7ef";
+    dirBtn.style.color = "#617947";
     dirBtn.style.fontWeight = "700";
     dirBtn.style.fontSize = "12px";
     dirBtn.style.cursor = "pointer";
@@ -496,7 +496,7 @@ export default function KhanawalLiveMap({
     openBtn.style.padding = "7px 10px";
     openBtn.style.borderRadius = "9999px";
     openBtn.style.border = "none";
-    openBtn.style.background = "#286647";
+    openBtn.style.background = "#617947";
     openBtn.style.color = "#ffffff";
     openBtn.style.fontWeight = "700";
     openBtn.style.fontSize = "12px";
@@ -538,7 +538,7 @@ export default function KhanawalLiveMap({
         b.style.borderRadius = "9999px";
         b.style.border = "1px solid #d7e1d4";
         b.style.cursor = "pointer";
-        b.style.background = routeMode === m.key ? "#286647" : "#f7faf6";
+        b.style.background = routeMode === m.key ? "#617947" : "#f7faf6";
         b.style.color = routeMode === m.key ? "#ffffff" : "#4e5d53";
         b.onclick = (e) => {
           e.stopPropagation();
@@ -621,7 +621,7 @@ export default function KhanawalLiveMap({
           </>
         ) : (
           <>
-            <span className="text-[#286647] shrink-0">⌖</span>
+            <span className="text-[#617947] shrink-0">⌖</span>
             <span className="truncate">{locationLabel} · {radiusKm} km</span>
           </>
         )}
@@ -643,7 +643,7 @@ export default function KhanawalLiveMap({
           className={`rounded-full px-3.5 py-1.5 text-[12px] font-bold shadow-md cursor-pointer transition inline-flex items-center gap-1.5 ${
             isLiveGps
               ? "bg-[#202b24] text-white hover:bg-[#3a473f]"
-              : "bg-[#286647] text-white hover:bg-[#20553a]"
+              : "bg-[#617947] text-white hover:bg-[#4f6439]"
           }`}
         >
           <span>{isLiveGps ? "Stop Live" : "◎ Track Live"}</span>
@@ -656,7 +656,7 @@ export default function KhanawalLiveMap({
           Click map or drag blue pin to drop your location
         </div>
         <div className="bg-white/95 backdrop-blur-md px-3.5 py-1.5 rounded-full text-[11px] text-[#6f7a72] shadow-md border border-[#e5e9e2] pointer-events-auto">
-          <b className="text-[#286647]">● Veg</b> &nbsp;{" "}
+          <b className="text-[#617947]">● Veg</b> &nbsp;{" "}
           <span className="text-[#c75143] font-bold">● Non-Veg</span> &nbsp;{" "}
           <span className="text-[#bd8243] font-bold">● Both</span>
         </div>

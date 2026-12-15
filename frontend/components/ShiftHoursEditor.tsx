@@ -64,7 +64,7 @@ export default function ShiftHoursEditor({
           <span
             className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
               status.isOpen
-                ? "bg-[#e9f5ec] text-[#1f6a42] border-[#b9dfc4]"
+                ? "bg-[#edf1e6] text-[#617947] border-[#c6d3b6]"
                 : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
             }`}
           >
@@ -80,7 +80,7 @@ export default function ShiftHoursEditor({
 
       {/* Shift 1 — Compulsory */}
       <div className="bg-white border border-[#e7e9e2] rounded-[10px] p-2.5 space-y-1.5">
-        <div className="text-[11.5px] font-bold text-[#286647]">{shift1Label}</div>
+        <div className="text-[11.5px] font-bold text-[#617947]">{shift1Label}</div>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="block text-[10.5px] text-[#738078] mb-0.5">{fromLabel}</label>
@@ -112,7 +112,7 @@ export default function ShiftHoursEditor({
             type="checkbox"
             checked={shifts.hasShift2}
             onChange={(e) => updateShifts({ hasShift2: e.target.checked })}
-            className="accent-[#286647]"
+            className="accent-[#617947]"
           />
           <span>{shift2Label}</span>
         </label>

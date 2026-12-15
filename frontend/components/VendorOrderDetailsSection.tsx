@@ -51,15 +51,15 @@ export function VendorOrderKpiStrip({
       {[
         { label: v.kpiTotalOrders, value: String(orders.length), filter: "ALL" as const, accent: "text-[#202b24]" },
         { label: v.kpiPending, value: String(pendingCount), filter: "PENDING" as const, accent: "text-[#b9493f]" },
-        { label: v.kpiActiveKitchen, value: String(activeCount), filter: "ACTIVE" as const, accent: "text-[#286647]" },
-        { label: v.kpiServed, value: String(servedCount), filter: "SERVED" as const, accent: "text-[#286647]" },
-        { label: v.kpiPaidRevenue, value: `₹${paidRevenue}`, filter: "ALL" as const, accent: "text-[#286647]" },
+        { label: v.kpiActiveKitchen, value: String(activeCount), filter: "ACTIVE" as const, accent: "text-[#617947]" },
+        { label: v.kpiServed, value: String(servedCount), filter: "SERVED" as const, accent: "text-[#617947]" },
+        { label: v.kpiPaidRevenue, value: `₹${paidRevenue}`, filter: "ALL" as const, accent: "text-[#617947]" },
       ].map((stat) => (
         <a
           key={stat.label}
           href="#vendor-orders"
           onClick={() => onSelectFilter?.(stat.filter)}
-          className="bg-white border border-[#e7e9e2] hover:border-[#286647] rounded-[16px] p-4 shadow-[0_6px_18px_#25382a06] transition block"
+          className="bg-white border border-[#e7e9e2] hover:border-[#617947] rounded-[16px] p-4 shadow-[0_6px_18px_#25382a06] transition block"
         >
           <div className="text-[11px] font-bold text-[#738078] uppercase tracking-wider">
             {stat.label}
@@ -144,7 +144,7 @@ export default function VendorOrderDetailsSection({
           value={orderSearch}
           onChange={(e) => setOrderSearch(e.target.value)}
           placeholder={v.searchOrdersPlaceholder}
-          className="w-full sm:w-[290px] px-3.5 py-2 rounded-full border border-[#dce4d7] bg-[#fbfcf9] text-[13px] outline-[#286647]"
+          className="w-full sm:w-[290px] px-3.5 py-2 rounded-full border border-[#dce4d7] bg-[#fbfcf9] text-[13px] outline-[#617947]"
         />
       </div>
 
@@ -164,8 +164,8 @@ export default function VendorOrderDetailsSection({
             onClick={() => onChangeFilter(tab.key)}
             className={`px-3.5 py-1.5 rounded-full text-[12px] font-bold border cursor-pointer transition ${
               orderFilter === tab.key
-                ? "bg-[#286647] border-[#286647] text-white"
-                : "bg-white border-[#e2e7dd] text-[#536058] hover:border-[#286647]"
+                ? "bg-[#617947] border-[#617947] text-white"
+                : "bg-white border-[#e2e7dd] text-[#536058] hover:border-[#617947]"
             }`}
           >
             {tab.label}
@@ -187,7 +187,7 @@ export default function VendorOrderDetailsSection({
                 key={order.id}
                 className={`p-4 rounded-[16px] border space-y-3 ${
                   isPending
-                    ? "border-[#286647] bg-[#f4f9f3]"
+                    ? "border-[#617947] bg-[#f4f9f3]"
                     : isRejectedOrExpired
                     ? "border-[#edd2ce] bg-[#fdf9f8]"
                     : "border-[#e7e9e2] bg-[#fbfcf9]"
@@ -213,7 +213,7 @@ export default function VendorOrderDetailsSection({
                     <span
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         isPaid
-                          ? "bg-[#e8f1e7] text-[#286647]"
+                          ? "bg-[#edf1e6] text-[#617947]"
                           : "bg-[#fff4e5] text-[#9a5414]"
                       }`}
                     >
@@ -223,7 +223,7 @@ export default function VendorOrderDetailsSection({
                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
                         isRejectedOrExpired
                           ? "bg-[#fdf2f0] text-[#b9493f]"
-                          : "bg-[#286647] text-white"
+                          : "bg-[#617947] text-white"
                       }`}
                     >
                       {order.status.replace("_", " ")}
@@ -242,7 +242,7 @@ export default function VendorOrderDetailsSection({
                   {order.customer?.phone && (
                     <a
                       href={`tel:${order.customer.phone.replace(/\s+/g, "")}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f0f6ed] text-[#286647] font-bold hover:bg-[#e3efe0] transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#f4f7ef] text-[#617947] font-bold hover:bg-[#edf1e6] transition"
                     >
                       📞 {order.customer.phone}
                     </a>
@@ -271,7 +271,7 @@ export default function VendorOrderDetailsSection({
                     <span>
                       {v.total} ({v.paymentLabel}: {isPaid ? v.paidBadge : v.unpaidBadge})
                     </span>
-                    <span className="text-[#286647]">₹{order.totalAmount}</span>
+                    <span className="text-[#617947]">₹{order.totalAmount}</span>
                   </div>
                 </div>
 
@@ -295,7 +295,7 @@ export default function VendorOrderDetailsSection({
                     <button
                       type="button"
                       onClick={() => onOrderDecision(order.id, "ACCEPT")}
-                      className="flex-1 bg-[#286647] text-white py-2 rounded-[10px] font-bold text-[12.5px] cursor-pointer hover:bg-[#20553a]"
+                      className="flex-1 bg-[#617947] text-white py-2 rounded-[10px] font-bold text-[12.5px] cursor-pointer hover:bg-[#4f6439]"
                     >
                       {v.acceptRequest}
                     </button>
@@ -325,8 +325,8 @@ export default function VendorOrderDetailsSection({
                         onClick={() => onOrderStage(order.id, stage)}
                         className={`px-3 py-1.5 rounded-[8px] text-[12px] font-bold cursor-pointer ${
                           order.status === stage
-                            ? "bg-[#286647] text-white"
-                            : "bg-white border border-[#b7cfb8] text-[#286647] hover:bg-[#f0f6ed]"
+                            ? "bg-[#617947] text-white"
+                            : "bg-white border border-[#c6d3b6] text-[#617947] hover:bg-[#f4f7ef]"
                         }`}
                       >
                         {v.markPrefix} {translateStage(stage)}

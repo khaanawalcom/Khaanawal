@@ -492,7 +492,7 @@ export default function AdminDashboardPage() {
             placeholder="Image URL or upload image..."
             className="flex-1 min-w-[200px] p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white"
           />
-          <label className="px-3 py-2 rounded-[10px] bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]">
+          <label className="px-3 py-2 rounded-[10px] bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#617947]">
             Upload Photo
             <input
               type="file"
@@ -508,7 +508,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, imageUrl: p.url }))}
                 className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer border ${form.imageUrl === p.url
-                  ? "bg-[#e8f1e7] border-[#286647] text-[#286647]"
+                  ? "bg-[#edf1e6] border-[#617947] text-[#617947]"
                   : "bg-white border-[#e7e9e2] text-[#536058]"
                   }`}
               >
@@ -527,7 +527,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <details className="rounded-[10px] border border-[#e7e9e2] bg-white px-3 py-2">
-          <summary className="text-[12px] font-semibold text-[#286647] cursor-pointer select-none">
+          <summary className="text-[12px] font-semibold text-[#617947] cursor-pointer select-none">
             🌐 Marathi &amp; Hindi Translations (optional — leave blank to auto-translate)
           </summary>
           <div className="mt-2.5 space-y-2">
@@ -664,7 +664,7 @@ export default function AdminDashboardPage() {
         <main className="w-full px-3 sm:px-5 py-6 space-y-6">
           <div className="flex flex-wrap justify-between items-end gap-4">
             <div>
-              <div className="text-[#286647] text-[12px] font-bold tracking-[1.8px] uppercase">
+              <div className="text-[#617947] text-[12px] font-bold tracking-[1.8px] uppercase">
                 Admin Governance &amp; Pilot Operations
               </div>
               <h1 className="font-playfair font-bold text-[34px] m-0 mt-1">
@@ -684,7 +684,7 @@ export default function AdminDashboardPage() {
           </div>
 
           {toast && (
-            <div className="p-3 rounded-[12px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold flex justify-between">
+            <div className="p-3 rounded-[12px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] font-semibold flex justify-between">
               <span>{toast}</span>
               <button type="button" onClick={() => setToast("")} className="cursor-pointer font-bold">
                 ×
@@ -713,7 +713,7 @@ export default function AdminDashboardPage() {
                     <div className="text-[11px] font-semibold text-[#738078] uppercase">
                       {kpi.label}
                     </div>
-                    <div className="font-playfair font-bold text-[26px] text-[#286647] mt-1">
+                    <div className="font-playfair font-bold text-[26px] text-[#617947] mt-1">
                       {kpi.val}
                     </div>
                   </div>
@@ -731,7 +731,7 @@ export default function AdminDashboardPage() {
                       Add, rename, reorder, hide, or remove cities shown on the homepage &amp; vendor forms. Coordinates auto-resolve if left blank.
                     </p>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#286647] text-[12px] font-bold">
+                  <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#617947] text-[12px] font-bold">
                     {(data.cities || []).filter((c) => c.isActive).length} Active · {(data.cities || []).length} Total
                   </span>
                 </div>
@@ -765,7 +765,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="submit"
                     disabled={savingCity || !newCityName.trim()}
-                    className="px-4 py-2.5 rounded-[10px] bg-[#286647] hover:bg-[#1f5339] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
+                    className="px-4 py-2.5 rounded-[10px] bg-[#617947] hover:bg-[#617947] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
                   >
                     + Add City
                   </button>
@@ -817,7 +817,7 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 disabled={savingCity}
                                 onClick={() => saveCity(c.id)}
-                                className="px-3 py-2 rounded-[9px] bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                                className="px-3 py-2 rounded-[9px] bg-[#617947] text-white text-[12px] font-bold cursor-pointer"
                               >
                                 Save
                               </button>
@@ -838,7 +838,7 @@ export default function AdminDashboardPage() {
                                 <span className="font-bold text-[15px]">{c.name}</span>
                                 <span
                                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${c.isActive
-                                    ? "bg-[#e8f1e7] text-[#286647]"
+                                    ? "bg-[#edf1e6] text-[#617947]"
                                     : "bg-[#f1f3ed] text-[#738078]"
                                     }`}
                                 >
@@ -853,7 +853,7 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => startEditCity(c)}
-                                className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]"
+                                className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
                               >
                                 ✏️ Edit
                               </button>
@@ -891,7 +891,7 @@ export default function AdminDashboardPage() {
                       Create, edit, reorder, upload images, hide, or delete homepage hero carousel slides.
                     </p>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#286647] text-[12px] font-bold">
+                  <span className="px-3 py-1 rounded-full bg-[#f4f7f1] text-[#617947] text-[12px] font-bold">
                     {(data.ads || []).filter((a) => a.isActive).length} Active · {(data.ads || []).length} Slides
                   </span>
                 </div>
@@ -900,13 +900,13 @@ export default function AdminDashboardPage() {
                   onSubmit={addSlide}
                   className="p-4 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-3"
                 >
-                  <div className="text-[13px] font-bold text-[#286647]">+ Add New Carousel Slide</div>
+                  <div className="text-[13px] font-bold text-[#617947]">+ Add New Carousel Slide</div>
                   {renderSlideFormFields(newSlide, setNewSlide)}
                   <div className="flex justify-end">
                     <button
                       type="submit"
                       disabled={savingSlide || !newSlide.headline.trim()}
-                      className="px-5 py-2.5 rounded-full bg-[#286647] hover:bg-[#1f5339] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-[#617947] hover:bg-[#617947] disabled:opacity-50 text-white text-[13px] font-bold cursor-pointer"
                     >
                       + Add Carousel Slide
                     </button>
@@ -923,7 +923,7 @@ export default function AdminDashboardPage() {
                       >
                         {isEditing ? (
                           <div className="space-y-3">
-                            <div className="text-[13px] font-bold text-[#286647]">
+                            <div className="text-[13px] font-bold text-[#617947]">
                               Editing Slide #{ad.sortOrder}
                             </div>
                             {renderSlideFormFields(editSlide, setEditSlide)}
@@ -939,7 +939,7 @@ export default function AdminDashboardPage() {
                                 type="button"
                                 disabled={savingSlide || !editSlide.headline.trim()}
                                 onClick={() => saveSlide(ad.id)}
-                                className="px-5 py-2 rounded-full bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                                className="px-5 py-2 rounded-full bg-[#617947] text-white text-[12px] font-bold cursor-pointer"
                               >
                                 Save Changes
                               </button>
@@ -951,7 +951,7 @@ export default function AdminDashboardPage() {
                               <img
                                 src={ad.imageUrl || ad.khanawal?.coverImage || "/images/carousel-veg-thali.jpg"}
                                 alt={ad.headline}
-                                className="w-16 h-16 rounded-full object-cover border-2 border-[#e8f1e7] bg-white shrink-0"
+                                className="w-16 h-16 rounded-full object-cover border-2 border-[#edf1e6] bg-white shrink-0"
                               />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
@@ -961,7 +961,7 @@ export default function AdminDashboardPage() {
                                   <span className="px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[11px] font-semibold">
                                     {ad.badge}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full bg-[#f4f7f1] text-[#286647] text-[11px] font-bold">
+                                  <span className="px-2 py-0.5 rounded-full bg-[#f4f7f1] text-[#617947] text-[11px] font-bold">
                                     {ad.city === "All" ? "All Cities" : ad.city}
                                   </span>
                                   <span className="px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[11px] font-semibold uppercase">
@@ -969,7 +969,7 @@ export default function AdminDashboardPage() {
                                   </span>
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${ad.isActive
-                                      ? "bg-[#e8f1e7] text-[#286647]"
+                                      ? "bg-[#edf1e6] text-[#617947]"
                                       : "bg-[#f1f3ed] text-[#738078]"
                                       }`}
                                   >
@@ -994,7 +994,7 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => startEditSlide(ad)}
-                                className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#286647]"
+                                className="px-3 py-1.5 rounded-full bg-white border border-[#e7e9e2] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
                               >
                                 ✏️ Edit
                               </button>
@@ -1050,7 +1050,7 @@ export default function AdminDashboardPage() {
                               <h3 className="font-bold text-[17px] m-0">{k.name}</h3>
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${k.status === "LIVE"
-                                  ? "bg-[#e8f1e7] text-[#286647]"
+                                  ? "bg-[#edf1e6] text-[#617947]"
                                   : k.status === "PENDING_REVIEW"
                                     ? "bg-[#fff7ed] text-[#9a4d17]"
                                     : k.status === "SUSPENDED" || k.status === "NOT_APPROVED"
@@ -1103,7 +1103,7 @@ export default function AdminDashboardPage() {
                                           url: k.foodSafetyDocUrl || "",
                                         })
                                       }
-                                      className="px-3 py-1 rounded-full bg-[#e8f1e7] hover:bg-[#d8e8d6] text-[#286647] font-bold cursor-pointer"
+                                      className="px-3 py-1 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] text-[#617947] font-bold cursor-pointer"
                                     >
                                       📄 FSSAI Doc
                                     </button>
@@ -1150,7 +1150,7 @@ export default function AdminDashboardPage() {
                                 {tags.map((tag) => (
                                   <span
                                     key={tag}
-                                    className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold"
+                                    className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold"
                                   >
                                     #{tag}
                                   </span>
@@ -1166,7 +1166,7 @@ export default function AdminDashboardPage() {
                             <Link
                               href={`/vendor?khanawalId=${k.id}`}
                               title={`View Vendor Dashboard for ${k.name}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#e8f1e7] hover:bg-[#d8ead7] border border-[#b7cfb8] text-[#286647] text-[12px] font-bold transition"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] text-[12px] font-bold transition"
                             >
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
@@ -1193,7 +1193,7 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => reviewApp(k.id, "APPROVE")}
-                                className="bg-[#286647] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                className="bg-[#617947] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
                               >
                                 ✓ Approve application
                               </button>
@@ -1232,7 +1232,7 @@ export default function AdminDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => confirmFee(k.id)}
-                                  className="bg-[#286647] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                  className="bg-[#617947] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
                                 >
                                   Confirm Fee &amp; Activate Listing
                                 </button>
@@ -1261,7 +1261,7 @@ export default function AdminDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => updateKitchenStatus(k.id, "LIVE")}
-                                className="bg-[#286647] text-white px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                className="bg-[#617947] text-white px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
                               >
                                 Reactivate Listing
                               </button>
@@ -1289,11 +1289,11 @@ export default function AdminDashboardPage() {
                         <b>
                           {rev.khanawal.name} · {rev.authorName} ({rev.emojiSentiment})
                         </b>
-                        <span className="font-bold text-[#286647]">{rev.moderationStatus}</span>
+                        <span className="font-bold text-[#617947]">{rev.moderationStatus}</span>
                       </div>
                       <p className="text-[13px] text-[#536058] m-0">{rev.comment}</p>
                       {rev.videoUrl && (
-                        <div className="text-[11px] text-[#286647] font-semibold">
+                        <div className="text-[11px] text-[#617947] font-semibold">
                           🎥 Attached Review Video: {rev.videoUrl}
                         </div>
                       )}
@@ -1304,7 +1304,7 @@ export default function AdminDashboardPage() {
                             type="button"
                             onClick={() => moderateReview(rev.id, st)}
                             className={`px-2.5 py-1 rounded-[7px] text-[11px] font-bold border cursor-pointer ${rev.moderationStatus === st
-                              ? "bg-[#286647] text-white border-[#286647]"
+                              ? "bg-[#617947] text-white border-[#617947]"
                               : "bg-white border-[#e7e9e2] text-[#536058]"
                               }`}
                           >
@@ -1327,7 +1327,7 @@ export default function AdminDashboardPage() {
                         className="p-2.5 rounded-[10px] border border-[#e7e9e2] text-[12px] bg-[#fbfcf9]"
                       >
                         <div className="flex justify-between font-bold">
-                          <span className="text-[#286647]">{log.action}</span>
+                          <span className="text-[#617947]">{log.action}</span>
                           <span className="text-[#738078]">
                             {new Date(log.createdAt).toLocaleTimeString()}
                           </span>
@@ -1355,7 +1355,7 @@ export default function AdminDashboardPage() {
           <div className="bg-white rounded-[22px] w-[min(680px,100%)] max-h-[90vh] overflow-auto p-5 space-y-4 shadow-2xl">
             <div className="flex justify-between items-start gap-2">
               <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#286647]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#617947]">
                   Food Safety Verification
                 </div>
                 <h3 className="font-playfair font-bold text-[22px] m-0">{previewDoc.title}</h3>
@@ -1385,7 +1385,7 @@ export default function AdminDashboardPage() {
                   target="_blank"
                   rel="noreferrer"
                   download={previewDoc.name}
-                  className="inline-block bg-[#286647] text-white px-5 py-2.5 rounded-full text-[13px] font-bold"
+                  className="inline-block bg-[#617947] text-white px-5 py-2.5 rounded-full text-[13px] font-bold"
                 >
                   Open / Download Food Safety Document ↗
                 </a>

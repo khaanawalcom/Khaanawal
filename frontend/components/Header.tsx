@@ -33,16 +33,20 @@ export default function Header({
 
   return (
     <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="h-[84px] max-[520px]:h-[66px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="h-[80px] max-[520px]:h-[62px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
           aria-label="Khanaval Home"
           className="flex items-center gap-2 group shrink-0"
         >
           <img
-            src={encodeURI("/images/Marathi Thali Logo.png")}
-            alt="Khanaval"
-            className="h-[72px] max-[520px]:h-[54px] w-auto object-contain mix-blend-multiply transition group-hover:scale-[1.03]"
+            src={lang === "en" ? "/images/logo-en.jpg" : "/images/logo-mr.jpg"}
+            alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
+            className={`${
+              lang === "en"
+                ? "h-[46px] max-[520px]:h-[34px]"
+                : "h-[56px] max-[520px]:h-[42px]"
+            } w-auto object-contain brightness-[1.035] mix-blend-multiply transition group-hover:scale-[1.03]`}
           />
         </Link>
 
@@ -65,7 +69,7 @@ export default function Header({
                 type="button"
                 onClick={() => onChangeLang(item.code)}
                 className={`px-2.5 py-1 rounded-full transition cursor-pointer ${lang === item.code
-                    ? "bg-white text-[#286647] shadow-xs"
+                    ? "bg-white text-[#617947] shadow-xs"
                     : "text-[#738078] hover:text-[#202b24]"
                   }`}
               >
@@ -78,7 +82,7 @@ export default function Header({
             <button
               type="button"
               onClick={onOpenVendor}
-              className="inline-flex items-center px-4 py-2 rounded-full bg-[#f0f6ed] hover:bg-[#e4efe0] text-[#286647] text-[13px] font-semibold cursor-pointer transition"
+              className="inline-flex items-center px-4 py-2 rounded-full bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] text-[13px] font-semibold cursor-pointer transition"
             >
               {t.listYourKhanawal}
             </button>
@@ -89,7 +93,7 @@ export default function Header({
               {user.role === "VENDOR" && (
                 <Link
                   href="/vendor"
-                  className="px-4 py-2 bg-[#286647] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(40,102,71,0.22)] hover:bg-[#21553b] transition"
+                  className="px-4 py-2 bg-[#617947] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(97,121,71,0.22)] hover:bg-[#4f6439] transition"
                 >
                   My Shop
                 </Link>
@@ -97,7 +101,7 @@ export default function Header({
               {user.role === "ADMIN" && (
                 <Link
                   href="/admin"
-                  className="px-4 py-2 bg-[#286647] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(40,102,71,0.22)] hover:bg-[#21553b] transition"
+                  className="px-4 py-2 bg-[#617947] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(97,121,71,0.22)] hover:bg-[#4f6439] transition"
                 >
                   Admin Panel
                 </Link>
@@ -109,7 +113,7 @@ export default function Header({
                 title={`Signed in as ${user.name || user.phone} (${user.role})`}
                 className="px-3.5 py-2 border border-[#e2e7dd] rounded-full bg-white text-[#202b24] font-semibold text-[13px] cursor-pointer hover:bg-[#f7f6ef] transition inline-flex items-center gap-1.5"
               >
-                <span className="px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] text-[10px] font-bold uppercase">
                   {user.role}
                 </span>
                 <span>{user.name ? user.name.split(" ")[0] : user.phone.slice(-4)} · Log out</span>
@@ -120,7 +124,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="px-4 py-2 rounded-full bg-[#202b24] hover:bg-[#286647] text-white text-[13px] font-semibold cursor-pointer shadow-xs transition"
+                className="px-4 py-2 rounded-full bg-[#202b24] hover:bg-[#617947] text-white text-[13px] font-semibold cursor-pointer shadow-xs transition"
               >
                 {t.loginCta}
               </button>
@@ -136,7 +140,7 @@ export default function Header({
             onClick={cycleLanguage}
             aria-label="Switch language"
             title="Switch language"
-            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#286647] grid place-items-center cursor-pointer relative"
+            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#617947] grid place-items-center cursor-pointer relative"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -153,7 +157,7 @@ export default function Header({
               <path d="M3.6 9h16.8M3.6 15h16.8" />
               <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z" />
             </svg>
-            <span className="absolute -bottom-1 -right-1 px-1 rounded-full bg-[#286647] text-white text-[8px] font-bold uppercase leading-tight">
+            <span className="absolute -bottom-1 -right-1 px-1 rounded-full bg-[#617947] text-white text-[8px] font-bold uppercase leading-tight">
               {lang}
             </span>
           </button>
@@ -166,7 +170,7 @@ export default function Header({
                   href="/vendor"
                   aria-label="My Shop Dashboard"
                   title="My Shop Dashboard"
-                  className="w-8 h-8 rounded-full bg-[#286647] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-[#617947] text-white grid place-items-center"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -190,7 +194,7 @@ export default function Header({
                   href="/admin"
                   aria-label="Admin Panel"
                   title="Admin Panel"
-                  className="w-8 h-8 rounded-full bg-[#286647] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-[#617947] text-white grid place-items-center"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -271,7 +275,7 @@ export default function Header({
           {user && (
             <div className="flex items-center justify-between gap-2 p-2.5 rounded-[14px] bg-[#f6f8f4] border border-[#e5eae0]">
               <div className="text-[13px] min-w-0">
-                <span className="inline-block px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] text-[10px] font-bold uppercase mr-1.5">
+                <span className="inline-block px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] text-[10px] font-bold uppercase mr-1.5">
                   {user.role}
                 </span>
                 <b className="truncate">{user.name || user.phone}</b>
@@ -306,7 +310,7 @@ export default function Header({
                   type="button"
                   onClick={() => onChangeLang(item.code)}
                   className={`px-2.5 py-1 rounded-full transition cursor-pointer ${lang === item.code
-                      ? "bg-white text-[#286647] shadow-xs"
+                      ? "bg-white text-[#617947] shadow-xs"
                       : "text-[#738078]"
                     }`}
                 >
@@ -324,7 +328,7 @@ export default function Header({
                   setMobileMenuOpen(false);
                   onOpenVendor();
                 }}
-                className="w-full py-2.5 rounded-full bg-[#f0f6ed] text-[#286647] text-[13px] font-semibold cursor-pointer"
+                className="w-full py-2.5 rounded-full bg-[#f4f7ef] text-[#617947] text-[13px] font-semibold cursor-pointer"
               >
                 {t.listYourKhanawal}
               </button>

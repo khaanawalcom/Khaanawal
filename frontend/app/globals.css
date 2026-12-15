@@ -16,7 +16,7 @@
   border-radius: 16px;
   padding: 0;
   box-shadow: 0 16px 40px rgba(20, 40, 26, 0.22);
-  border: 1px solid #cfe0d1;
+  border: 1px solid #c6d3b6;
 }
 
 .khanawal-leaflet-popup .leaflet-popup-content {
@@ -26,7 +26,7 @@
 
 .khanawal-leaflet-popup .leaflet-popup-tip {
   background: #ffffff;
-  border: 1px solid #cfe0d1;
+  border: 1px solid #c6d3b6;
 }
 
 @keyframes userBeaconPulse {
@@ -51,8 +51,8 @@
 :root {
   --ink: #202b24;
   --muted: #738078;
-  --green: #286647;
-  --lime: #e8f1e7;
+  --green: #617947;
+  --lime: #edf1e6;
   --cream: #f7f6ef;
   --line: #e7e9e2;
   --white: #ffffff;
@@ -93,7 +93,7 @@ body {
 .khanawal-map::after {
   content: "";
   position: absolute;
-  background: #dce7d9;
+  background: #e2e9d6;
   opacity: 0.8;
   border-radius: 40%;
   transform: rotate(-23deg);

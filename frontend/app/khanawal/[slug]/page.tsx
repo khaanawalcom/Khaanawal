@@ -55,7 +55,7 @@ const STAR_REACTIONS: Record<
     burstEmojis: ["🙂", "👍", "✨", "💫"],
     sentiment: "GOOD",
     barClass: "from-[#eab308] to-[#87b838]",
-    pillClass: "bg-[#f2f9e8] text-[#3b6c22] border-[#cde3ad]",
+    pillClass: "bg-[#f4f7ef] text-[#3b6c22] border-[#cde3ad]",
     runnerSizeClass: "w-9 h-9 text-[23px] border-[#87b838]",
     particleSizeClass: "text-[22px] sm:text-[25px]",
     shockwaveClass: "border-[#87b838]/60",
@@ -65,21 +65,21 @@ const STAR_REACTIONS: Record<
     emoji: "😊",
     burstEmojis: ["😊", "🌿", "✨", "👏"],
     sentiment: "GOOD",
-    barClass: "from-[#4fa85f] to-[#286647]",
-    pillClass: "bg-[#e8f4ea] text-[#24603a] border-[#a9d5b2]",
-    runnerSizeClass: "w-11 h-11 text-[27px] border-[#286647]",
+    barClass: "from-[#738e55] to-[#617947]",
+    pillClass: "bg-[#edf1e6] text-[#617947] border-[#c6d3b6]",
+    runnerSizeClass: "w-11 h-11 text-[27px] border-[#617947]",
     particleSizeClass: "text-[26px] sm:text-[29px]",
-    shockwaveClass: "border-[#286647]/65",
+    shockwaveClass: "border-[#617947]/65",
     blastSpread: 1.25,
   },
   5: {
     emoji: "🤩",
     burstEmojis: ["🤩", "⭐", "✨", "🎉", "🔥"],
     sentiment: "VERY_GOOD",
-    barClass: "from-[#286647] via-[#348a5f] to-[#eab308]",
-    pillClass: "bg-[#286647] text-white border-[#1f5339]",
+    barClass: "from-[#617947] via-[#738e55] to-[#eab308]",
+    pillClass: "bg-[#617947] text-white border-[#617947]",
     runnerSizeClass:
-      "w-12 h-12 sm:w-14 sm:h-14 text-[30px] sm:text-[35px] border-[#286647] ring-4 ring-[#eab308]/35",
+      "w-12 h-12 sm:w-14 sm:h-14 text-[30px] sm:text-[35px] border-[#617947] ring-4 ring-[#eab308]/35",
     particleSizeClass: "text-[30px] sm:text-[36px]",
     shockwaveClass: "border-[#eab308]/80",
     blastSpread: 1.5,
@@ -225,7 +225,7 @@ function KhanawalProfileContent() {
         <button
           type="button"
           onClick={() => adjustQty(menuItemId, 1)}
-          className={`border border-[#b7cfb8] bg-white text-[#286647] rounded-[9px] font-bold cursor-pointer hover:bg-[#f0f6ed] shrink-0 ${
+          className={`border border-[#c6d3b6] bg-white text-[#617947] rounded-[9px] font-bold cursor-pointer hover:bg-[#f4f7ef] shrink-0 ${
             compact ? "px-2.5 py-1.5 text-[12px]" : "px-4 py-2 text-[13px]"
           }`}
         >
@@ -235,7 +235,7 @@ function KhanawalProfileContent() {
     }
     return (
       <div
-        className={`inline-flex items-center bg-[#286647] text-white rounded-[9px] font-bold shrink-0 ${
+        className={`inline-flex items-center bg-[#617947] text-white rounded-[9px] font-bold shrink-0 ${
           compact ? "gap-1.5 px-2 py-1 text-[12px]" : "gap-2.5 px-2.5 py-1.5 text-[13px]"
         }`}
       >
@@ -370,7 +370,7 @@ function KhanawalProfileContent() {
         <div className="mb-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#286647] hover:underline"
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#617947] hover:underline"
           >
             {d.backToNearby}
           </Link>
@@ -386,7 +386,7 @@ function KhanawalProfileContent() {
             <p className="text-[#738078] mt-2 mb-5">{error || d.notFoundSub}</p>
             <Link
               href="/"
-              className="inline-block bg-[#286647] text-white px-5 py-2.5 rounded-[11px] font-bold text-[13px]"
+              className="inline-block bg-[#617947] text-white px-5 py-2.5 rounded-[11px] font-bold text-[13px]"
             >
               {d.browseNearby}
             </Link>
@@ -428,7 +428,7 @@ function KhanawalProfileContent() {
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full text-[11px] px-3 py-1 font-bold border ${
                               openStatus.isOpen
-                                ? "bg-[#e9f5ec] text-[#1f6a42] border-[#b9dfc4]"
+                                ? "bg-[#edf1e6] text-[#617947] border-[#c6d3b6]"
                                 : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
                             }`}
                           >
@@ -441,10 +441,10 @@ function KhanawalProfileContent() {
                           </span>
                         );
                       })()}
-                      <span className="bg-[#f2f5ec] text-[#687a4c] rounded-full text-[11px] px-3 py-1 font-bold">
+                      <span className="bg-[#f4f7ef] text-[#687a4c] rounded-full text-[11px] px-3 py-1 font-bold">
                         ✦ {tr(detail.badgeTag)}
                       </span>
-                      <span className="bg-[#e8f1e7] text-[#286647] rounded-full text-[11px] px-3 py-1 font-bold">
+                      <span className="bg-[#edf1e6] text-[#617947] rounded-full text-[11px] px-3 py-1 font-bold">
                         {d.dineInOnly}
                       </span>
                     </div>
@@ -471,7 +471,7 @@ function KhanawalProfileContent() {
                       }
                       return (
                         <div className="mt-3 bg-[#f8f8f1] border border-[#e7e9e2] rounded-[12px] p-3 text-[13px] space-y-2">
-                          <div className="text-[#286647] font-bold">
+                          <div className="text-[#617947] font-bold">
                             🍲 {d.todaysSpecial}
                           </div>
                           {specialDishes.length > 0 ? (
@@ -517,7 +517,7 @@ function KhanawalProfileContent() {
                       {detail.isCallOrderEnabled && (
                         <a
                           href={`tel:${detail.phone.replace(/\s+/g, "")}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#286647]/30 bg-[#f0f6ed] hover:bg-[#e3efe0] text-[#286647] font-bold text-[13px] transition"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#617947]/30 bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] font-bold text-[13px] transition"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -543,7 +543,7 @@ function KhanawalProfileContent() {
                         }
                         target="_blank"
                         rel="noreferrer"
-                        className="px-4 py-2.5 rounded-full bg-[#286647] hover:bg-[#20553a] text-white font-semibold text-[13px] transition"
+                        className="px-4 py-2.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-semibold text-[13px] transition"
                       >
                         {d.directVisitDirections}
                       </a>
@@ -582,7 +582,7 @@ function KhanawalProfileContent() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <b className="text-[15px]">{tr(item.name)}</b>
                               {item.isSpecial && (
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold">
                                   {d.todaysSpecial.replace(/[:ः]$/, "")}
                                 </span>
                               )}
@@ -614,14 +614,14 @@ function KhanawalProfileContent() {
                         }
                         setShowReviewForm((v) => !v);
                       }}
-                      className="px-3.5 py-2 rounded-[10px] border border-[#b7cfb8] text-[13px] font-semibold text-[#286647] hover:bg-[#f0f6ed] cursor-pointer"
+                      className="px-3.5 py-2 rounded-[10px] border border-[#c6d3b6] text-[13px] font-semibold text-[#617947] hover:bg-[#f4f7ef] cursor-pointer"
                     >
                       {showReviewForm ? d.cancel : d.shareEmojiFeedback}
                     </button>
                   </div>
 
                   {reviewSuccess && (
-                    <div className="mb-4 p-3 rounded-[12px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold flex justify-between items-center gap-2">
+                    <div className="mb-4 p-3 rounded-[12px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] font-semibold flex justify-between items-center gap-2">
                       <span>✓ {reviewSuccess}</span>
                       <button
                         type="button"
@@ -648,7 +648,7 @@ function KhanawalProfileContent() {
                           {d.howWasMeal}
                         </div>
                         {user && (
-                          <span className="text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] border border-[#cde0cb]">
+                          <span className="text-[11.5px] font-semibold px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] border border-[#c6d3b6]">
                             {user.name || user.phone}
                           </span>
                         )}
@@ -821,10 +821,10 @@ function KhanawalProfileContent() {
                                 onClick={() => triggerRatingChange(star)}
                                 className={`py-2 px-2 rounded-[10px] border text-[14px] font-bold cursor-pointer transition-all duration-150 flex items-center justify-center gap-1 active:scale-95 ${
                                   isPicked
-                                    ? "border-[#286647] bg-[#e8f1e7] text-[#286647] ring-1 ring-[#286647] shadow-[0_4px_12px_rgba(40,102,71,0.14)] -translate-y-0.5"
+                                    ? "border-[#617947] bg-[#edf1e6] text-[#617947] ring-1 ring-[#617947] shadow-[0_4px_12px_rgba(97,121,71,0.14)] -translate-y-0.5"
                                     : active
                                     ? "border-[#f0cf7d] bg-[#fff9e9] text-[#b57a09]"
-                                    : "border-[#e7e9e2] bg-white text-[#738078] hover:border-[#286647] hover:bg-[#f7faf5]"
+                                    : "border-[#e7e9e2] bg-white text-[#738078] hover:border-[#617947] hover:bg-[#f4f7ef]"
                                 }`}
                               >
                                 <span
@@ -867,7 +867,7 @@ function KhanawalProfileContent() {
                       <button
                         type="submit"
                         disabled={submittingReview}
-                        className="bg-[#286647] text-white rounded-[9px] px-4 py-2 text-[13px] font-bold cursor-pointer disabled:opacity-60"
+                        className="bg-[#617947] text-white rounded-[9px] px-4 py-2 text-[13px] font-bold cursor-pointer disabled:opacity-60"
                       >
                         {submittingReview ? d.posting : d.submitFeedback}
                       </button>
@@ -906,7 +906,7 @@ function KhanawalProfileContent() {
                                   {emoji} {rev.authorName}
                                 </b>
                                 {rev.isVerifiedDineIn && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold">
                                     {d.verifiedDineIn}
                                   </span>
                                 )}
@@ -939,7 +939,7 @@ function KhanawalProfileContent() {
                                 {tags.map((tag) => (
                                   <span
                                     key={tag}
-                                    className="text-[10px] px-2 py-0.5 rounded-full bg-[#f2f5ec] text-[#687a4c] font-semibold"
+                                    className="text-[10px] px-2 py-0.5 rounded-full bg-[#f4f7ef] text-[#687a4c] font-semibold"
                                   >
                                     {tr(tag)}
                                   </span>
@@ -957,7 +957,7 @@ function KhanawalProfileContent() {
               {/* Sticky Right Column: Advance Dine-In Request Card */}
               <aside className="bg-white border border-[#e7e9e2] rounded-[22px] p-5 sm:p-6 shadow-[0_16px_45px_#25382a12] lg:sticky lg:top-24 space-y-4">
                 <div>
-                  <div className="text-[#286647] text-[11px] font-bold tracking-[1.6px] uppercase">
+                  <div className="text-[#617947] text-[11px] font-bold tracking-[1.6px] uppercase">
                     {d.optionalAdvanceRequest}
                   </div>
                   <h2 className="font-playfair font-bold text-[24px] m-0 mt-1">
@@ -965,7 +965,7 @@ function KhanawalProfileContent() {
                   </h2>
                 </div>
 
-                <div className="p-3 bg-[#f3f6ee] rounded-[11px] text-[#627266] text-[13px] leading-[1.5]">
+                <div className="p-3 bg-[#f4f7ef] rounded-[11px] text-[#627266] text-[13px] leading-[1.5]">
                   {d.advanceNotice}
                 </div>
 
@@ -976,7 +976,7 @@ function KhanawalProfileContent() {
                   <select
                     value={arrivalWindow}
                     onChange={(e) => setArrivalWindow(e.target.value)}
-                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#9fc2a1] text-[14px]"
+                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#b3c4a0] text-[14px]"
                   >
                     <option value="In 30 minutes">{d.arrivalOptions[0]}</option>
                     <option value="In 45 minutes">{d.arrivalOptions[1]}</option>
@@ -993,7 +993,7 @@ function KhanawalProfileContent() {
                     value={customizationNote}
                     onChange={(e) => setCustomizationNote(e.target.value)}
                     placeholder={d.customizationPlaceholder}
-                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1] text-[14px]"
+                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#b3c4a0] text-[14px]"
                   />
                 </div>
 
@@ -1025,7 +1025,7 @@ function KhanawalProfileContent() {
                 )}
 
                 {orderSuccessMsg && (
-                  <div className="p-2.5 rounded-[10px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold">
+                  <div className="p-2.5 rounded-[10px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] font-semibold">
                     ✓ {orderSuccessMsg}
                   </div>
                 )}
@@ -1034,7 +1034,7 @@ function KhanawalProfileContent() {
                   type="button"
                   disabled={submittingOrder}
                   onClick={submitAdvanceOrder}
-                  className="w-full bg-[#286647] text-white rounded-[11px] px-4 py-3 font-bold text-[14px] cursor-pointer disabled:opacity-60"
+                  className="w-full bg-[#617947] text-white rounded-[11px] px-4 py-3 font-bold text-[14px] cursor-pointer disabled:opacity-60"
                 >
                   {submittingOrder
                     ? d.sendingRequest

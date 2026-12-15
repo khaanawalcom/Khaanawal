@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   description:
     "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
   icons: {
-    icon: encodeURI("/images/Marathi Thali Logo.png"),
+    icon: "/images/logo-en.jpg",
   },
 };
 
@@ -30,7 +30,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${dmSans.variable} ${playfair.variable}`}>
-      <body className="bg-white text-[#202b24] antialiased selection:bg-[#e8f1e7] selection:text-[#286647]">
+      <body className="bg-white text-[#202b24] antialiased selection:bg-[#edf1e6] selection:text-[#617947]">
         {children}
       </body>
     </html>

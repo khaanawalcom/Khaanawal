@@ -595,7 +595,7 @@ export default function VendorDashboardPage() {
       ) : (
         <main className="w-full px-3 sm:px-5 py-7 space-y-6">
           {isAdminPreview && (
-            <div className="p-3.5 rounded-[14px] bg-[#e8f1e7] border border-[#b7cfb8] text-[#286647] text-[13px] flex flex-wrap justify-between items-center gap-3">
+            <div className="p-3.5 rounded-[14px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] flex flex-wrap justify-between items-center gap-3">
               <div className="flex items-center gap-2 font-semibold">
                 <span>👁 Admin View Mode:</span>
                 <span>
@@ -605,7 +605,7 @@ export default function VendorDashboardPage() {
               </div>
               <Link
                 href="/admin"
-                className="px-3.5 py-1.5 rounded-full bg-white border border-[#b7cfb8] text-[#286647] font-bold text-[12px] hover:bg-[#f0f6ed]"
+                className="px-3.5 py-1.5 rounded-full bg-white border border-[#c6d3b6] text-[#617947] font-bold text-[12px] hover:bg-[#f4f7ef]"
               >
                 ← Back to Admin Panel
               </Link>
@@ -614,7 +614,7 @@ export default function VendorDashboardPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-[#286647] text-[12px] font-bold tracking-[1.8px] uppercase">
+              <div className="text-[#617947] text-[12px] font-bold tracking-[1.8px] uppercase">
                 {v.ownerDashboard} · {user.name || user.phone}
               </div>
               <h1 className="font-playfair font-bold text-[34px] max-[520px]:text-[26px] m-0 mt-1">
@@ -645,13 +645,13 @@ export default function VendorDashboardPage() {
                 <>
                   <a
                     href="#vendor-orders"
-                    className="px-4 py-2 rounded-full bg-[#286647] text-white text-[12px] font-bold hover:bg-[#20553a] transition"
+                    className="px-4 py-2 rounded-full bg-[#617947] text-white text-[12px] font-bold hover:bg-[#4f6439] transition"
                   >
                     📦 {v.kpiTotalOrders}: {orders.length}
                   </a>
                   <Link
                     href={`/khanawal/${activeKhanawal.slug}`}
-                    className="px-4 py-2 rounded-full border border-[#b7cfb8] bg-white text-[#286647] text-[12px] font-bold hover:bg-[#f0f6ed]"
+                    className="px-4 py-2 rounded-full border border-[#c6d3b6] bg-white text-[#617947] text-[12px] font-bold hover:bg-[#f4f7ef]"
                   >
                     {v.viewPublicShop}
                   </Link>
@@ -665,7 +665,7 @@ export default function VendorDashboardPage() {
                   if (!buzzerOn) playBuzzer();
                 }}
                 className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${buzzerOn
-                  ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
+                  ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
                   : "bg-white border-[#e7e9e2] text-[#738078]"
                   }`}
               >
@@ -680,7 +680,7 @@ export default function VendorDashboardPage() {
                   if (next) speakAlert(v.spokenEnabledMsg);
                 }}
                 className={`px-3.5 py-2 rounded-full border text-[12px] font-semibold cursor-pointer ${spokenOn
-                  ? "bg-[#e8f1e7] border-[#a8c4aa] text-[#286647]"
+                  ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
                   : "bg-white border-[#e7e9e2] text-[#738078]"
                   }`}
               >
@@ -696,7 +696,7 @@ export default function VendorDashboardPage() {
           )}
 
           {toast && (
-            <div className="p-3 rounded-[12px] bg-[#e8f1e7] border border-[#a8c4aa] text-[#286647] text-[13px] font-semibold flex justify-between">
+            <div className="p-3 rounded-[12px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] font-semibold flex justify-between">
               <span>{toast}</span>
               <button type="button" onClick={() => setToast("")} className="cursor-pointer font-bold">
                 ×
@@ -711,7 +711,7 @@ export default function VendorDashboardPage() {
               <button
                 type="button"
                 onClick={() => setEnrollOpen(true)}
-                className="bg-[#286647] text-white px-5 py-2.5 rounded-full font-bold text-[13px] cursor-pointer"
+                className="bg-[#617947] text-white px-5 py-2.5 rounded-full font-bold text-[13px] cursor-pointer"
               >
                 {v.createShopBtn}
               </button>
@@ -733,7 +733,7 @@ export default function VendorDashboardPage() {
                       <button
                         type="button"
                         onClick={handlePayPlatformFee}
-                        className="bg-[#286647] text-white px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer"
+                        className="bg-[#617947] text-white px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer"
                       >
                         {v.payFeeGoLive} ₹{activeKhanawal.feeAmount}
                       </button>
@@ -774,11 +774,11 @@ export default function VendorDashboardPage() {
                         return (
                           <div
                             key={order.id}
-                            className="p-4 rounded-[16px] border-2 border-[#286647] bg-[#f0f6ed] space-y-2.5"
+                            className="p-4 rounded-[16px] border-2 border-[#617947] bg-[#f4f7ef] space-y-2.5"
                           >
                             <div className="flex justify-between items-start">
                               <div>
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#286647]">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#617947]">
                                   🔔 {v.newRequest} · {order.orderCode}
                                 </span>
                                 <h3 className="font-bold text-[17px] m-0">
@@ -819,7 +819,7 @@ export default function VendorDashboardPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleOrderDecision(order.id, "ACCEPT")}
-                                  className="flex-1 bg-[#286647] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                  className="flex-1 bg-[#617947] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
                                 >
                                   {v.acceptRequest}
                                 </button>
@@ -866,7 +866,7 @@ export default function VendorDashboardPage() {
                           />
                           <div className="flex-1 min-w-0 space-y-1.5">
                             <div className="text-[12px] font-bold">{v.shopCoverPhoto}</div>
-                            <label className="inline-block px-3 py-1.5 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer hover:bg-[#dcebd9]">
+                            <label className="inline-block px-3 py-1.5 rounded-full bg-[#edf1e6] text-[#617947] text-[11px] font-bold cursor-pointer hover:bg-[#e2e9d6]">
                               {v.uploadFromDevice}
                               <input
                                 type="file"
@@ -891,7 +891,7 @@ export default function VendorDashboardPage() {
                           <span className="text-[12px] font-bold">
                             {v.galleryMediaTitle} ({galleryPhotos.length})
                           </span>
-                          <label className="px-3 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer">
+                          <label className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer">
                             {v.uploadPhotoBtn}
                             <input
                               type="file"
@@ -951,7 +951,7 @@ export default function VendorDashboardPage() {
                                       <button
                                         type="button"
                                         onClick={() => setCoverImage(photo)}
-                                        className="px-1.5 py-0.5 rounded bg-[#e8f1e7] text-[#286647] font-bold cursor-pointer"
+                                        className="px-1.5 py-0.5 rounded bg-[#edf1e6] text-[#617947] font-bold cursor-pointer"
                                       >
                                         {v.makeCover}
                                       </button>
@@ -995,7 +995,7 @@ export default function VendorDashboardPage() {
                               setGalleryPhotos((prev) => [...prev, newGalleryUrl.trim()]);
                               setNewGalleryUrl("");
                             }}
-                            className="px-3 py-1.5 rounded-[9px] bg-[#286647] text-white text-[11px] font-bold cursor-pointer"
+                            className="px-3 py-1.5 rounded-[9px] bg-[#617947] text-white text-[11px] font-bold cursor-pointer"
                           >
                             {v.addUrlBtn}
                           </button>
@@ -1186,7 +1186,7 @@ export default function VendorDashboardPage() {
                             <button
                               type="button"
                               onClick={handleExtractCoordsFromUrl}
-                              className="px-2.5 rounded-[10px] bg-[#f0f6ed] border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer shrink-0"
+                              className="px-2.5 rounded-[10px] bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer shrink-0"
                             >
                               {v.extractMapsBtn}
                             </button>
@@ -1214,7 +1214,7 @@ export default function VendorDashboardPage() {
                           <button
                             type="button"
                             onClick={handleUseVendorGps}
-                            className="px-3 py-1 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer shrink-0"
+                            className="px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[11px] font-bold cursor-pointer shrink-0"
                           >
                             ◎ {v.useGpsBtn}
                           </button>
@@ -1264,12 +1264,12 @@ export default function VendorDashboardPage() {
                         <div className="text-[12px] min-w-0">
                           <div className="font-bold text-[#202b24]">{v.foodSafetyDocLabel}</div>
                           {foodSafetyDocName && (
-                            <div className="text-[#286647] truncate">
+                            <div className="text-[#617947] truncate">
                               {v.uploadedDocPrefix}: {foodSafetyDocName}
                             </div>
                           )}
                         </div>
-                        <label className="px-3 py-1.5 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer shrink-0">
+                        <label className="px-3 py-1.5 rounded-full bg-[#edf1e6] text-[#617947] text-[11px] font-bold cursor-pointer shrink-0">
                           {v.uploadSafetyDoc}
                           <input
                             type="file"
@@ -1285,14 +1285,14 @@ export default function VendorDashboardPage() {
                           type="checkbox"
                           checked={isCallEnabled}
                           onChange={(e) => setIsCallEnabled(e.target.checked)}
-                          className="accent-[#286647]"
+                          className="accent-[#617947]"
                         />
                         {v.allowCallButtonLabel}
                       </label>
 
                       <button
                         type="submit"
-                        className="bg-[#286647] hover:bg-[#20553a] text-white px-5 py-2.5 rounded-full text-[13px] font-bold cursor-pointer w-full"
+                        className="bg-[#617947] hover:bg-[#4f6439] text-white px-5 py-2.5 rounded-full text-[13px] font-bold cursor-pointer w-full"
                       >
                         {v.saveAllShopBtn}
                       </button>
@@ -1321,7 +1321,7 @@ export default function VendorDashboardPage() {
                                     className="w-16 h-16 rounded-[10px] object-cover border border-[#e7e9e2] shrink-0"
                                   />
                                   <div className="flex-1 space-y-1.5">
-                                    <label className="inline-block px-3 py-1 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer">
+                                    <label className="inline-block px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[11px] font-bold cursor-pointer">
                                       {v.uploadNewDishImg}
                                       <input
                                         type="file"
@@ -1376,7 +1376,7 @@ export default function VendorDashboardPage() {
                                       type="checkbox"
                                       checked={editDishSpecial}
                                       onChange={(e) => setEditDishSpecial(e.target.checked)}
-                                      className="accent-[#286647]"
+                                      className="accent-[#617947]"
                                     />
                                     {v.specialCheckbox}
                                   </label>
@@ -1384,7 +1384,7 @@ export default function VendorDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() => saveEditDish(item.id)}
-                                      className="px-3.5 py-1.5 rounded-full bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                                      className="px-3.5 py-1.5 rounded-full bg-[#617947] text-white text-[12px] font-bold cursor-pointer"
                                     >
                                       {v.saveChanges}
                                     </button>
@@ -1426,7 +1426,7 @@ export default function VendorDashboardPage() {
                                     type="button"
                                     onClick={() => handleToggleDish(item.id, item.isAvailable)}
                                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${item.isAvailable
-                                      ? "bg-[#e8f1e7] text-[#286647]"
+                                      ? "bg-[#edf1e6] text-[#617947]"
                                       : "bg-[#fdf2f0] text-[#b9493f]"
                                       }`}
                                   >
@@ -1435,7 +1435,7 @@ export default function VendorDashboardPage() {
                                   <button
                                     type="button"
                                     onClick={() => startEditDish(item)}
-                                    className="px-2.5 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer"
                                   >
                                     {v.edit}
                                   </button>
@@ -1458,7 +1458,7 @@ export default function VendorDashboardPage() {
                         onSubmit={handleAddDish}
                         className="pt-3 border-t border-[#e7e9e2] space-y-2.5"
                       >
-                        <div className="text-[12px] font-bold text-[#286647]">
+                        <div className="text-[12px] font-bold text-[#617947]">
                           {v.createNewMenuItem}
                         </div>
                         <div className="flex items-center gap-3">
@@ -1468,7 +1468,7 @@ export default function VendorDashboardPage() {
                             className="w-14 h-14 rounded-[10px] object-cover border border-[#e7e9e2] shrink-0"
                           />
                           <div className="flex-1 space-y-1.5">
-                            <label className="inline-block px-3 py-1 rounded-full bg-[#e8f1e7] text-[#286647] text-[11px] font-bold cursor-pointer">
+                            <label className="inline-block px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[11px] font-bold cursor-pointer">
                               {v.uploadDishPhoto}
                               <input
                                 type="file"
@@ -1525,13 +1525,13 @@ export default function VendorDashboardPage() {
                               type="checkbox"
                               checked={newDishSpecial}
                               onChange={(e) => setNewDishSpecial(e.target.checked)}
-                              className="accent-[#286647]"
+                              className="accent-[#617947]"
                             />
                             {v.markAsSpecial}
                           </label>
                           <button
                             type="submit"
-                            className="bg-[#286647] text-white px-4 py-2 rounded-full text-[12px] font-bold cursor-pointer"
+                            className="bg-[#617947] text-white px-4 py-2 rounded-full text-[12px] font-bold cursor-pointer"
                           >
                             {v.addDishBtn}
                           </button>
@@ -1582,7 +1582,7 @@ export default function VendorDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() => saveEditAd(ad.id)}
-                                      className="px-3.5 py-1.5 rounded-full bg-[#286647] text-white text-[12px] font-bold cursor-pointer"
+                                      className="px-3.5 py-1.5 rounded-full bg-[#617947] text-white text-[12px] font-bold cursor-pointer"
                                     >
                                       {v.saveAdBtn}
                                     </button>
@@ -1610,7 +1610,7 @@ export default function VendorDashboardPage() {
                                       type="button"
                                       onClick={() => handleToggleAd(ad.id, ad.isActive)}
                                       className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${ad.isActive
-                                        ? "bg-[#e8f1e7] text-[#286647]"
+                                        ? "bg-[#edf1e6] text-[#617947]"
                                         : "bg-[#f3f5ef] text-[#738078]"
                                         }`}
                                     >
@@ -1619,7 +1619,7 @@ export default function VendorDashboardPage() {
                                     <button
                                       type="button"
                                       onClick={() => startEditAd(ad)}
-                                      className="px-2.5 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer"
+                                      className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer"
                                     >
                                       {v.edit}
                                     </button>
@@ -1664,7 +1664,7 @@ export default function VendorDashboardPage() {
                           </select>
                           <button
                             type="submit"
-                            className="bg-[#286647] text-white px-4 py-2 rounded-full text-[12px] font-bold cursor-pointer"
+                            className="bg-[#617947] text-white px-4 py-2 rounded-full text-[12px] font-bold cursor-pointer"
                           >
                             {v.launchAdBtn}
                           </button>
@@ -1707,7 +1707,7 @@ export default function VendorDashboardPage() {
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <b>{rev.authorName}</b>
                                     {rev.isVerifiedDineIn && (
-                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#e8f1e7] text-[#286647] font-bold">
+                                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold">
                                         {v.verifiedDineInBadge}
                                       </span>
                                     )}
@@ -1735,7 +1735,7 @@ export default function VendorDashboardPage() {
                                     {tags.map((tag) => (
                                       <span
                                         key={tag}
-                                        className="text-[10px] px-2 py-0.5 rounded-full bg-[#f2f5ec] text-[#687a4c] font-semibold"
+                                        className="text-[10px] px-2 py-0.5 rounded-full bg-[#f4f7ef] text-[#687a4c] font-semibold"
                                       >
                                         {tag}
                                       </span>

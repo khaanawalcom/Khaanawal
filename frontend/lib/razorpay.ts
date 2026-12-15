@@ -92,7 +92,7 @@ export async function openRazorpayCheckout(
       order_id: opts.orderId,
       prefill: opts.prefill || {},
       notes: opts.notes || {},
-      theme: { color: "#286647" },
+      theme: { color: "#617947" },
       handler: (response: RazorpaySuccessPayload) => {
         if (settled) return;
         settled = true;

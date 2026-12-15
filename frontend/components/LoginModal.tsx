@@ -273,7 +273,7 @@ export function AuthPanel({
     <div className="bg-white rounded-[24px] w-[min(540px,100%)] max-h-[92vh] overflow-auto shadow-[0_25px_80px_#0003] p-6 border border-[#e5eae0]">
       <div className="flex justify-between items-start gap-3">
         <div>
-          <div className="text-[#286647] text-[11px] font-bold tracking-[1.8px] uppercase">
+          <div className="text-[#617947] text-[11px] font-bold tracking-[1.8px] uppercase">
             {a.accessEyebrowPrefix} · {roleLabel}
           </div>
           <h2 className="font-playfair font-bold text-[26px] my-1">{roleTitle}</h2>
@@ -311,7 +311,7 @@ export function AuthPanel({
                 onClick={() => switchRole(tab.key)}
                 className={`py-2 rounded-[10px] text-[13px] font-bold cursor-pointer transition ${
                   role === tab.key
-                    ? "bg-white text-[#286647] shadow-xs"
+                    ? "bg-white text-[#617947] shadow-xs"
                     : "text-[#637067] hover:text-[#202b24]"
                 }`}
               >
@@ -333,7 +333,7 @@ export function AuthPanel({
             }}
             className={`flex-1 pb-2.5 text-[13.5px] font-bold border-b-2 cursor-pointer transition ${
               mode === "LOGIN"
-                ? "border-[#286647] text-[#286647]"
+                ? "border-[#617947] text-[#617947]"
                 : "border-transparent text-[#738078]"
             }`}
           >
@@ -348,7 +348,7 @@ export function AuthPanel({
             }}
             className={`flex-1 pb-2.5 text-[13.5px] font-bold border-b-2 cursor-pointer transition ${
               mode === "SIGNUP"
-                ? "border-[#286647] text-[#286647]"
+                ? "border-[#617947] text-[#617947]"
                 : "border-transparent text-[#738078]"
             }`}
           >
@@ -369,10 +369,10 @@ export function AuthPanel({
 
       {pendingSuccessMsg ? (
         <div className="py-4 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-[#e8f1e7] text-[#286647] text-[24px] font-bold grid place-items-center">
+          <div className="w-12 h-12 mx-auto rounded-full bg-[#edf1e6] text-[#617947] text-[24px] font-bold grid place-items-center">
             ✓
           </div>
-          <div className="text-[11px] font-bold uppercase tracking-[1.6px] text-[#286647]">
+          <div className="text-[11px] font-bold uppercase tracking-[1.6px] text-[#617947]">
             {a.sentForApprovalBadge}
           </div>
           <h3 className="font-playfair font-bold text-[24px] m-0">{businessName}</h3>
@@ -380,7 +380,7 @@ export function AuthPanel({
             {pendingSuccessMsg}
           </p>
           {foodSafetyDocName && (
-            <div className="text-[12px] bg-[#f6f8f4] border border-[#e3e9de] rounded-[10px] px-3 py-2 text-[#286647] font-semibold">
+            <div className="text-[12px] bg-[#f6f8f4] border border-[#e3e9de] rounded-[10px] px-3 py-2 text-[#617947] font-semibold">
               📄 {a.attachedFoodSafetyPrefix} {foodSafetyDocName}
             </div>
           )}
@@ -392,7 +392,7 @@ export function AuthPanel({
                 setMode("LOGIN");
                 setIdentifier(email || phone);
               }}
-              className="flex-1 bg-[#286647] text-white rounded-[11px] px-4 py-2.5 font-bold text-[13px] cursor-pointer"
+              className="flex-1 bg-[#617947] text-white rounded-[11px] px-4 py-2.5 font-bold text-[13px] cursor-pointer"
             >
               {a.goToVendorLoginBtn}
             </button>
@@ -428,7 +428,7 @@ export function AuthPanel({
                   ? a.placeholderAdminId
                   : a.placeholderClientId
               }
-              className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1]"
+              className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#b3c4a0]"
             />
           </div>
           <div>
@@ -439,13 +439,13 @@ export function AuthPanel({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={a.placeholderPassword}
-              className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#9fc2a1]"
+              className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#b3c4a0]"
             />
           </div>
           <button
             type="submit"
             disabled={loading}
-            className="bg-[#286647] hover:bg-[#20553a] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer transition"
+            className="bg-[#617947] hover:bg-[#4f6439] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer transition"
           >
             {loading
               ? a.signingInBtn
@@ -457,7 +457,7 @@ export function AuthPanel({
           </button>
 
           {role === "CUSTOMER" && (
-            <div className="bg-[#f3f6ee] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
+            <div className="bg-[#f4f7ef] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
               <span>
                 {a.demoClientPrefix} <b>client@khanawal.in</b> / <b>client123</b>
               </span>
@@ -467,7 +467,7 @@ export function AuthPanel({
                   setIdentifier("client@khanawal.in");
                   setPassword("client123");
                 }}
-                className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer"
               >
                 {a.fillClientBtn}
               </button>
@@ -475,8 +475,8 @@ export function AuthPanel({
           )}
 
           {role === "VENDOR" && (
-            <div className="bg-[#f3f6ee] rounded-[12px] p-3 space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#286647]">
+            <div className="bg-[#f4f7ef] rounded-[12px] p-3 space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#617947]">
                 {a.demoVendorHeading}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -488,7 +488,7 @@ export function AuthPanel({
                       setIdentifier(v.id);
                       setPassword(v.pass);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer hover:bg-[#e8f1e7]"
+                    className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer hover:bg-[#edf1e6]"
                   >
                     {tr(v.label)}
                   </button>
@@ -498,7 +498,7 @@ export function AuthPanel({
           )}
 
           {role === "ADMIN" && (
-            <div className="bg-[#f3f6ee] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
+            <div className="bg-[#f4f7ef] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
               <span>
                 {a.demoAdminPrefix} <b>admin@khanawal.in</b> / <b>admin123</b>
               </span>
@@ -508,7 +508,7 @@ export function AuthPanel({
                   setIdentifier("admin@khanawal.in");
                   setPassword("admin123");
                 }}
-                className="px-2.5 py-1 rounded-full bg-white border border-[#cfe0cd] text-[11px] font-semibold text-[#286647] cursor-pointer"
+                className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer"
               >
                 {a.fillAdminBtn}
               </button>
@@ -650,7 +650,7 @@ export function AuthPanel({
 
               {/* Verification Documents: Food Safety + PAN Card + Aadhaar Card */}
               <div className="p-3 rounded-[12px] border border-[#dce4d7] bg-[#f8faf6] space-y-3">
-                <div className="text-[12px] font-bold text-[#286647]">
+                <div className="text-[12px] font-bold text-[#617947]">
                   {a.kycHeading}
                 </div>
 
@@ -669,7 +669,7 @@ export function AuthPanel({
                     <span className="text-[11.5px] font-semibold">
                       {a.foodSafetyDocLabel}
                     </span>
-                    <label className="px-3 py-1 rounded-full bg-[#286647] text-white text-[11px] font-bold cursor-pointer hover:bg-[#20553a]">
+                    <label className="px-3 py-1 rounded-full bg-[#617947] text-white text-[11px] font-bold cursor-pointer hover:bg-[#4f6439]">
                       {foodSafetyDocUrl ? a.changeFssaiBtn : a.uploadFssaiBtn}
                       <input
                         type="file"
@@ -686,7 +686,7 @@ export function AuthPanel({
                     </label>
                   </div>
                   {foodSafetyDocName && (
-                    <div className="text-[11px] text-[#286647] font-semibold bg-[#e8f1e7] px-2.5 py-1 rounded-[8px]">
+                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
                       📄 {foodSafetyDocName}
                     </div>
                   )}
@@ -696,7 +696,7 @@ export function AuthPanel({
                 <div className="space-y-1.5 pb-2.5 border-b border-[#e5eae0]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11.5px] font-semibold">{a.panLabel}</span>
-                    <label className="px-3 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer hover:bg-[#f0f6ed]">
+                    <label className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer hover:bg-[#f4f7ef]">
                       {panDocUrl ? a.changePanBtn : a.uploadPanBtn}
                       <input
                         type="file"
@@ -716,7 +716,7 @@ export function AuthPanel({
                     className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white uppercase"
                   />
                   {panDocName && (
-                    <div className="text-[11px] text-[#286647] font-semibold bg-[#e8f1e7] px-2.5 py-1 rounded-[8px]">
+                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
                       🪪 {a.panAttachedPrefix} {panDocName}
                     </div>
                   )}
@@ -728,7 +728,7 @@ export function AuthPanel({
                     <span className="text-[11.5px] font-semibold">
                       {a.aadhaarLabel}
                     </span>
-                    <label className="px-3 py-1 rounded-full bg-white border border-[#b7cfb8] text-[#286647] text-[11px] font-bold cursor-pointer hover:bg-[#f0f6ed]">
+                    <label className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer hover:bg-[#f4f7ef]">
                       {aadhaarDocUrl ? a.changeAadhaarBtn : a.uploadAadhaarBtn}
                       <input
                         type="file"
@@ -748,7 +748,7 @@ export function AuthPanel({
                     className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
                   />
                   {aadhaarDocName && (
-                    <div className="text-[11px] text-[#286647] font-semibold bg-[#e8f1e7] px-2.5 py-1 rounded-[8px]">
+                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
                       🪪 {a.aadhaarAttachedPrefix} {aadhaarDocName}
                     </div>
                   )}
@@ -762,7 +762,7 @@ export function AuthPanel({
                   onClick={() => setOnboardingTier("SELF_500")}
                   className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
                     onboardingTier === "SELF_500"
-                      ? "border-[#286647] bg-[#e8f1e7]"
+                      ? "border-[#617947] bg-[#edf1e6]"
                       : "border-[#e7e9e2] bg-white"
                   }`}
                 >
@@ -774,7 +774,7 @@ export function AuthPanel({
                   onClick={() => setOnboardingTier("TEAM_1500")}
                   className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
                     onboardingTier === "TEAM_1500"
-                      ? "border-[#286647] bg-[#e8f1e7]"
+                      ? "border-[#617947] bg-[#edf1e6]"
                       : "border-[#e7e9e2] bg-white"
                   }`}
                 >
@@ -789,7 +789,7 @@ export function AuthPanel({
                     type="checkbox"
                     checked={isNotHotelConfirmed}
                     onChange={(e) => setIsNotHotelConfirmed(e.target.checked)}
-                    className="mt-0.5 accent-[#286647]"
+                    className="mt-0.5 accent-[#617947]"
                   />
                   <span>
                     <b>{a.mandatoryBold}</b> {a.notHotelConfirmText}
@@ -800,7 +800,7 @@ export function AuthPanel({
                     type="checkbox"
                     checked={termsAccepted}
                     onChange={(e) => setTermsAccepted(e.target.checked)}
-                    className="mt-0.5 accent-[#286647]"
+                    className="mt-0.5 accent-[#617947]"
                   />
                   <span>{a.termsConfirmText}</span>
                 </label>
@@ -811,7 +811,7 @@ export function AuthPanel({
           <button
             type="submit"
             disabled={loading}
-            className="bg-[#286647] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer disabled:opacity-60"
+            className="bg-[#617947] text-white rounded-[11px] px-4 py-3 font-bold w-full cursor-pointer disabled:opacity-60"
           >
             {loading
               ? a.submittingBtn

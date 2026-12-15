@@ -33,10 +33,10 @@ function Step1Illustration() {
       <path d="M118 48 V39 M118 48 L125 51" stroke="#202b24" strokeWidth="2.5" strokeLinecap="round" />
       {/* Plant */}
       <rect x="122" y="106" width="18" height="16" rx="3" fill="#c77b3d" />
-      <path d="M131 106 C125 94, 118 90, 124 84 C129 90, 131 98, 131 106 Z" fill="#286647" />
-      <path d="M131 106 C137 92, 144 90, 139 82 C133 88, 131 98, 131 106 Z" fill="#3a845d" />
+      <path d="M131 106 C125 94, 118 90, 124 84 C129 90, 131 98, 131 106 Z" fill="#617947" />
+      <path d="M131 106 C137 92, 144 90, 139 82 C133 88, 131 98, 131 106 Z" fill="#738e55" />
       {/* Ground shadow */}
-      <ellipse cx="90" cy="126" rx="58" ry="6" fill="#d9eadc" />
+      <ellipse cx="90" cy="126" rx="58" ry="6" fill="#e2e9d6" />
     </svg>
   );
 }
@@ -53,10 +53,10 @@ function Step2Illustration() {
       <path d="M72 30 H126 L123 39 H75 Z" fill="#c94f3d" />
       {/* Food cards in app */}
       <rect x="81" y="46" width="36" height="18" rx="4" fill="#fde2b8" />
-      <circle cx="91" cy="55" r="5" fill="#286647" />
-      <rect x="81" y="70" width="36" height="18" rx="4" fill="#e8f1e7" />
+      <circle cx="91" cy="55" r="5" fill="#617947" />
+      <rect x="81" y="70" width="36" height="18" rx="4" fill="#edf1e6" />
       <circle cx="91" cy="79" r="5" fill="#f6bd2c" />
-      <rect x="81" y="94" width="36" height="14" rx="4" fill="#286647" />
+      <rect x="81" y="94" width="36" height="14" rx="4" fill="#617947" />
       {/* Floating dish circle */}
       <circle cx="126" cy="48" r="14" fill="#f6bd2c" stroke="#fff" strokeWidth="2.5" />
       <circle cx="126" cy="48" r="7" fill="#fff" />
@@ -69,7 +69,7 @@ function Step2Illustration() {
       <path d="M48 96 L45 122 M60 96 L64 122" stroke="#c94f3d" strokeWidth="5.5" strokeLinecap="round" />
       {/* Plant */}
       <path d="M36 122 C30 106, 26 96, 33 90 C38 98, 37 110, 36 122 Z" fill="#f6bd2c" />
-      <ellipse cx="90" cy="126" rx="58" ry="6" fill="#d9eadc" />
+      <ellipse cx="90" cy="126" rx="58" ry="6" fill="#e2e9d6" />
     </svg>
   );
 }
@@ -87,10 +87,10 @@ function Step3Illustration() {
       <ellipse cx="124" cy="43" rx="7" ry="2.5" fill="#fff5d6" />
 
       {/* Cozy Sofa / Couch */}
-      <rect x="34" y="72" width="70" height="36" rx="12" fill="#286647" />
-      <rect x="30" y="88" width="12" height="28" rx="6" fill="#1e5037" />
-      <rect x="94" y="88" width="12" height="28" rx="6" fill="#1e5037" />
-      <rect x="38" y="96" width="60" height="18" rx="6" fill="#36805a" />
+      <rect x="34" y="72" width="70" height="36" rx="12" fill="#617947" />
+      <rect x="30" y="88" width="12" height="28" rx="6" fill="#4f6439" />
+      <rect x="94" y="88" width="12" height="28" rx="6" fill="#4f6439" />
+      <rect x="38" y="96" width="60" height="18" rx="6" fill="#738e55" />
       {/* Sofa legs */}
       <rect x="38" y="114" width="5" height="9" rx="2" fill="#8d5524" />
       <rect x="95" y="114" width="5" height="9" rx="2" fill="#8d5524" />
@@ -119,7 +119,7 @@ function Step3Illustration() {
       {/* Homely Thali / Hot Meal Bowl on Table */}
       <ellipse cx="126" cy="87" rx="16" ry="4" fill="#d9a441" />
       <path d="M115 84 C115 76, 137 76, 137 84 Z" fill="#ea7862" />
-      <circle cx="121" cy="81" r="3" fill="#286647" />
+      <circle cx="121" cy="81" r="3" fill="#617947" />
       <circle cx="130" cy="81" r="3" fill="#f6c445" />
 
       {/* Steam curls rising from hot meal */}
@@ -128,7 +128,7 @@ function Step3Illustration() {
       <path d="M133 74 C131 69, 135 66, 133 61" fill="none" stroke="#ea7862" strokeWidth="1.8" strokeLinecap="round" />
 
       {/* Ground shadow */}
-      <ellipse cx="90" cy="126" rx="62" ry="6" fill="#d9eadc" />
+      <ellipse cx="90" cy="126" rx="62" ry="6" fill="#e2e9d6" />
     </svg>
   );
 }
@@ -173,11 +173,11 @@ export default function HowItWorksRoad({
 
       {/* Wavy Road Container */}
       <div
-        className="relative rounded-[28px] border border-[#d6e7d8] overflow-hidden shadow-[0_20px_50px_-16px_rgba(40,102,71,0.14)]"
+        className="relative rounded-[28px] border border-[#e2e9d6] overflow-hidden shadow-[0_20px_50px_-16px_rgba(97,121,71,0.14)]"
         style={{
-          backgroundColor: "#e6f3ea",
+          backgroundColor: "#edf1e6",
           backgroundImage:
-            "radial-gradient(#cce4d2 1.2px, transparent 1.2px), radial-gradient(#d7ecdc 1px, #e6f3ea 1px)",
+            "radial-gradient(#c6d3b6 1.2px, transparent 1.2px), radial-gradient(#e2e9d6 1px, #edf1e6 1px)",
           backgroundSize: "28px 28px",
           backgroundPosition: "0 0, 14px 14px",
         }}
@@ -224,7 +224,7 @@ export default function HowItWorksRoad({
             {/* Step 1 */}
             <div className="flex flex-col items-center pt-1">
               <div className="flex items-start gap-2.5 max-w-[270px]">
-                <span className="font-black text-[56px] leading-[0.88] text-[#1d5e3c] select-none">
+                <span className="font-black text-[56px] leading-[0.88] text-[#617947] select-none">
                   1
                 </span>
                 <div>
@@ -248,7 +248,7 @@ export default function HowItWorksRoad({
             {/* Step 2 (lower dip on road) */}
             <div className="flex flex-col items-center pt-14">
               <div className="flex items-start gap-2.5 max-w-[275px]">
-                <span className="font-black text-[56px] leading-[0.88] text-[#1d5e3c] select-none">
+                <span className="font-black text-[56px] leading-[0.88] text-[#617947] select-none">
                   2
                 </span>
                 <div>
@@ -272,7 +272,7 @@ export default function HowItWorksRoad({
             {/* Step 3 */}
             <div className="flex flex-col items-center pt-4">
               <div className="flex items-start gap-2.5 max-w-[275px]">
-                <span className="font-black text-[56px] leading-[0.88] text-[#1d5e3c] select-none">
+                <span className="font-black text-[56px] leading-[0.88] text-[#617947] select-none">
                   3
                 </span>
                 <div>
@@ -303,9 +303,9 @@ export default function HowItWorksRoad({
           {steps.map(({ num, title, desc, Illustration }) => (
             <div key={num} className="relative flex items-start gap-4 pl-2">
               <div className="relative z-10 mt-2 w-7 h-7 rounded-full bg-[#f6bd2c] border-4 border-white shadow-md shrink-0" />
-              <div className="bg-white/80 backdrop-blur-xs rounded-[18px] p-4 border border-[#d4e7d6] flex-1">
+              <div className="bg-white/80 backdrop-blur-xs rounded-[18px] p-4 border border-[#e2e9d6] flex-1">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-black text-[34px] leading-none text-[#1d5e3c]">
+                  <span className="font-black text-[34px] leading-none text-[#617947]">
                     {num}
                   </span>
                   <h3 className="font-bold text-[16px] text-[#1d2822] m-0">{title}</h3>

@@ -108,7 +108,7 @@ export default function KitchenMediaCarousel({
       {/* Top Left Meal Type Badge */}
       <span
         className={`absolute top-4 left-4 z-10 rounded-full bg-white/95 backdrop-blur-xs px-3.5 py-1.5 text-[12px] font-bold shadow-sm ${
-          kind === "nonveg" ? "text-[#b9493f]" : "text-[#286647]"
+          kind === "nonveg" ? "text-[#b9493f]" : "text-[#617947]"
         }`}
       >
         {typeLabel}

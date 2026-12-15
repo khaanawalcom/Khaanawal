@@ -425,7 +425,7 @@ export default function HomePage() {
             {/* Mobile City Dropdown */}
             <div className="flex sm:hidden items-center gap-2 w-full">
               <span
-                className="w-9 h-9 rounded-[11px] bg-[#f0f6ed] text-[#286647] grid place-items-center shrink-0"
+                className="w-9 h-9 rounded-[11px] bg-[#f4f7ef] text-[#617947] grid place-items-center shrink-0"
                 aria-hidden="true"
               >
                 <svg
@@ -448,7 +448,7 @@ export default function HomePage() {
                   aria-label={t.popularCities}
                   value={city}
                   onChange={(e) => handleCitySelect(e.target.value)}
-                  className="w-full appearance-none rounded-[12px] border border-[#286647]/35 bg-[#f0f6ed] text-[#286647] font-bold text-[13px] px-3.5 py-2 pr-8 outline-none focus:border-[#286647]"
+                  className="w-full appearance-none rounded-[12px] border border-[#617947]/35 bg-[#f4f7ef] text-[#617947] font-bold text-[13px] px-3.5 py-2 pr-8 outline-none focus:border-[#617947]"
                 >
                   {cities.map((c) => (
                     <option key={c.id} value={c.name}>
@@ -464,7 +464,7 @@ export default function HomePage() {
                   strokeWidth="2.4"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  className="w-4 h-4 text-[#286647] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+                  className="w-4 h-4 text-[#617947] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
                   aria-hidden="true"
                 >
                   <path d="m6 9 6 6 6-6" />
@@ -483,8 +483,8 @@ export default function HomePage() {
                   type="button"
                   onClick={() => handleCitySelect(c.name)}
                   className={`rounded-full px-4 py-2 text-[13px] whitespace-nowrap font-semibold cursor-pointer transition ${city === c.name
-                    ? "bg-[#286647] text-white shadow-[0_6px_16px_rgba(40,102,71,0.24)]"
-                    : "border border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8] hover:bg-white"
+                    ? "bg-[#617947] text-white shadow-[0_6px_16px_rgba(97,121,71,0.24)]"
+                    : "border border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#c6d3b6] hover:bg-white"
                     }`}
                 >
                   {tr(c.name)}
@@ -495,8 +495,8 @@ export default function HomePage() {
 
           {/* STEP 3: Location Search & Radius */}
           <div className="flex flex-row gap-2 sm:gap-3 items-stretch">
-            <label className="flex-1 min-w-0 h-[44px] sm:h-[54px] border border-[#dde3d7] rounded-[13px] sm:rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#286647] focus-within:ring-4 focus-within:ring-[#286647]/10 cursor-text">
-              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] bg-[#e8f1e7] text-[#286647] grid place-items-center shrink-0">
+            <label className="flex-1 min-w-0 h-[44px] sm:h-[54px] border border-[#dde3d7] rounded-[13px] sm:rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#617947] focus-within:ring-4 focus-within:ring-[#617947]/10 cursor-text">
+              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] bg-[#edf1e6] text-[#617947] grid place-items-center shrink-0">
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 24 24"
@@ -550,10 +550,10 @@ export default function HomePage() {
               title={t.useLocation.replace(/^◎\s*/, "")}
               className={`w-[44px] sm:w-auto h-[44px] sm:h-[54px] shrink-0 text-white rounded-[13px] sm:rounded-[15px] sm:px-5 font-semibold text-[13.5px] cursor-pointer whitespace-nowrap inline-flex items-center justify-center gap-2 shadow-sm transition ${
                 locatingGps
-                  ? "bg-[#286647] animate-pulse"
+                  ? "bg-[#617947] animate-pulse"
                   : locationMode === "gps" && userCoords
-                  ? "bg-[#286647] hover:bg-[#20553a]"
-                  : "bg-[#202b24] hover:bg-[#286647]"
+                  ? "bg-[#617947] hover:bg-[#4f6439]"
+                  : "bg-[#202b24] hover:bg-[#617947]"
               }`}
             >
               <svg
@@ -591,8 +591,8 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setRadiusKm(r)}
                     className={`px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${radiusKm === r
-                      ? "border-[#286647] bg-[#e8f1e7] text-[#286647]"
-                      : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#b7cfb8]"
+                      ? "border-[#617947] bg-[#edf1e6] text-[#617947]"
+                      : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#c6d3b6]"
                       }`}
                   >
                     {r} {h.kmUnit}
@@ -619,7 +619,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setMealFilter(option.value)}
                     className={`rounded-full px-2.5 sm:px-3.5 py-1 text-[11.5px] sm:text-[13px] font-semibold whitespace-nowrap cursor-pointer transition ${mealFilter === option.value
-                      ? "bg-white text-[#286647] shadow-sm"
+                      ? "bg-white text-[#617947] shadow-sm"
                       : "bg-transparent text-[#55645a] hover:text-[#202b24]"
                       }`}
                   >
@@ -637,7 +637,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => handleCitySelect(city)}
-                  className="text-[#286647] font-semibold underline cursor-pointer"
+                  className="text-[#617947] font-semibold underline cursor-pointer"
                 >
                   {h.reset}
                 </button>
@@ -704,7 +704,7 @@ export default function HomePage() {
                     ? `0 ${h.within} ${radiusKm} ${h.kmUnit} · ${nearestFallback.length}`
                     : `${khanawals.length} ${h.khanawalsNearby}`}
               </strong>
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#e8f1e7] text-[#286647]">
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#edf1e6] text-[#617947]">
                 {h.liveVerified}
               </span>
             </div>
@@ -728,7 +728,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={() => stopLiveLocation(city)}
-                      className="px-2.5 py-1 rounded-full bg-[#286647] text-white font-bold text-[11px] cursor-pointer"
+                      className="px-2.5 py-1 rounded-full bg-[#617947] text-white font-bold text-[11px] cursor-pointer"
                     >
                       {h.resetToCityPrefix} {tr(city)}
                     </button>
@@ -746,7 +746,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={loadKhanawals}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#286647] hover:bg-[#20553a] text-white px-4 py-1.5 text-[12.5px] font-semibold cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white px-4 py-1.5 text-[12.5px] font-semibold cursor-pointer transition"
                 >
                   Retry
                 </button>
@@ -765,9 +765,9 @@ export default function HomePage() {
                   onMouseEnter={() => setHoveredId(v.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => router.push(`/khanawal/${v.slug}`)}
-                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[92px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2.5 rounded-[18px] sm:rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(40,102,71,0.14)] ${hoveredId === v.id
-                    ? "bg-[#f4f9f2] border border-[#286647] shadow-[0_14px_30px_-10px_rgba(40,102,71,0.18)]"
-                    : "bg-white border border-[#e5eae0] hover:border-[#9ec2a5]"
+                  className={`grid grid-cols-[142px_1fr] max-[850px]:grid-cols-[120px_1fr] max-[520px]:grid-cols-[92px_1fr] gap-[14px] max-[520px]:gap-[10px] p-3 max-[520px]:p-2.5 rounded-[18px] sm:rounded-[20px] mb-3 transition cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-10px_rgba(97,121,71,0.14)] ${hoveredId === v.id
+                    ? "bg-[#f4f7ef] border border-[#617947] shadow-[0_14px_30px_-10px_rgba(97,121,71,0.18)]"
+                    : "bg-white border border-[#e5eae0] hover:border-[#b3c4a0]"
                     }`}
                 >
                   <div className="h-[148px] max-[850px]:h-[135px] max-[520px]:h-[112px] rounded-[12px] sm:rounded-[14px] overflow-hidden relative">
@@ -781,7 +781,7 @@ export default function HomePage() {
                         ? "text-[#b9493f]"
                         : v.kind === "both"
                           ? "text-[#9c6318]"
-                          : "text-[#286647]"
+                          : "text-[#617947]"
                         }`}
                     >
                       {localizeKindLabel(v.kind, lang, v.typeLabel)}
@@ -798,7 +798,7 @@ export default function HomePage() {
                           {tr(v.area)}
                         </p>
                       </div>
-                      <span className="text-[#286647] bg-[#f0f6ed] px-2 py-0.5 rounded-full text-[12px] max-[520px]:text-[11px] font-bold whitespace-nowrap">
+                      <span className="text-[#617947] bg-[#f4f7ef] px-2 py-0.5 rounded-full text-[12px] max-[520px]:text-[11px] font-bold whitespace-nowrap">
                         ★ {v.rating}
                       </span>
                     </div>
@@ -808,7 +808,7 @@ export default function HomePage() {
                         <span
                           className={`inline-flex items-center gap-1 rounded-full text-[10.5px] max-[520px]:text-[9.5px] px-2 py-0.5 font-bold border ${
                             openStatus.isOpen
-                              ? "bg-[#e9f5ec] text-[#1f6a42] border-[#b9dfc4]"
+                              ? "bg-[#edf1e6] text-[#617947] border-[#c6d3b6]"
                               : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
                           }`}
                         >
@@ -820,7 +820,7 @@ export default function HomePage() {
                           {openLabel.statusWord} · {openLabel.timingNote}
                         </span>
                       )}
-                      <span className="self-start bg-[#f4f7f0] text-[#5d6f49] rounded-full text-[10px] max-[520px]:text-[9px] px-2.5 py-1 font-bold">
+                      <span className="self-start bg-[#f4f7ef] text-[#5d6f49] rounded-full text-[10px] max-[520px]:text-[9px] px-2.5 py-1 font-bold">
                         ✦ {tr(v.badgeTag)}
                       </span>
                       {mealFilter === "all" && v.kind === "both" && (
@@ -855,7 +855,7 @@ export default function HomePage() {
                               block: "nearest",
                             });
                           }}
-                          className="border border-[#cde0d1] bg-[#f3f8f4] hover:bg-[#e5f1e7] text-[#286647] rounded-full px-2.5 py-2 max-[520px]:px-2 max-[520px]:py-1.5 text-[11.5px] max-[520px]:text-[10.5px] font-semibold cursor-pointer transition"
+                          className="border border-[#c6d3b6] bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] rounded-full px-2.5 py-2 max-[520px]:px-2 max-[520px]:py-1.5 text-[11.5px] max-[520px]:text-[10.5px] font-semibold cursor-pointer transition"
                         >
                           📍 {h.mapBtn}
                         </button>
@@ -865,7 +865,7 @@ export default function HomePage() {
                             e.stopPropagation();
                             router.push(`/khanawal/${v.slug}`);
                           }}
-                          className="bg-[#286647] hover:bg-[#20553a] text-white rounded-full px-3.5 py-2 max-[520px]:px-2.5 max-[520px]:py-1.5 text-[12px] max-[520px]:text-[11px] font-semibold cursor-pointer transition"
+                          className="bg-[#617947] hover:bg-[#4f6439] text-white rounded-full px-3.5 py-2 max-[520px]:px-2.5 max-[520px]:py-1.5 text-[12px] max-[520px]:text-[11px] font-semibold cursor-pointer transition"
                         >
                           {h.viewMenu}
                         </button>
@@ -897,18 +897,22 @@ export default function HomePage() {
         <div className="w-full px-3 sm:px-5 flex justify-between gap-5 flex-wrap items-center">
           <div className="flex items-center gap-2.5 flex-wrap">
             <img
-              src={encodeURI("/images/Marathi Thali Logo.png")}
-              alt="Khanaval"
-              className="h-[58px] max-[520px]:h-[48px] w-auto object-contain mix-blend-multiply"
+              src={lang === "en" ? "/images/logo-en.jpg" : "/images/logo-mr.jpg"}
+              alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
+              className={`${
+                lang === "en"
+                  ? "h-[38px] max-[520px]:h-[30px]"
+                  : "h-[48px] max-[520px]:h-[38px]"
+              } w-auto object-contain brightness-[1.035] mix-blend-multiply`}
             />
             <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#286647]">
+            <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#617947]">
               {t.vendorDashboard}
             </Link>
             <span>·</span>
-            <Link href="/admin" className="text-[#536058] font-medium hover:text-[#286647]">
+            <Link href="/admin" className="text-[#536058] font-medium hover:text-[#617947]">
               {t.adminPanel}
             </Link>
           </div>

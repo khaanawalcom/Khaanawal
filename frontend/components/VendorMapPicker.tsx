@@ -14,7 +14,7 @@ interface VendorMapPickerProps {
 function createVendorPinElement(shopName: string): HTMLElement {
   const pill = document.createElement("div");
   pill.className =
-    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap bg-[#286647] text-white shadow-lg border border-white";
+    "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold whitespace-nowrap bg-[#617947] text-white shadow-lg border border-white";
   pill.textContent = `● ${shopName}`;
   return pill;
 }
