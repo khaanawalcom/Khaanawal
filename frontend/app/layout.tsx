@@ -19,7 +19,12 @@ export const metadata: Metadata = {
   description:
     "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
   icons: {
-    icon: "/images/logo-en.jpg",
+    icon: [
+      { url: "/icon.png", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
   },
 };
 
