@@ -21,6 +21,48 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
   try {
     const { flow = 'SIGNUP' } = req.body || {};
 
+    if (flow === 'ONBOARDING') {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Please log in as vendor first.' });
+      }
+      const {
+        onboardingTier = 'SELF_500',
+        licenseNumber = '',
+        foodSafetyDocUrl = '',
+        panNumber = '',
+        panDocUrl = '',
+        aadhaarNumber = '',
+        aadhaarDocUrl = '',
+      } = req.body || {};
+
+      if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
+        return res.status(400).json({
+          error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
+        });
+      }
+      if (!panDocUrl && !panNumber) {
+        return res.status(400).json({
+          error: 'Please provide your PAN Card number or upload your PAN Card document.',
+        });
+      }
+      if (!aadhaarDocUrl && !aadhaarNumber) {
+        return res.status(400).json({
+          error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
+        });
+      }
+
+      const amountInr = onboardingTier === 'TEAM_1500' ? 1500 : 500;
+      if (!isRazorpayEnabled()) {
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+      }
+      const order = await createRazorpayOrder({
+        amountInr,
+        receipt: `onboard_${Date.now()}`,
+        notes: { flow: 'ONBOARDING', userId: req.user.id, onboardingTier },
+      });
+      return res.json(order);
+    }
+
     if (flow === 'ENROLL') {
       if (req.user?.role === 'VENDOR') {
         const existingShop = await prisma.orm.public.Khanawal
@@ -94,21 +136,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
     }
     if (!businessName || !area) {
       return res.status(400).json({ error: 'Khanaval / Shop name and area are required for Vendor sign up.' });
-    }
-    if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
-      return res.status(400).json({
-        error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
-      });
-    }
-    if (!panDocUrl && !panNumber) {
-      return res.status(400).json({
-        error: 'Please provide your PAN Card number or upload your PAN Card document.',
-      });
-    }
-    if (!aadhaarDocUrl && !aadhaarNumber) {
-      return res.status(400).json({
-        error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
-      });
     }
     if (!isNotHotelConfirmed || !termsAccepted) {
       return res.status(400).json({

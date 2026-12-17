@@ -87,7 +87,13 @@ router.get('/overview', async (_req, res) => {
 // POST /api/admin/applications/:id/review -> Approve or Reject with reason & recommendations
 router.post('/applications/:id/review', async (req, res) => {
   try {
-    const { decision, rejectionReason = '', recommendations = '' } = req.body; // APPROVE | REJECT
+    const {
+      decision,
+      rejectionReason = '',
+      recommendations = '',
+      confirmFeeAndGoLive = false,
+      planBillingCycle = 'MONTHLY',
+    } = req.body; // APPROVE | REJECT
     if (!['APPROVE', 'REJECT'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
     }
@@ -97,22 +103,24 @@ router.post('/applications/:id/review', async (req, res) => {
       return res.status(404).json({ error: 'Application not found.' });
     }
 
-    const alreadyPaid = existing.feeStatus === 'PAID_CONFIRMED';
+    const markPaid = Boolean(confirmFeeAndGoLive) || existing.feeStatus === 'PAID_CONFIRMED';
     const nextStatus =
       decision === 'APPROVE'
-        ? alreadyPaid
+        ? markPaid
           ? 'LIVE'
           : 'APPROVED_FEE_PENDING'
         : 'NOT_APPROVED';
 
+    const days = planBillingCycle === 'YEARLY' ? 365 : planBillingCycle === 'QUARTERLY' ? 90 : 30;
     const updateData = {
       status: nextStatus,
       rejectionReason: decision === 'REJECT' ? rejectionReason : null,
-      recommendations: recommendations || null,
+      recommendations: recommendations || existing.recommendations || null,
+      ...(decision === 'APPROVE' && confirmFeeAndGoLive ? { feeStatus: 'PAID_CONFIRMED' } : {}),
     };
-    if (decision === 'APPROVE' && alreadyPaid && !existing.renewalDate) {
-      updateData.planBillingCycle = existing.planBillingCycle || 'MONTHLY';
-      updateData.renewalDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    if (decision === 'APPROVE' && markPaid && !existing.renewalDate) {
+      updateData.planBillingCycle = existing.planBillingCycle || planBillingCycle;
+      updateData.renewalDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
     }
 
     const updated = await prisma.orm.public.Khanawal

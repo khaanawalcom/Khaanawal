@@ -80,21 +80,6 @@ router.post('/register', async (req, res) => {
       if (!businessName || !area) {
         return res.status(400).json({ error: 'Khanaval / Shop name and area are required for Vendor sign up.' });
       }
-      if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
-        return res.status(400).json({
-          error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
-        });
-      }
-      if (!panDocUrl && !panNumber) {
-        return res.status(400).json({
-          error: 'Please provide your PAN Card number or upload your PAN Card document.',
-        });
-      }
-      if (!aadhaarDocUrl && !aadhaarNumber) {
-        return res.status(400).json({
-          error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
-        });
-      }
       if (!isNotHotelConfirmed || !termsAccepted) {
         return res.status(400).json({
           error: 'Please confirm this is a homely Khanaval (Not Hotels & No Restaurants) and accept Terms.',
@@ -187,7 +172,9 @@ router.post('/register', async (req, res) => {
           aiCheckNotes: `${
             hasBlocked
               ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
-              : 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.'
+              : foodSafetyDocUrl
+              ? 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.'
+              : '[AWAITING_SELLER_CHOICE] Account created. Seller will choose Self Fill (₹500) or Fill by Our Team (₹1,500) after login.'
           }${verifiedPayment ? ` · Razorpay Paid (${verifiedPayment.paymentId})` : ''}`,
         });
         await tx.orm.public.MenuItem.create({
@@ -222,8 +209,9 @@ router.post('/register', async (req, res) => {
       return res.status(201).json({
         success: true,
         pendingApproval: true,
-        message:
-          'Your Khanawal & Food Safety Document request has been sent to the Admin Panel! Once Admin approves your application, you can log in with your email/mobile and password.',
+        message: foodSafetyDocUrl
+          ? 'Your Khanawal & Food Safety Document request has been sent to the Admin Panel! Once Admin approves your application, you can log in with your email/mobile and password.'
+          : 'Your Khanawal account is created! Log in now to choose Self Fill (₹500) or Fill by Our Team (₹1,500), upload your documents, and unlock your dashboard.',
         user: sanitizeUser(user),
         khanawal: createdKhanawal,
       });
@@ -266,16 +254,15 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Enforce Admin Approval Gate for Vendors
+    // Vendors must choose an onboarding option after login; allow PENDING_REVIEW / APPROVED_FEE_PENDING into onboarding portal
     if (user.role === 'VENDOR') {
       const shop = await prisma.orm.public.Khanawal
         .where({ ownerId: user.id })
         .orderBy((k) => k.createdAt.desc())
         .first();
-      if (!shop || shop.status === 'PENDING_REVIEW') {
+      if (!shop) {
         return res.status(403).json({
-          error:
-            'Pending Admin Approval: Your Khanawal application and Food Safety documents are under Admin review. You can log in once Admin approves your shop.',
+          error: 'No Khanawal shop linked to this vendor account yet.',
         });
       }
       if (shop.status === 'NOT_APPROVED') {
