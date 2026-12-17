@@ -110,7 +110,7 @@ export const AUTH_I18N: Record<LangCode, AuthTranslation> = {
     goToVendorLoginBtn: "Go to Vendor Log In →",
     closeBtn: "Close",
     pendingApprovalFallbackMsg:
-      "Your application & Food Safety Document were sent to Admin. Once approved, log in with your credentials.",
+      "Your Khanawal account is created! Log in now to choose Self Fill (₹500) or Fill by Our Team (₹1,500), upload your documents, and unlock your dashboard.",
     labelVendorEmailPhone: "Owner Email or Mobile",
     labelAdminEmailPhone: "Admin Email or Mobile",
     labelClientEmailPhone: "Email or Mobile Number",
@@ -202,7 +202,7 @@ export const AUTH_I18N: Record<LangCode, AuthTranslation> = {
     goToVendorLoginBtn: "विक्रेता लॉग इनकडे जा →",
     closeBtn: "बंद करा",
     pendingApprovalFallbackMsg:
-      "तुमचा अर्ज व अन्न सुरक्षा कागदपत्र अ‍ॅडमिनकडे पाठवले आहे. मंजुरी मिळाल्यानंतर तुमच्या माहितीने लॉग इन करा.",
+      "तुमचे खानावळ खाते तयार झाले आहे! आता लॉग इन करून Self Fill (₹500) किंवा आमच्या टीमकडून भरून घ्या (₹1,500) हा पर्याय निवडा आणि कागदपत्रे सबमिट करा.",
     labelVendorEmailPhone: "मालकाचा ईमेल किंवा मोबाईल",
     labelAdminEmailPhone: "अ‍ॅडमिन ईमेल किंवा मोबाईल",
     labelClientEmailPhone: "ईमेल किंवा मोबाईल नंबर",
@@ -294,7 +294,7 @@ export const AUTH_I18N: Record<LangCode, AuthTranslation> = {
     goToVendorLoginBtn: "विक्रेता लॉग इन पर जाएं →",
     closeBtn: "बंद करें",
     pendingApprovalFallbackMsg:
-      "आपका आवेदन और फ़ूड सेफ्टी दस्तावेज़ एडमिन को भेज दिया गया है। स्वीकृति के बाद अपने विवरण से लॉग इन करें।",
+      "आपका खानावळ अकाउंट बन गया है! अब लॉग इन करके Self Fill (₹500) या टीम द्वारा भरें (₹1,500) विकल्प चुनें और दस्तावेज़ अपलोड करें।",
     labelVendorEmailPhone: "मालिक का ईमेल या मोबाइल",
     labelAdminEmailPhone: "एडमिन ईमेल या मोबाइल",
     labelClientEmailPhone: "ईमेल या मोबाइल नंबर",

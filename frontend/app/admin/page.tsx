@@ -93,6 +93,7 @@ export default function AdminDashboardPage() {
   const [toast, setToast] = useState("");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
+  const [adminTab, setAdminTab] = useState<"applications" | "cities" | "carousel" | "reviews" | "audit">("applications");
   const [cycles, setCycles] = useState<Record<string, string>>({});
 
   // Popular Cities Admin CRUD state
@@ -145,20 +146,34 @@ export default function AdminDashboardPage() {
     }
   }, [user?.role, loadOverview]);
 
-  async function reviewApp(id: string, decision: "APPROVE" | "REJECT") {
+  async function reviewApp(
+    id: string,
+    decision: "APPROVE" | "REJECT",
+    confirmFeeAndGoLive = false
+  ) {
     const reason = rejectReasons[id] || "Needs clearer residential kitchen license or photos.";
     await apiFetch(`/api/admin/applications/${id}/review`, {
       method: "POST",
       body: JSON.stringify({
         decision,
+        confirmFeeAndGoLive,
+        planBillingCycle: cycles[id] || "MONTHLY",
         rejectionReason: decision === "REJECT" ? reason : "",
         recommendations:
           decision === "APPROVE"
-            ? "Approved by Admin. Proceed to platform fee confirmation."
+            ? confirmFeeAndGoLive
+              ? "Verified, payment confirmed & approved by Admin. Seller dashboard unlocked."
+              : "Approved by Admin. Proceed to platform fee confirmation."
             : "Update kitchen photos/license and resubmit.",
       }),
     });
-    setToast(`Application ${decision === "APPROVE" ? "approved" : "marked not approved"}.`);
+    setToast(
+      decision === "APPROVE"
+        ? confirmFeeAndGoLive
+          ? "Payment verified & Khanaval approved — Seller can now log in to their full dashboard!"
+          : "Application approved (awaiting fee confirmation)."
+        : "Application marked not approved."
+    );
     await loadOverview();
   }
 
@@ -720,7 +735,40 @@ export default function AdminDashboardPage() {
                 ))}
               </section>
 
+              {/* Admin Workspace Tabs */}
+              <nav
+                aria-label="Admin dashboard sections"
+                className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#e5ebe0]"
+              >
+                {(
+                  [
+                    { id: "applications", label: "Vendors & Approvals" },
+                    { id: "cities", label: "Popular Cities" },
+                    { id: "carousel", label: "Hero Carousel" },
+                    { id: "reviews", label: "Reviews & Videos" },
+                    { id: "audit", label: "Audit Log" },
+                  ] as const
+                ).map((tab) => {
+                  const active = adminTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setAdminTab(tab.id)}
+                      className={`shrink-0 px-4 py-2 rounded-t-[14px] text-[13px] font-bold transition-all cursor-pointer border border-b-0 ${
+                        active
+                          ? "bg-[#617947] text-white border-[#617947] shadow-[0_4px_12px_#61794725]"
+                          : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </nav>
+
               {/* Manage Popular Cities (Editable by Admin) */}
+              {adminTab === "cities" && (
               <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
@@ -879,8 +927,10 @@ export default function AdminDashboardPage() {
                   })}
                 </div>
               </section>
+              )}
 
               {/* Hero Carousel Manager (Full CRUD Editable by Admin) */}
+              {adminTab === "carousel" && (
               <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
@@ -1025,8 +1075,10 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
               </section>
+              )}
 
               {/* Vendor Enrollment, Fee Cycle & Review-based Service Stop */}
+              {adminTab === "applications" && (
               <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
                 <h2 className="font-playfair font-bold text-[24px] m-0">
                   Vendor Enrollment, Fee Renewal &amp; Review Check
@@ -1059,6 +1111,17 @@ export default function AdminDashboardPage() {
                                   }`}
                               >
                                 {k.status}
+                              </span>
+                              <span
+                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                                  k.onboardingTier === "TEAM_1500"
+                                    ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
+                                    : "bg-white border-[#e7e9e2] text-[#536058]"
+                                }`}
+                              >
+                                {k.onboardingTier === "TEAM_1500"
+                                  ? "👥 Fill by Team (₹1,500)"
+                                  : "📝 Self Fill (₹500)"}
                               </span>
                               <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2]">
                                 AI: {k.aiCheckStatus}
@@ -1165,8 +1228,12 @@ export default function AdminDashboardPage() {
                             </div>
                             <Link
                               href={`/vendor?khanawalId=${k.id}`}
-                              title={`View Vendor Dashboard for ${k.name}`}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] text-[12px] font-bold transition"
+                              title={`Open Seller Dashboard for ${k.name}`}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-bold transition ${
+                                k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
+                                  ? "bg-[#617947] hover:bg-[#4f6439] border-[#617947] text-white"
+                                  : "bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
+                              }`}
                             >
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
@@ -1182,7 +1249,11 @@ export default function AdminDashboardPage() {
                                 <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                                 <circle cx="12" cy="12" r="3" />
                               </svg>
-                              <span>View Dashboard</span>
+                              <span>
+                                {k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
+                                  ? "Fill Seller Dashboard"
+                                  : "View Dashboard"}
+                              </span>
                             </Link>
                           </div>
                         </div>
@@ -1192,10 +1263,17 @@ export default function AdminDashboardPage() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => reviewApp(k.id, "APPROVE")}
-                                className="bg-[#617947] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                onClick={() => reviewApp(k.id, "APPROVE", true)}
+                                className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
                               >
-                                ✓ Approve application
+                                ✓ Verify Payment &amp; Approve (Go Live)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => reviewApp(k.id, "APPROVE", false)}
+                                className="bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                              >
+                                Approve (Fee Pending)
                               </button>
                               <input
                                 value={rejectReasons[k.id] || ""}
@@ -1213,6 +1291,32 @@ export default function AdminDashboardPage() {
                                 Not approved
                               </button>
                             </>
+                          )}
+                          {k.status === "LIVE" && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <a
+                                href={`https://wa.me/${k.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                                  `Namaste! Your Khanaval "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
+                                )}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold"
+                              >
+                                💬 Notify Seller (WhatsApp)
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(
+                                    `Your Khanaval "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
+                                  );
+                                  setToast(`Copied dashboard login update message for ${k.name}.`);
+                                }}
+                                className="bg-white border border-[#e7e9e2] text-[#536058] px-3 py-1.5 rounded-[9px] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
+                              >
+                                📋 Copy Login Update
+                              </button>
+                            </div>
                           )}
 
                           {(k.status === "APPROVED_FEE_PENDING" || k.feeStatus === "UNPAID") &&
@@ -1273,9 +1377,10 @@ export default function AdminDashboardPage() {
                   })}
                 </div>
               </section>
+              )}
 
-              {/* Review & Video Moderation + Audit Log */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Review & Video Moderation */}
+              {adminTab === "reviews" && (
                 <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                   <h2 className="font-playfair font-bold text-[22px] m-0">
                     Review Check &amp; Video Moderation
@@ -1315,7 +1420,10 @@ export default function AdminDashboardPage() {
                     </div>
                   ))}
                 </section>
+              )}
 
+              {/* System Audit Log */}
+              {adminTab === "audit" && (
                 <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                   <h2 className="font-playfair font-bold text-[22px] m-0">
                     System Audit Log
@@ -1339,7 +1447,7 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
                 </section>
-              </div>
+              )}
             </>
           )}
         </main>

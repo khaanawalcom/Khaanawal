@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
 import { AUTH_I18N } from "@/lib/authI18n";
 import { LangCode } from "@/lib/i18n";
-import { compressImageToDataUrl } from "@/lib/imageUpload";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { User } from "@/lib/types";
@@ -59,21 +58,11 @@ export function AuthPanel({
   const [dob, setDob] = useState("1997-08-14");
   const [city, setCity] = useState("Pune");
 
-  // Vendor signup fields (Food Safety + PAN Card + Aadhaar Card)
+  // Vendor signup fields
   const [businessName, setBusinessName] = useState("");
   const [area, setArea] = useState("");
   const [address, setAddress] = useState("");
   const [kind, setKind] = useState("veg");
-  const [licenseNumber, setLicenseNumber] = useState("");
-  const [foodSafetyDocName, setFoodSafetyDocName] = useState("");
-  const [foodSafetyDocUrl, setFoodSafetyDocUrl] = useState("");
-  const [panNumber, setPanNumber] = useState("");
-  const [panDocName, setPanDocName] = useState("");
-  const [panDocUrl, setPanDocUrl] = useState("");
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
-  const [aadhaarDocName, setAadhaarDocName] = useState("");
-  const [aadhaarDocUrl, setAadhaarDocUrl] = useState("");
-  const [onboardingTier, setOnboardingTier] = useState<"SELF_500" | "TEAM_1500">("SELF_500");
   const [isNotHotelConfirmed, setIsNotHotelConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -102,37 +91,6 @@ export function AuthPanel({
     if (!lockRole) {
       if (user.role === "VENDOR") router.push("/vendor");
       else if (user.role === "ADMIN") router.push("/admin");
-    }
-  }
-
-  async function handleDocUpload(
-    file: File | undefined,
-    setUrl: (v: string) => void,
-    setName: (v: string) => void
-  ) {
-    if (!file) return;
-    setError("");
-    try {
-      if (file.type.startsWith("image/")) {
-        const compressed = await compressImageToDataUrl(file, 1100, 0.85);
-        setUrl(compressed);
-        setName(file.name);
-      } else {
-        if (file.size > 2 * 1024 * 1024) {
-          setError(a.docTooLargeErr);
-          return;
-        }
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onerror = () => reject(new Error(a.docReadErr));
-          reader.onload = () => resolve(String(reader.result));
-          reader.readAsDataURL(file);
-        });
-        setUrl(dataUrl);
-        setName(file.name);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : a.docAttachErr);
     }
   }
 
@@ -176,16 +134,7 @@ export function AuthPanel({
         area: role === "VENDOR" ? area : undefined,
         address: role === "VENDOR" ? address : undefined,
         kind: role === "VENDOR" ? kind : undefined,
-        licenseNumber: role === "VENDOR" ? licenseNumber : undefined,
-        foodSafetyDocName: role === "VENDOR" ? foodSafetyDocName : undefined,
-        foodSafetyDocUrl: role === "VENDOR" ? foodSafetyDocUrl : undefined,
-        panNumber: role === "VENDOR" ? panNumber : undefined,
-        panDocName: role === "VENDOR" ? panDocName : undefined,
-        panDocUrl: role === "VENDOR" ? panDocUrl : undefined,
-        aadhaarNumber: role === "VENDOR" ? aadhaarNumber : undefined,
-        aadhaarDocName: role === "VENDOR" ? aadhaarDocName : undefined,
-        aadhaarDocUrl: role === "VENDOR" ? aadhaarDocUrl : undefined,
-        onboardingTier: role === "VENDOR" ? onboardingTier : undefined,
+        onboardingTier: role === "VENDOR" ? "SELF_500" : undefined,
         isNotHotelConfirmed,
         termsAccepted,
       };
@@ -218,7 +167,7 @@ export function AuthPanel({
             amountPaise: orderRes.amount,
             currency: orderRes.currency || "INR",
             title: a.razorpayTitle,
-            description: `${onboardingTier === "TEAM_1500" ? a.razorpayTeamSetup : a.razorpaySelfSubmit} ${a.razorpayFeeWord} (₹${orderRes.amountInr})`,
+            description: `${a.razorpaySelfSubmit} ${a.razorpayFeeWord} (₹${orderRes.amountInr})`,
             prefill: {
               name: name.trim(),
               email: email.trim() || undefined,
@@ -227,7 +176,7 @@ export function AuthPanel({
             notes: {
               businessName: businessName.trim(),
               city,
-              onboardingTier,
+              onboardingTier: "SELF_500",
             },
           });
         }
@@ -379,11 +328,6 @@ export function AuthPanel({
           <p className="text-[13.5px] text-[#5e6c63] leading-[1.6] m-0">
             {pendingSuccessMsg}
           </p>
-          {foodSafetyDocName && (
-            <div className="text-[12px] bg-[#f6f8f4] border border-[#e3e9de] rounded-[10px] px-3 py-2 text-[#617947] font-semibold">
-              📄 {a.attachedFoodSafetyPrefix} {foodSafetyDocName}
-            </div>
-          )}
           <div className="pt-2 flex flex-col sm:flex-row gap-2">
             <button
               type="button"
@@ -646,141 +590,6 @@ export function AuthPanel({
                   placeholder={a.shopAddressPlaceholder}
                   className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                 />
-              </div>
-
-              {/* Verification Documents: Food Safety + PAN Card + Aadhaar Card */}
-              <div className="p-3 rounded-[12px] border border-[#dce4d7] bg-[#f8faf6] space-y-3">
-                <div className="text-[12px] font-bold text-[#617947]">
-                  {a.kycHeading}
-                </div>
-
-                {/* 1. FSSAI / Food Safety */}
-                <div className="space-y-1.5 pb-2.5 border-b border-[#e5eae0]">
-                  <label className="block text-[11.5px] font-semibold">
-                    {a.fssaiNumberLabel}
-                  </label>
-                  <input
-                    value={licenseNumber}
-                    onChange={(e) => setLicenseNumber(e.target.value)}
-                    placeholder={a.fssaiNumberPlaceholder}
-                    className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11.5px] font-semibold">
-                      {a.foodSafetyDocLabel}
-                    </span>
-                    <label className="px-3 py-1 rounded-full bg-[#617947] text-white text-[11px] font-bold cursor-pointer hover:bg-[#4f6439]">
-                      {foodSafetyDocUrl ? a.changeFssaiBtn : a.uploadFssaiBtn}
-                      <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleDocUpload(
-                            e.target.files?.[0],
-                            setFoodSafetyDocUrl,
-                            setFoodSafetyDocName
-                          )
-                        }
-                      />
-                    </label>
-                  </div>
-                  {foodSafetyDocName && (
-                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
-                      📄 {foodSafetyDocName}
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. PAN Card */}
-                <div className="space-y-1.5 pb-2.5 border-b border-[#e5eae0]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-semibold">{a.panLabel}</span>
-                    <label className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer hover:bg-[#f4f7ef]">
-                      {panDocUrl ? a.changePanBtn : a.uploadPanBtn}
-                      <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleDocUpload(e.target.files?.[0], setPanDocUrl, setPanDocName)
-                        }
-                      />
-                    </label>
-                  </div>
-                  <input
-                    value={panNumber}
-                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                    placeholder={a.panPlaceholder}
-                    maxLength={10}
-                    className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white uppercase"
-                  />
-                  {panDocName && (
-                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
-                      🪪 {a.panAttachedPrefix} {panDocName}
-                    </div>
-                  )}
-                </div>
-
-                {/* 3. Aadhaar Card */}
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-semibold">
-                      {a.aadhaarLabel}
-                    </span>
-                    <label className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer hover:bg-[#f4f7ef]">
-                      {aadhaarDocUrl ? a.changeAadhaarBtn : a.uploadAadhaarBtn}
-                      <input
-                        type="file"
-                        accept=".pdf,image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleDocUpload(e.target.files?.[0], setAadhaarDocUrl, setAadhaarDocName)
-                        }
-                      />
-                    </label>
-                  </div>
-                  <input
-                    value={aadhaarNumber}
-                    onChange={(e) => setAadhaarNumber(e.target.value)}
-                    placeholder={a.aadhaarPlaceholder}
-                    maxLength={16}
-                    className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
-                  />
-                  {aadhaarDocName && (
-                    <div className="text-[11px] text-[#617947] font-semibold bg-[#edf1e6] px-2.5 py-1 rounded-[8px]">
-                      🪪 {a.aadhaarAttachedPrefix} {aadhaarDocName}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Onboarding Tier */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOnboardingTier("SELF_500")}
-                  className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
-                    onboardingTier === "SELF_500"
-                      ? "border-[#617947] bg-[#edf1e6]"
-                      : "border-[#e7e9e2] bg-white"
-                  }`}
-                >
-                  <div className="font-bold text-[12px]">{a.tierSelfTitle}</div>
-                  <div className="text-[11px] text-[#738078]">{a.tierSelfDesc}</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOnboardingTier("TEAM_1500")}
-                  className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
-                    onboardingTier === "TEAM_1500"
-                      ? "border-[#617947] bg-[#edf1e6]"
-                      : "border-[#e7e9e2] bg-white"
-                  }`}
-                >
-                  <div className="font-bold text-[12px]">{a.tierTeamTitle}</div>
-                  <div className="text-[11px] text-[#738078]">{a.tierTeamDesc}</div>
-                </button>
               </div>
 
               <div className="space-y-1.5 text-[12px] bg-[#fff7ed] border border-[#f2cca8] rounded-[10px] p-2.5">

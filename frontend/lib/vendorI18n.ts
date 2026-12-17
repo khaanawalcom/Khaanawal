@@ -145,6 +145,11 @@ export interface VendorTranslationStrings {
   toastAdUpdated: string;
   toastAdRemoved: string;
   toastFeePaid: string;
+  tabOrders: string;
+  tabShopProfile: string;
+  tabMenu: string;
+  tabAds: string;
+  tabReviews: string;
 }
 
 export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
@@ -296,6 +301,11 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "Carousel advertisement updated!",
     toastAdRemoved: "Advertisement removed.",
     toastFeePaid: "Platform fee paid! Your shop listing is now LIVE.",
+    tabOrders: "Orders & Queue",
+    tabShopProfile: "Shop Profile & Photos",
+    tabMenu: "Menu & Dishes",
+    tabAds: "Carousel Ads",
+    tabReviews: "Customer Reviews",
   },
   mr: {
     checkingSession: "विक्रेता सत्र तपासत आहे...",
@@ -446,6 +456,11 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "कॅरोसेल जाहिरात अद्यतनित झाली!",
     toastAdRemoved: "जाहिरात काढली.",
     toastFeePaid: "प्लॅटफॉर्म शुल्क भरले! तुमचे दुकान आता LIVE आहे.",
+    tabOrders: "ऑर्डर्स व रांग",
+    tabShopProfile: "दुकान माहिती व फोटो",
+    tabMenu: "मेनू व पदार्थ",
+    tabAds: "कॅरोसेल जाहिराती",
+    tabReviews: "ग्राहक रिव्ह्यू",
   },
   hi: {
     checkingSession: "वेंडर सेशन की जांच हो रही है...",
@@ -596,5 +611,10 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "कैरोसेल विज्ञापन अपडेट हो गया!",
     toastAdRemoved: "विज्ञापन हटाया गया।",
     toastFeePaid: "प्लेटफॉर्म शुल्क भरा गया! आपकी दुकान अब LIVE है।",
+    tabOrders: "ऑर्डर और कतार",
+    tabShopProfile: "दुकान प्रोफ़ाइल और फ़ोटो",
+    tabMenu: "मेन्यू और डिश",
+    tabAds: "कैरोसेल विज्ञापन",
+    tabReviews: "ग्राहक समीक्षाएं",
   },
 };

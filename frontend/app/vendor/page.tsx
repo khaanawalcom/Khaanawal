@@ -11,6 +11,7 @@ import VendorOrderDetailsSection, {
 } from "@/components/VendorOrderDetailsSection";
 import { AuthPanel } from "@/components/LoginModal";
 import VendorEnrollModal from "@/components/VendorEnrollModal";
+import VendorOnboardingGate from "@/components/VendorOnboardingGate";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { VENDOR_TRANSLATIONS } from "@/lib/vendorI18n";
@@ -137,6 +138,7 @@ export default function VendorDashboardPage() {
   const [editAdHeadline, setEditAdHeadline] = useState("");
   const [editAdSubtext, setEditAdSubtext] = useState("");
   const [editAdPlanType, setEditAdPlanType] = useState("FEATURED_DISH");
+  const [vendorTab, setVendorTab] = useState<"orders" | "profile" | "menu" | "ads" | "reviews">("orders");
 
   const [toast, setToast] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -213,7 +215,16 @@ export default function VendorDashboardPage() {
           }
           // Avoid overwriting unsaved edits during 5s order polling
           if (forceHydrate || hydratedShopIdRef.current !== res.activeKhanawal.id) {
+            const firstHydrateForShop = hydratedShopIdRef.current !== res.activeKhanawal.id;
             populateShopForm(res.activeKhanawal);
+            if (
+              firstHydrateForShop &&
+              isAdminPreview &&
+              res.activeKhanawal.onboardingTier === "TEAM_1500" &&
+              res.activeKhanawal.status !== "LIVE"
+            ) {
+              setVendorTab("profile");
+            }
           }
         }
 
@@ -539,6 +550,23 @@ export default function VendorDashboardPage() {
     await loadDashboard(true);
   }
 
+  async function handleAdminApproveLive() {
+    if (!activeKhanawal) return;
+    await apiFetch(`/api/admin/applications/${activeKhanawal.id}/review`, {
+      method: "POST",
+      body: JSON.stringify({
+        decision: "APPROVE",
+        confirmFeeAndGoLive: true,
+        recommendations:
+          activeKhanawal.onboardingTier === "TEAM_1500"
+            ? "Setup completed by Team Khanaval and approved by Admin. Seller dashboard unlocked."
+            : "Verified and approved by Admin. Seller dashboard unlocked.",
+      }),
+    });
+    setToast(`Approved! ${activeKhanawal.name} is now LIVE and seller can log in to their dashboard.`);
+    await loadDashboard(true);
+  }
+
   function handleLogout() {
     clearStoredAuth();
     hydratedShopIdRef.current = null;
@@ -594,21 +622,51 @@ export default function VendorDashboardPage() {
         </main>
       ) : (
         <main className="w-full px-3 sm:px-5 py-7 space-y-6">
-          {isAdminPreview && (
-            <div className="p-3.5 rounded-[14px] bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[13px] flex flex-wrap justify-between items-center gap-3">
-              <div className="flex items-center gap-2 font-semibold">
-                <span>👁 Admin View Mode:</span>
-                <span>
-                  Inspecting Vendor Dashboard for{" "}
-                  <b>{activeKhanawal?.name || "selected kitchen"}</b> (Read-Only)
-                </span>
+          {isAdminPreview && activeKhanawal && (
+            <div className="p-4 rounded-[16px] bg-[#edf1e6] border border-[#c6d3b6] text-[#202b24] text-[13px] flex flex-wrap justify-between items-center gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 flex-wrap font-bold text-[#617947]">
+                  <span>
+                    {activeKhanawal.onboardingTier === "TEAM_1500"
+                      ? "👥 Team Khanaval Setup Mode (₹1,500)"
+                      : "👁 Admin Dashboard Editor"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-[#c6d3b6] text-[11px]">
+                    {activeKhanawal.status} · ₹{activeKhanawal.feeAmount} ({activeKhanawal.feeStatus})
+                  </span>
+                </div>
+                <div className="text-[12px] text-[#536058]">
+                  Fill or update <b>{activeKhanawal.name}</b>’s shop profile, photos, shifts, and menu below, then approve dashboard access for the seller.
+                </div>
               </div>
-              <Link
-                href="/admin"
-                className="px-3.5 py-1.5 rounded-full bg-white border border-[#c6d3b6] text-[#617947] font-bold text-[12px] hover:bg-[#f4f7ef]"
-              >
-                ← Back to Admin Panel
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeKhanawal.status !== "LIVE" ? (
+                  <button
+                    type="button"
+                    onClick={handleAdminApproveLive}
+                    className="px-4 py-2 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[12px] cursor-pointer"
+                  >
+                    ✓ Approve &amp; Unlock Seller Dashboard
+                  </button>
+                ) : (
+                  <a
+                    href={`https://wa.me/${activeKhanawal.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                      `Namaste! Your Khanaval "${activeKhanawal.name}" is now verified and approved on Khaanawal.com. You can now log in to your Vendor Dashboard with your registered email/mobile and password.`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[12px]"
+                  >
+                    💬 Update Seller on WhatsApp
+                  </a>
+                )}
+                <Link
+                  href="/admin"
+                  className="px-3.5 py-2 rounded-full bg-white border border-[#c6d3b6] text-[#617947] font-bold text-[12px] hover:bg-[#f4f7ef]"
+                >
+                  ← Back to Admin Panel
+                </Link>
+              </div>
             </div>
           )}
 
@@ -643,12 +701,13 @@ export default function VendorDashboardPage() {
 
               {activeKhanawal && (
                 <>
-                  <a
-                    href="#vendor-orders"
-                    className="px-4 py-2 rounded-full bg-[#617947] text-white text-[12px] font-bold hover:bg-[#4f6439] transition"
+                  <button
+                    type="button"
+                    onClick={() => setVendorTab("orders")}
+                    className="px-4 py-2 rounded-full bg-[#617947] text-white text-[12px] font-bold hover:bg-[#4f6439] transition cursor-pointer"
                   >
                     📦 {v.kpiTotalOrders}: {orders.length}
-                  </a>
+                  </button>
                   <Link
                     href={`/khanawal/${activeKhanawal.slug}`}
                     className="px-4 py-2 rounded-full border border-[#c6d3b6] bg-white text-[#617947] text-[12px] font-bold hover:bg-[#f4f7ef]"
@@ -716,6 +775,13 @@ export default function VendorDashboardPage() {
                 {v.createShopBtn}
               </button>
             </div>
+          ) : activeKhanawal && !isAdminPreview && activeKhanawal.status !== "LIVE" ? (
+            <VendorOnboardingGate
+              shop={activeKhanawal}
+              lang={lang}
+              onSubmitted={() => loadDashboard(true)}
+              onPayFeeApproved={handlePayPlatformFee}
+            />
           ) : (
             activeKhanawal && (
               <>
@@ -745,11 +811,73 @@ export default function VendorDashboardPage() {
                 <VendorOrderKpiStrip
                   orders={orders}
                   v={v}
-                  onSelectFilter={(next) => setOrderFilter(next)}
+                  onSelectFilter={(next) => {
+                    setOrderFilter(next);
+                    setVendorTab("orders");
+                  }}
                 />
 
-                {/* Incoming Request Alerts */}
-                <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 shadow-[0_10px_26px_#25382a08]">
+                {/* Vendor Workspace Tabs */}
+                <nav
+                  aria-label="Vendor dashboard sections"
+                  className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#e5ebe0]"
+                >
+                  {(
+                    [
+                      {
+                        id: "orders",
+                        label: `${v.tabOrders} (${orders.length})`,
+                        highlightCount: pendingOrders.length,
+                      },
+                      { id: "profile", label: v.tabShopProfile, highlightCount: 0 },
+                      {
+                        id: "menu",
+                        label: `${v.tabMenu} (${activeKhanawal.menuItems.length})`,
+                        highlightCount: 0,
+                      },
+                      {
+                        id: "ads",
+                        label: `${v.tabAds} (${activeKhanawal.adCampaigns?.length || 0})`,
+                        highlightCount: 0,
+                      },
+                      {
+                        id: "reviews",
+                        label: `${v.tabReviews} (${activeKhanawal.reviews?.length || 0})`,
+                        highlightCount: 0,
+                      },
+                    ] as const
+                  ).map((tab) => {
+                    const active = vendorTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setVendorTab(tab.id)}
+                        className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-t-[14px] text-[13px] font-bold transition-all cursor-pointer border border-b-0 ${
+                          active
+                            ? "bg-[#617947] text-white border-[#617947] shadow-[0_4px_12px_#61794725]"
+                            : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        {tab.highlightCount > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                              active ? "bg-white text-[#617947]" : "bg-[#b9493f] text-white"
+                            }`}
+                          >
+                            {tab.highlightCount}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {vendorTab === "orders" && (
+                  <div className="space-y-6">
+                    {/* Incoming Request Alerts */}
+                    <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 shadow-[0_10px_26px_#25382a08]">
                   <div className="flex justify-between items-center mb-3">
                     <h2 className="font-playfair font-bold text-[22px] m-0">
                       {v.incomingAlerts} ({pendingOrders.length})
@@ -849,10 +977,11 @@ export default function VendorDashboardPage() {
                   onOrderDecision={handleOrderDecision}
                   onOrderStage={handleOrderStage}
                 />
+                  </div>
+                )}
 
-                {/* Full Shop Profile Editor + Menu CRUD (with Image Upload!) */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                  {/* Left: Full Shop Profile & Photo Gallery Editor */}
+                {/* Shop Profile & Photo Gallery Editor Tab */}
+                {vendorTab === "profile" && (
                   <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
                     <h2 className="font-playfair font-bold text-[22px] m-0">{v.editShopTitle}</h2>
                     <form onSubmit={handleSaveListing} className="space-y-3">
@@ -1298,9 +1427,10 @@ export default function VendorDashboardPage() {
                       </button>
                     </form>
                   </section>
+                )}
 
-                  {/* Right: Full Menu Editor (with Image Upload/Edit) + Carousel Ads + Kitchen Queue */}
-                  <div className="space-y-6">
+                {/* Full Menu Editor Tab */}
+                {vendorTab === "menu" && (
                     <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                       <h2 className="font-playfair font-bold text-[22px] m-0">
                         {v.manageMenuTitle} ({activeKhanawal.menuItems.length})
@@ -1538,8 +1668,10 @@ export default function VendorDashboardPage() {
                         </div>
                       </form>
                     </section>
+                )}
 
-                    {/* Editable Header Carousel Ads for This Shop */}
+                {/* Editable Header Carousel Ads Tab */}
+                {vendorTab === "ads" && (
                     <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                       <h2 className="font-playfair font-bold text-[22px] m-0">
                         {v.carouselAdsTitle} ({activeKhanawal.adCampaigns?.length || 0})
@@ -1671,8 +1803,10 @@ export default function VendorDashboardPage() {
                         </div>
                       </form>
                     </section>
+                )}
 
-                    {/* Customer Honest Reviews (1–5 ★) Section */}
+                {/* Customer Honest Reviews Tab */}
+                {vendorTab === "reviews" && (
                     <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                       <div className="flex flex-wrap justify-between items-center gap-2">
                         <div>
@@ -1748,8 +1882,7 @@ export default function VendorDashboardPage() {
                         </div>
                       )}
                     </section>
-                  </div>
-                </div>
+                )}
               </>
             )
           )}
