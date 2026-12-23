@@ -61,7 +61,12 @@ async function createRazorpayOrder({ amountInr, receipt, notes = {} }) {
 
   const data = await res.json();
   if (!res.ok || !data?.id) {
-    const err = new Error(data?.error?.description || 'Could not initialize Razorpay payment order.');
+    const rawMsg = data?.error?.description || 'Could not initialize Razorpay payment order.';
+    const message =
+      rawMsg === 'Access Denied'
+        ? 'Razorpay blocked order creation (Access Denied). Check Payment Gateway activation / KYC / API permissions in Razorpay Dashboard for this key.'
+        : rawMsg;
+    const err = new Error(message);
     err.status = res.status >= 400 && res.status < 600 ? res.status : 502;
     throw err;
   }

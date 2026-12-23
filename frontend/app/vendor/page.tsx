@@ -13,6 +13,7 @@ import { AuthPanel } from "@/components/LoginModal";
 import VendorEnrollModal from "@/components/VendorEnrollModal";
 import VendorOnboardingGate from "@/components/VendorOnboardingGate";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import { usePersistedLang } from "@/lib/i18n";
 import { VENDOR_TRANSLATIONS } from "@/lib/vendorI18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
@@ -542,12 +543,60 @@ export default function VendorDashboardPage() {
 
   async function handlePayPlatformFee() {
     if (!activeKhanawal) return;
-    await apiFetch(`/api/vendor/fee/${activeKhanawal.id}`, {
-      method: "POST",
-      body: JSON.stringify({ billingCycle: "MONTHLY" }),
-    });
-    setToast(v.toastFeePaid);
-    await loadDashboard(true);
+    setErrorMsg("");
+    try {
+      const orderRes = await apiFetch<{
+        paymentSkipped?: boolean;
+        keyId?: string;
+        orderId?: string;
+        amount?: number;
+        amountInr: number;
+        currency?: string;
+      }>("/api/payments/razorpay/vendor-order", {
+        method: "POST",
+        body: JSON.stringify({
+          flow: "PLATFORM_FEE",
+          khanawalId: activeKhanawal.id,
+        }),
+      });
+
+      let paymentProof: {
+        razorpay_payment_id?: string;
+        razorpay_order_id?: string;
+        razorpay_signature?: string;
+      } = {};
+
+      if (!orderRes.paymentSkipped && orderRes.keyId && orderRes.orderId && orderRes.amount) {
+        paymentProof = await openRazorpayCheckout({
+          keyId: orderRes.keyId,
+          orderId: orderRes.orderId,
+          amountPaise: orderRes.amount,
+          currency: orderRes.currency || "INR",
+          title: "Khanaval Platform Fee",
+          description: `Go Live Fee (₹${orderRes.amountInr})`,
+          prefill: {
+            name: user?.name || activeKhanawal.name,
+            email: user?.email || undefined,
+            contact: user?.phone || activeKhanawal.phone,
+          },
+          notes: {
+            khanawalId: activeKhanawal.id,
+            flow: "PLATFORM_FEE",
+          },
+        });
+      }
+
+      await apiFetch(`/api/vendor/fee/${activeKhanawal.id}`, {
+        method: "POST",
+        body: JSON.stringify({ billingCycle: "MONTHLY", ...paymentProof }),
+      });
+      setToast(v.toastFeePaid);
+      await loadDashboard(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Could not complete platform fee payment.";
+      setErrorMsg(msg);
+      throw err;
+    }
   }
 
   async function handleAdminApproveLive() {
@@ -817,62 +866,108 @@ export default function VendorDashboardPage() {
                   }}
                 />
 
-                {/* Vendor Workspace Tabs */}
-                <nav
-                  aria-label="Vendor dashboard sections"
-                  className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#e5ebe0]"
-                >
-                  {(
-                    [
-                      {
-                        id: "orders",
-                        label: `${v.tabOrders} (${orders.length})`,
-                        highlightCount: pendingOrders.length,
-                      },
-                      { id: "profile", label: v.tabShopProfile, highlightCount: 0 },
-                      {
-                        id: "menu",
-                        label: `${v.tabMenu} (${activeKhanawal.menuItems.length})`,
-                        highlightCount: 0,
-                      },
-                      {
-                        id: "ads",
-                        label: `${v.tabAds} (${activeKhanawal.adCampaigns?.length || 0})`,
-                        highlightCount: 0,
-                      },
-                      {
-                        id: "reviews",
-                        label: `${v.tabReviews} (${activeKhanawal.reviews?.length || 0})`,
-                        highlightCount: 0,
-                      },
-                    ] as const
-                  ).map((tab) => {
-                    const active = vendorTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setVendorTab(tab.id)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-t-[14px] text-[13px] font-bold transition-all cursor-pointer border border-b-0 ${
-                          active
-                            ? "bg-[#617947] text-white border-[#617947] shadow-[0_4px_12px_#61794725]"
-                            : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                        {tab.highlightCount > 0 && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              active ? "bg-white text-[#617947]" : "bg-[#b9493f] text-white"
+                {/* Sidebar (Stable) + Active Vendor Section (Scrollable) */}
+                <div className="grid grid-cols-1 lg:grid-cols-[276px_minmax(0,1fr)] gap-5 items-start">
+                  <aside
+                    aria-label="Vendor dashboard sidebar"
+                    className="bg-white border border-[#e7e9e2] rounded-[20px] p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto space-y-2 shadow-[0_6px_20px_rgba(37,56,42,0.04)]"
+                  >
+                    <div className="hidden lg:block p-2.5 rounded-[12px] bg-[#f4f7ef] border border-[#dce4d0]">
+                      <div className="text-[10.5px] font-bold uppercase tracking-[1.4px] text-[#617947]">
+                        {activeKhanawal.city} · {activeKhanawal.status}
+                      </div>
+                      <div className="font-bold text-[14px] text-[#202b24] truncate mt-0.5">
+                        {activeKhanawal.name}
+                      </div>
+                    </div>
+
+                    <nav className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0">
+                      {(
+                        [
+                          {
+                            id: "orders",
+                            icon: "📦",
+                            label: v.tabOrders,
+                            count: orders.length,
+                            highlightCount: pendingOrders.length,
+                          },
+                          {
+                            id: "profile",
+                            icon: "🏪",
+                            label: v.tabShopProfile,
+                            count: null,
+                            highlightCount: 0,
+                          },
+                          {
+                            id: "menu",
+                            icon: "🍽️",
+                            label: v.tabMenu,
+                            count: activeKhanawal.menuItems.length,
+                            highlightCount: 0,
+                          },
+                          {
+                            id: "ads",
+                            icon: "📢",
+                            label: v.tabAds,
+                            count: activeKhanawal.adCampaigns?.length || 0,
+                            highlightCount: 0,
+                          },
+                          {
+                            id: "reviews",
+                            icon: "⭐",
+                            label: v.tabReviews,
+                            count: activeKhanawal.reviews?.length || 0,
+                            highlightCount: 0,
+                          },
+                        ] as const
+                      ).map((tab) => {
+                        const active = vendorTab === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setVendorTab(tab.id)}
+                            className={`shrink-0 lg:w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-[13px] font-bold transition-all cursor-pointer text-left ${
+                              active
+                                ? "bg-[#617947] text-white shadow-[0_6px_14px_#6179472b]"
+                                : "bg-[#fbfcf9] lg:bg-transparent text-[#35423a] border border-[#e7e9e2] lg:border-transparent hover:bg-[#f4f7ef] hover:text-[#4f6439]"
                             }`}
                           >
-                            {tab.highlightCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </nav>
+                            <span className="inline-flex items-center gap-2 min-w-0">
+                              <span className="text-[14px]" aria-hidden="true">
+                                {tab.icon}
+                              </span>
+                              <span className="truncate">{tab.label}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 shrink-0">
+                              {tab.highlightCount > 0 && (
+                                <span
+                                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                    active ? "bg-white text-[#617947]" : "bg-[#b9493f] text-white"
+                                  }`}
+                                >
+                                  {tab.highlightCount}
+                                </span>
+                              )}
+                              {tab.count !== null && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                    active
+                                      ? "bg-white/20 text-white"
+                                      : "bg-[#edf1e6] text-[#617947]"
+                                  }`}
+                                >
+                                  {tab.count}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </nav>
+                  </aside>
+
+                  <div className="min-w-0 space-y-6 lg:h-[calc(100vh-180px)] lg:min-h-[520px] lg:overflow-y-auto lg:pr-1.5">
 
                 {vendorTab === "orders" && (
                   <div className="space-y-6">
@@ -1883,6 +1978,8 @@ export default function VendorDashboardPage() {
                       )}
                     </section>
                 )}
+                  </div>
+                </div>
               </>
             )
           )}

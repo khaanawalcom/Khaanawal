@@ -831,12 +831,33 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
     const check = await assertOwner(req.params.khanawalId, req.user.id);
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
-    const { billingCycle = 'MONTHLY' } = req.body;
+    const {
+      billingCycle = 'MONTHLY',
+      razorpay_payment_id,
+      razorpay_order_id,
+      razorpay_signature,
+    } = req.body || {};
+
+    let verifiedPayment = null;
+    if (isRazorpayEnabled()) {
+      verifiedPayment = await verifyRazorpayPayment({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+        expectedAmountInr: check.shop.feeAmount || TIER_FEE[check.shop.onboardingTier] || 500,
+      });
+    }
+
     const khanawal = await prisma.orm.public.Khanawal.where({ id: check.shop.id }).update({
       feeStatus: 'PAID_CONFIRMED',
       status: 'LIVE',
       planBillingCycle: billingCycle,
       renewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      ...(verifiedPayment
+        ? {
+            aiCheckNotes: `${check.shop.aiCheckNotes ? `${check.shop.aiCheckNotes} · ` : ''}Razorpay Paid (${verifiedPayment.paymentId})`,
+          }
+        : {}),
     });
     await logAudit({
       actorId: req.user.id,
@@ -844,11 +865,15 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
       action: 'PLATFORM_FEE_PAID',
       entityType: 'KHANAWAL',
       entityId: khanawal.id,
-      details: { feeAmount: khanawal.feeAmount, billingCycle },
+      details: {
+        feeAmount: khanawal.feeAmount,
+        billingCycle,
+        ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
+      },
     });
     res.json({ khanawal });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 

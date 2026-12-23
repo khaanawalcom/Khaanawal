@@ -61,6 +61,12 @@ router.get('/overview', async (_req, res) => {
       khanawals.length > 0
         ? Math.round((khanawals.reduce((s, k) => s + k.rating, 0) / khanawals.length) * 10) / 10
         : 4.8;
+    const totalVendorFeesReceived = khanawals
+      .filter((k) => k.feeStatus === 'PAID_CONFIRMED')
+      .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
+    const totalVendorFeesPending = khanawals
+      .filter((k) => (k.feeStatus === 'UNPAID' || k.status === 'APPROVED_FEE_PENDING') && k.status !== 'NOT_APPROVED')
+      .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
 
     res.json({
       pilotMeasures: {
@@ -71,6 +77,8 @@ router.get('/overview', async (_req, res) => {
         paidOrders,
         servedOrders,
         avgRating,
+        totalVendorFeesReceived,
+        totalVendorFeesPending,
       },
       khanawals,
       orders,

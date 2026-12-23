@@ -74,9 +74,11 @@ interface AdminOverview {
     paidOrders: number;
     servedOrders: number;
     avgRating: number;
+    totalVendorFeesReceived?: number;
+    totalVendorFeesPending?: number;
   };
   khanawals: Khanawal[];
-  orders: Order[];
+  orders: (Order & { khanawal?: { name: string; city?: string } })[];
   reviews: (Review & { khanawal: { id: string; name: string; area: string; status: string } })[];
   auditLogs: AuditEntry[];
   cities: CityItem[];
@@ -89,11 +91,15 @@ export default function AdminDashboardPage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [data, setData] = useState<AdminOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [previewDoc, setPreviewDoc] = useState<{ title: string; name: string; url: string } | null>(null);
   const [toast, setToast] = useState("");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
-  const [adminTab, setAdminTab] = useState<"applications" | "cities" | "carousel" | "reviews" | "audit">("applications");
+  const [adminTab, setAdminTab] = useState<"applications" | "orders" | "cities" | "carousel" | "reviews" | "audit">("applications");
+  const [vendorFilter, setVendorFilter] = useState<"ALL" | "PAYMENT_PENDING" | "FEE_PAID" | "PENDING_REVIEW" | "LIVE" | "CLOSED">("ALL");
+  const [adminOrderFilter, setAdminOrderFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
+  const [vendorCardTabs, setVendorCardTabs] = useState<Record<string, "payment" | "documents" | "other">>({});
   const [cycles, setCycles] = useState<Record<string, string>>({});
 
   // Popular Cities Admin CRUD state
@@ -131,9 +137,14 @@ export default function AdminDashboardPage() {
 
   const loadOverview = useCallback(async () => {
     if (!user || user.role !== "ADMIN") return;
+    setLoadError("");
     try {
       const res = await apiFetch<AdminOverview>("/api/admin/overview");
       setData(res);
+    } catch (err: unknown) {
+      setLoadError(
+        err instanceof Error ? err.message : "Could not load Admin overview."
+      );
     } finally {
       setLoading(false);
     }
@@ -707,65 +718,290 @@ export default function AdminDashboardPage() {
             </div>
           )}
 
-          {loading || !data ? (
+          {loadError && (
+            <div className="p-4 rounded-[12px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px] flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  loadOverview();
+                }}
+                className="px-3.5 py-1.5 rounded-full bg-white border border-[#e7b9b2] font-bold text-[12px] cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading ? (
             <p className="text-[#738078]">Loading Admin overview...</p>
+          ) : !data ? (
+            <p className="text-[#738078]">Admin data is currently unavailable.</p>
           ) : (
             <>
-              {/* Pilot Measures */}
-              <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {[
-                  { label: "Applications reviewed", val: data.pilotMeasures.applicationsReviewed },
-                  { label: "Pending review", val: data.pilotMeasures.pendingApplications },
-                  { label: "Vendors live", val: data.pilotMeasures.vendorsLive },
-                  { label: "Advance requests", val: data.pilotMeasures.totalOrders },
-                  { label: "Paid orders", val: data.pilotMeasures.paidOrders },
-                  { label: "Avg rating", val: `★ ${data.pilotMeasures.avgRating}` },
-                ].map((kpi) => (
-                  <div
-                    key={kpi.label}
-                    className="bg-white border border-[#e7e9e2] rounded-[16px] p-4"
-                  >
-                    <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                      {kpi.label}
-                    </div>
-                    <div className="font-playfair font-bold text-[26px] text-[#617947] mt-1">
-                      {kpi.val}
-                    </div>
-                  </div>
-                ))}
-              </section>
+              {/* Pilot Measures (Click any KPI card to filter matching data) */}
+              {(() => {
+                const totalVendorFeesReceived =
+                  data.pilotMeasures.totalVendorFeesReceived ??
+                  data.khanawals
+                    .filter((k) => k.feeStatus === "PAID_CONFIRMED")
+                    .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
+                const totalVendorFeesPending =
+                  data.pilotMeasures.totalVendorFeesPending ??
+                  data.khanawals
+                    .filter(
+                      (k) =>
+                        (k.feeStatus === "UNPAID" || k.status === "APPROVED_FEE_PENDING") &&
+                        k.status !== "NOT_APPROVED"
+                    )
+                    .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
 
-              {/* Admin Workspace Tabs */}
-              <nav
-                aria-label="Admin dashboard sections"
-                className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#e5ebe0]"
-              >
-                {(
-                  [
-                    { id: "applications", label: "Vendors & Approvals" },
-                    { id: "cities", label: "Popular Cities" },
-                    { id: "carousel", label: "Hero Carousel" },
-                    { id: "reviews", label: "Reviews & Videos" },
-                    { id: "audit", label: "Audit Log" },
-                  ] as const
-                ).map((tab) => {
-                  const active = adminTab === tab.id;
-                  return (
+                const kpiCards = [
+                  {
+                    label: "Applications reviewed",
+                    val: data.pilotMeasures.applicationsReviewed,
+                    active: adminTab === "applications" && vendorFilter === "ALL",
+                    onClick: () => {
+                      setAdminTab("applications");
+                      setVendorFilter("ALL");
+                    },
+                  },
+                  {
+                    label: "Pending review",
+                    val: data.pilotMeasures.pendingApplications,
+                    active: adminTab === "applications" && vendorFilter === "PENDING_REVIEW",
+                    onClick: () => {
+                      setAdminTab("applications");
+                      setVendorFilter("PENDING_REVIEW");
+                    },
+                  },
+                  {
+                    label: "Vendors live",
+                    val: data.pilotMeasures.vendorsLive,
+                    active: adminTab === "applications" && vendorFilter === "LIVE",
+                    onClick: () => {
+                      setAdminTab("applications");
+                      setVendorFilter("LIVE");
+                    },
+                  },
+                  {
+                    label: "Advance requests",
+                    val: data.pilotMeasures.totalOrders,
+                    active: adminTab === "orders" && adminOrderFilter === "ALL",
+                    onClick: () => {
+                      setAdminTab("orders");
+                      setAdminOrderFilter("ALL");
+                    },
+                  },
+                  {
+                    label: "Paid orders",
+                    val: data.pilotMeasures.paidOrders,
+                    active: adminTab === "orders" && adminOrderFilter === "PAID",
+                    onClick: () => {
+                      setAdminTab("orders");
+                      setAdminOrderFilter("PAID");
+                    },
+                  },
+                  {
+                    label: "Vendor fees received",
+                    val: `₹${totalVendorFeesReceived.toLocaleString("en-IN")}`,
+                    active: adminTab === "applications" && vendorFilter === "FEE_PAID",
+                    onClick: () => {
+                      setAdminTab("applications");
+                      setVendorFilter("FEE_PAID");
+                    },
+                  },
+                  {
+                    label: "Pending payments",
+                    val: `₹${totalVendorFeesPending.toLocaleString("en-IN")}`,
+                    active: adminTab === "applications" && vendorFilter === "PAYMENT_PENDING",
+                    onClick: () => {
+                      setAdminTab("applications");
+                      setVendorFilter("PAYMENT_PENDING");
+                    },
+                  },
+                ];
+
+                return (
+                  <section className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                    {kpiCards.map((kpi) => (
+                      <button
+                        key={kpi.label}
+                        type="button"
+                        onClick={kpi.onClick}
+                        className={`text-left rounded-[16px] p-4 border transition cursor-pointer ${
+                          kpi.active
+                            ? "bg-[#f4f7ef] border-[#617947] ring-1 ring-[#617947] shadow-[0_6px_18px_#61794718]"
+                            : "bg-white border-[#e7e9e2] hover:border-[#c6d3b6] hover:bg-[#fbfcf9]"
+                        }`}
+                      >
+                        <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                          {kpi.label}
+                        </div>
+                        <div className="font-playfair font-bold text-[26px] text-[#617947] mt-1">
+                          {kpi.val}
+                        </div>
+                      </button>
+                    ))}
+                  </section>
+                );
+              })()}
+
+              {/* Sidebar (Stable) + Active Section Content (Scrollable) */}
+              <div className="grid grid-cols-1 lg:grid-cols-[276px_minmax(0,1fr)] gap-5 items-start">
+                <aside
+                  aria-label="Admin dashboard sidebar"
+                  className="bg-white border border-[#e7e9e2] rounded-[20px] p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-100px)] lg:overflow-y-auto space-y-2 shadow-[0_6px_20px_rgba(37,56,42,0.04)]"
+                >
+                  <div className="hidden lg:flex items-center justify-between px-2.5 pt-1 pb-2 border-b border-[#edf1e6]">
+                    <span className="text-[11px] font-bold uppercase tracking-[1.4px] text-[#617947]">
+                      Admin Menu
+                    </span>
+                    <span className="text-[11px] text-[#738078] font-semibold">
+                      {data.khanawals.length} kitchens
+                    </span>
+                  </div>
+
+                  <nav className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-0.5 lg:pb-0">
+                    {(
+                      [
+                        {
+                          id: "applications",
+                          icon: "🏪",
+                          label: "Vendors & Approvals",
+                          count: data.khanawals.length,
+                          alertCount: data.pilotMeasures.pendingApplications,
+                        },
+                        {
+                          id: "orders",
+                          icon: "🧾",
+                          label: "Advance Orders",
+                          count: data.orders.length,
+                          alertCount: 0,
+                        },
+                        {
+                          id: "cities",
+                          icon: "📍",
+                          label: "Popular Cities",
+                          count: data.cities.length,
+                          alertCount: 0,
+                        },
+                        {
+                          id: "carousel",
+                          icon: "🖼️",
+                          label: "Hero Carousel",
+                          count: (data.ads || []).length,
+                          alertCount: 0,
+                        },
+                        {
+                          id: "reviews",
+                          icon: "⭐",
+                          label: "Reviews & Videos",
+                          count: data.reviews.length,
+                          alertCount: 0,
+                        },
+                        {
+                          id: "audit",
+                          icon: "🛡️",
+                          label: "Audit Log",
+                          count: data.auditLogs.length,
+                          alertCount: 0,
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const active = adminTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setAdminTab(item.id)}
+                          className={`shrink-0 lg:w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] text-[13px] font-bold transition-all cursor-pointer text-left ${
+                            active
+                              ? "bg-[#617947] text-white shadow-[0_6px_14px_#6179472b]"
+                              : "bg-[#fbfcf9] lg:bg-transparent text-[#35423a] border border-[#e7e9e2] lg:border-transparent hover:bg-[#f4f7ef] hover:text-[#4f6439]"
+                          }`}
+                        >
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <span className="text-[14px]" aria-hidden="true">
+                              {item.icon}
+                            </span>
+                            <span className="truncate">{item.label}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 shrink-0">
+                            {item.alertCount > 0 && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                  active
+                                    ? "bg-[#fff7ed] text-[#9a4d17]"
+                                    : "bg-[#9a4d17] text-white"
+                                }`}
+                              >
+                                {item.alertCount}
+                              </span>
+                            )}
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                active
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[#edf1e6] text-[#617947]"
+                              }`}
+                            >
+                              {item.count}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </nav>
+
+                  <div className="hidden lg:block pt-2.5 mt-2 border-t border-[#edf1e6] space-y-1.5 px-1">
                     <button
-                      key={tab.id}
                       type="button"
-                      onClick={() => setAdminTab(tab.id)}
-                      className={`shrink-0 px-4 py-2 rounded-t-[14px] text-[13px] font-bold transition-all cursor-pointer border border-b-0 ${
-                        active
-                          ? "bg-[#617947] text-white border-[#617947] shadow-[0_4px_12px_#61794725]"
-                          : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
-                      }`}
+                      onClick={() => {
+                        setAdminTab("applications");
+                        setVendorFilter("FEE_PAID");
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[10px] bg-[#f4f7ef] hover:bg-[#e8efe0] text-[12px] font-semibold text-[#4f6439] cursor-pointer transition"
                     >
-                      {tab.label}
+                      <span>Fees Received</span>
+                      <b className="text-[#617947]">
+                        ₹
+                        {(
+                          data.pilotMeasures.totalVendorFeesReceived ??
+                          data.khanawals
+                            .filter((k) => k.feeStatus === "PAID_CONFIRMED")
+                            .reduce((s, k) => s + (Number(k.feeAmount) || 0), 0)
+                        ).toLocaleString("en-IN")}
+                      </b>
                     </button>
-                  );
-                })}
-              </nav>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminTab("applications");
+                        setVendorFilter("PAYMENT_PENDING");
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[10px] bg-[#fff7ed] hover:bg-[#fdebd3] text-[12px] font-semibold text-[#9a4d17] cursor-pointer transition"
+                    >
+                      <span>Pending Fees</span>
+                      <b>
+                        ₹
+                        {(
+                          data.pilotMeasures.totalVendorFeesPending ??
+                          data.khanawals
+                            .filter(
+                              (k) =>
+                                (k.feeStatus === "UNPAID" || k.status === "APPROVED_FEE_PENDING") &&
+                                k.status !== "NOT_APPROVED"
+                            )
+                            .reduce((s, k) => s + (Number(k.feeAmount) || 0), 0)
+                        ).toLocaleString("en-IN")}
+                      </b>
+                    </button>
+                  </div>
+                </aside>
+
+                <div className="min-w-0 space-y-5 lg:h-[calc(100vh-180px)] lg:min-h-[520px] lg:overflow-y-auto lg:pr-1.5">
 
               {/* Manage Popular Cities (Editable by Admin) */}
               {adminTab === "cities" && (
@@ -1078,13 +1314,86 @@ export default function AdminDashboardPage() {
               )}
 
               {/* Vendor Enrollment, Fee Cycle & Review-based Service Stop */}
-              {adminTab === "applications" && (
+              {adminTab === "applications" && (() => {
+                const filteredVendors = data.khanawals.filter((k) => {
+                  if (vendorFilter === "PAYMENT_PENDING") {
+                    return (
+                      (k.feeStatus === "UNPAID" || k.status === "APPROVED_FEE_PENDING") &&
+                      k.status !== "NOT_APPROVED"
+                    );
+                  }
+                  if (vendorFilter === "FEE_PAID") return k.feeStatus === "PAID_CONFIRMED";
+                  if (vendorFilter === "PENDING_REVIEW") return k.status === "PENDING_REVIEW";
+                  if (vendorFilter === "LIVE") return k.status === "LIVE";
+                  if (vendorFilter === "CLOSED") {
+                    return k.status === "SUSPENDED" || k.status === "NOT_APPROVED";
+                  }
+                  return true;
+                });
+
+                return (
               <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
-                <h2 className="font-playfair font-bold text-[24px] m-0">
-                  Vendor Enrollment, Fee Renewal &amp; Review Check
-                </h2>
-                <div className="space-y-3">
-                  {data.khanawals.map((k) => {
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-playfair font-bold text-[24px] m-0">
+                    Vendor Enrollment, Fee Renewal &amp; Review Check
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: "ALL", label: `All (${data.khanawals.length})` },
+                        {
+                          id: "FEE_PAID",
+                          label: `Fees Paid (${data.khanawals.filter((x) => x.feeStatus === "PAID_CONFIRMED").length})`,
+                        },
+                        {
+                          id: "PAYMENT_PENDING",
+                          label: `Payment Pending (${data.khanawals.filter((x) => (x.feeStatus === "UNPAID" || x.status === "APPROVED_FEE_PENDING") && x.status !== "NOT_APPROVED").length})`,
+                        },
+                        {
+                          id: "PENDING_REVIEW",
+                          label: `Pending Review (${data.khanawals.filter((x) => x.status === "PENDING_REVIEW").length})`,
+                        },
+                        {
+                          id: "LIVE",
+                          label: `Live (${data.khanawals.filter((x) => x.status === "LIVE").length})`,
+                        },
+                        {
+                          id: "CLOSED",
+                          label: `Paused / Rejected (${data.khanawals.filter((x) => x.status === "SUSPENDED" || x.status === "NOT_APPROVED").length})`,
+                        },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setVendorFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-full text-[12px] font-bold cursor-pointer border transition ${
+                          vendorFilter === f.id
+                            ? "bg-[#617947] text-white border-[#617947]"
+                            : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {filteredVendors.length === 0 ? (
+                    <div className="text-[13px] text-[#738078] p-5 rounded-[14px] border border-dashed border-[#e7e9e2] text-center">
+                      No vendors match this filter.
+                    </div>
+                  ) : filteredVendors.map((k) => {
+                    const cardTab = vendorCardTabs[k.id] || "payment";
+                    const hasAnyDoc = Boolean(
+                      k.licenseNumber ||
+                        k.foodSafetyDocUrl ||
+                        k.panNumber ||
+                        k.panDocUrl ||
+                        k.aadhaarNumber ||
+                        k.aadhaarDocUrl
+                    );
                     let tags: string[] = [];
                     try {
                       tags = JSON.parse(k.adminTagsJson || "[]");
@@ -1094,12 +1403,13 @@ export default function AdminDashboardPage() {
                     return (
                       <div
                         key={k.id}
-                        className="p-4 rounded-[16px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3"
+                        className="p-4 rounded-[18px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3"
                       >
-                        <div className="flex flex-wrap justify-between items-start gap-2">
+                        {/* Top Header Row: Name + Status + Tier + Dashboard Link */}
+                        <div className="flex flex-wrap justify-between items-center gap-3">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-bold text-[17px] m-0">{k.name}</h3>
+                              <h3 className="font-bold text-[18px] m-0">{k.name}</h3>
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${k.status === "LIVE"
                                   ? "bg-[#edf1e6] text-[#617947]"
@@ -1123,261 +1433,477 @@ export default function AdminDashboardPage() {
                                   ? "👥 Fill by Team (₹1,500)"
                                   : "📝 Self Fill (₹500)"}
                               </span>
-                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2]">
-                                AI: {k.aiCheckStatus}
-                              </span>
                             </div>
-                            <div className="text-[13px] text-[#738078] mt-1">
-                              {k.area} · {k.phone} · Tier: {k.onboardingTier} (₹{k.feeAmount}) · Plan:{" "}
-                              {k.marketingPlan} · Fee: <b>{k.feeStatus}</b> · Cycle:{" "}
-                              <b>{k.planBillingCycle}</b>
+                            <div className="text-[12.5px] text-[#738078] mt-0.5">
+                              {k.area} · {k.phone} · ★ {k.rating} ({k.reviewCount} reviews)
+                            </div>
+                          </div>
+
+                          <Link
+                            href={`/vendor?khanawalId=${k.id}`}
+                            title={`Open Seller Dashboard for ${k.name}`}
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 ${
+                              k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
+                                ? "bg-[#617947] hover:bg-[#4f6439] border-[#617947] text-white"
+                                : "bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
+                            }`}
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="w-3.5 h-3.5"
+                              aria-hidden="true"
+                            >
+                              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                              <circle cx="12" cy="12" r="3" />
+                            </svg>
+                            <span>
+                              {k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
+                                ? "Fill Seller Dashboard"
+                                : "View Dashboard"}
+                            </span>
+                          </Link>
+                        </div>
+
+                        {/* Top Payment Bar with Primary Payment & Approval Action Buttons */}
+                        <div className="p-3 rounded-[13px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                            <span className="font-bold text-[#202b24]">💳 Fee: ₹{k.feeAmount}</span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                k.feeStatus === "PAID_CONFIRMED"
+                                  ? "bg-white border-[#c6d3b6] text-[#617947]"
+                                  : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"
+                              }`}
+                            >
+                              {k.feeStatus}
+                            </span>
+                            <span className="text-[#536058]">
+                              · Cycle: <b>{k.planBillingCycle}</b>
                               {k.renewalDate &&
-                                ` · Renews: ${new Date(k.renewalDate).toLocaleDateString()}`}
-                            </div>
-                            {(k.licenseNumber ||
-                              k.foodSafetyDocUrl ||
-                              k.panNumber ||
-                              k.panDocUrl ||
-                              k.aadhaarNumber ||
-                              k.aadhaarDocUrl) && (
-                                <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
-                                  {k.licenseNumber && (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                      FSSAI: {k.licenseNumber}
-                                    </span>
-                                  )}
-                                  {k.panNumber && (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                      PAN: {k.panNumber}
-                                    </span>
-                                  )}
-                                  {k.aadhaarNumber && (
-                                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                      Aadhaar: {k.aadhaarNumber}
-                                    </span>
-                                  )}
-                                  {k.foodSafetyDocUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewDoc({
-                                          title: `${k.name} · Food Safety Document`,
-                                          name: k.foodSafetyDocName || "Food_Safety_Document",
-                                          url: k.foodSafetyDocUrl || "",
-                                        })
-                                      }
-                                      className="px-3 py-1 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] text-[#617947] font-bold cursor-pointer"
-                                    >
-                                      📄 FSSAI Doc
-                                    </button>
-                                  )}
-                                  {k.panDocUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewDoc({
-                                          title: `${k.name} · PAN Card`,
-                                          name: k.panDocName || "PAN_Card",
-                                          url: k.panDocUrl || "",
-                                        })
-                                      }
-                                      className="px-3 py-1 rounded-full bg-[#eef4ff] hover:bg-[#dde9ff] text-[#2c5aa0] font-bold cursor-pointer"
-                                    >
-                                      🪪 PAN Card
-                                    </button>
-                                  )}
-                                  {k.aadhaarDocUrl && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewDoc({
-                                          title: `${k.name} · Aadhaar Card`,
-                                          name: k.aadhaarDocName || "Aadhaar_Card",
-                                          url: k.aadhaarDocUrl || "",
-                                        })
-                                      }
-                                      className="px-3 py-1 rounded-full bg-[#fff7ed] hover:bg-[#fdebd3] text-[#9a4d17] font-bold cursor-pointer"
-                                    >
-                                      🪪 Aadhaar Card
-                                    </button>
-                                  )}
+                                ` · Renews ${new Date(k.renewalDate).toLocaleDateString()}`}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {k.status === "PENDING_REVIEW" ? (
+                              <>
+                                <select
+                                  value={cycles[k.id] || "MONTHLY"}
+                                  onChange={(e) =>
+                                    setCycles((p) => ({ ...p, [k.id]: e.target.value }))
+                                  }
+                                  className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
+                                >
+                                  <option value="MONTHLY">Monthly</option>
+                                  <option value="QUARTERLY">Quarterly</option>
+                                  <option value="YEARLY">Yearly</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => reviewApp(k.id, "APPROVE", true)}
+                                  className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                >
+                                  ✓ Approve &amp; Go Live
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => reviewApp(k.id, "APPROVE", false)}
+                                  className="bg-white border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer hover:bg-[#edf1e6]"
+                                >
+                                  Approve (Fee Pending)
+                                </button>
+                              </>
+                            ) : (k.status === "APPROVED_FEE_PENDING" || k.feeStatus === "UNPAID") &&
+                              k.status !== "NOT_APPROVED" ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <select
+                                  value={cycles[k.id] || "MONTHLY"}
+                                  onChange={(e) =>
+                                    setCycles((p) => ({ ...p, [k.id]: e.target.value }))
+                                  }
+                                  className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
+                                >
+                                  <option value="MONTHLY">Monthly</option>
+                                  <option value="QUARTERLY">Quarterly</option>
+                                  <option value="YEARLY">Yearly</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => confirmFee(k.id)}
+                                  className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                >
+                                  Confirm Fee &amp; Go Live
+                                </button>
+                              </div>
+                            ) : k.status === "LIVE" && k.feeStatus === "PAID_CONFIRMED" ? (
+                              <span className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11.5px] font-bold">
+                                ✓ Payment Verified &amp; Live
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {/* Separate Card Tabs: Payment Status | Documents | Other Things */}
+                        <div className="flex items-center gap-1.5 border-b border-[#e5ebe0] pb-1.5 overflow-x-auto">
+                          {(
+                            [
+                              { id: "payment", label: "💳 Payment Status" },
+                              { id: "documents", label: "📄 Documents" },
+                              { id: "other", label: "⚙️ Other & Controls" },
+                            ] as const
+                          ).map((tab) => {
+                            const active = cardTab === tab.id;
+                            return (
+                              <button
+                                key={tab.id}
+                                type="button"
+                                onClick={() =>
+                                  setVendorCardTabs((prev) => ({ ...prev, [k.id]: tab.id }))
+                                }
+                                className={`shrink-0 px-3 py-1.5 rounded-[9px] text-[12px] font-bold transition cursor-pointer ${
+                                  active
+                                    ? "bg-[#617947] text-white"
+                                    : "bg-white border border-[#e7e9e2] text-[#4f6439] hover:bg-[#f4f7ef]"
+                                }`}
+                              >
+                                {tab.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Tab 1: Payment Status & Rejection Decision */}
+                        {cardTab === "payment" && (
+                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-2.5 text-[12.5px]">
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                              <div>
+                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                                  Tier / Amount
                                 </div>
-                              )}
-                            {k.aiCheckNotes && (
-                              <div className="text-[12px] text-[#536058] mt-1">
-                                {k.aiCheckNotes}
+                                <div className="font-bold text-[#202b24] mt-0.5">
+                                  {k.onboardingTier} (₹{k.feeAmount})
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                                  Fee Status
+                                </div>
+                                <div className="font-bold text-[#617947] mt-0.5">{k.feeStatus}</div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                                  Marketing Plan
+                                </div>
+                                <div className="font-bold text-[#202b24] mt-0.5">{k.marketingPlan}</div>
+                              </div>
+                              <div>
+                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                                  Billing Cycle
+                                </div>
+                                <div className="font-bold text-[#202b24] mt-0.5">
+                                  {k.planBillingCycle}
+                                  {k.renewalDate
+                                    ? ` · ${new Date(k.renewalDate).toLocaleDateString()}`
+                                    : ""}
+                                </div>
+                              </div>
+                            </div>
+
+                            {k.status === "PENDING_REVIEW" && (
+                              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#f0f2ec]">
+                                <input
+                                  value={rejectReasons[k.id] || ""}
+                                  onChange={(e) =>
+                                    setRejectReasons((p) => ({ ...p, [k.id]: e.target.value }))
+                                  }
+                                  placeholder="Reason if rejecting..."
+                                  className="flex-1 min-w-[200px] p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-[#fbfcf9]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => reviewApp(k.id, "REJECT")}
+                                  className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                >
+                                  Not approved
+                                </button>
                               </div>
                             )}
+                          </div>
+                        )}
+
+                        {/* Tab 2: KYC & Food Safety Documents */}
+                        {cardTab === "documents" && (
+                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-2.5 text-[12.5px]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947]">
+                                AI Check: {k.aiCheckStatus}
+                              </span>
+                              {k.licenseNumber && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
+                                  FSSAI: {k.licenseNumber}
+                                </span>
+                              )}
+                              {k.panNumber && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
+                                  PAN: {k.panNumber}
+                                </span>
+                              )}
+                              {k.aadhaarNumber && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
+                                  Aadhaar: {k.aadhaarNumber}
+                                </span>
+                              )}
+                            </div>
+
+                            {hasAnyDoc ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                {k.foodSafetyDocUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewDoc({
+                                        title: `${k.name} · Food Safety Document`,
+                                        name: k.foodSafetyDocName || "Food_Safety_Document",
+                                        url: k.foodSafetyDocUrl || "",
+                                      })
+                                    }
+                                    className="px-3.5 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] text-[#617947] font-bold cursor-pointer"
+                                  >
+                                    📄 FSSAI Doc
+                                  </button>
+                                )}
+                                {k.panDocUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewDoc({
+                                        title: `${k.name} · PAN Card`,
+                                        name: k.panDocName || "PAN_Card",
+                                        url: k.panDocUrl || "",
+                                      })
+                                    }
+                                    className="px-3.5 py-1.5 rounded-full bg-[#eef4ff] hover:bg-[#dde9ff] text-[#2c5aa0] font-bold cursor-pointer"
+                                  >
+                                    🪪 PAN Card
+                                  </button>
+                                )}
+                                {k.aadhaarDocUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewDoc({
+                                        title: `${k.name} · Aadhaar Card`,
+                                        name: k.aadhaarDocName || "Aadhaar_Card",
+                                        url: k.aadhaarDocUrl || "",
+                                      })
+                                    }
+                                    className="px-3.5 py-1.5 rounded-full bg-[#fff7ed] hover:bg-[#fdebd3] text-[#9a4d17] font-bold cursor-pointer"
+                                  >
+                                    🪪 Aadhaar Card
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-[12.5px] text-[#738078] m-0">
+                                No KYC documents uploaded yet for this seller.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Tab 3: Other Controls, Seller Notifications & Tags */}
+                        {cardTab === "other" && (
+                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-3 text-[12.5px]">
                             {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5 mt-2">
+                              <div className="flex flex-wrap gap-1.5">
                                 {tags.map((tag) => (
                                   <span
                                     key={tag}
-                                    className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold"
+                                    className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold"
                                   >
                                     #{tag}
                                   </span>
                                 ))}
                               </div>
                             )}
-                          </div>
 
-                          <div className="flex flex-col items-end gap-2 shrink-0">
-                            <div className="text-right text-[13px]">
-                              <b>★ {k.rating}</b> ({k.reviewCount} reviews)
-                            </div>
-                            <Link
-                              href={`/vendor?khanawalId=${k.id}`}
-                              title={`Open Seller Dashboard for ${k.name}`}
-                              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-bold transition ${
-                                k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
-                                  ? "bg-[#617947] hover:bg-[#4f6439] border-[#617947] text-white"
-                                  : "bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
-                              }`}
-                            >
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.1"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              >
-                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                              <span>
-                                {k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
-                                  ? "Fill Seller Dashboard"
-                                  : "View Dashboard"}
-                              </span>
-                            </Link>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#e7e9e2]">
-                          {k.status === "PENDING_REVIEW" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => reviewApp(k.id, "APPROVE", true)}
-                                className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                              >
-                                ✓ Verify Payment &amp; Approve (Go Live)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => reviewApp(k.id, "APPROVE", false)}
-                                className="bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                              >
-                                Approve (Fee Pending)
-                              </button>
-                              <input
-                                value={rejectReasons[k.id] || ""}
-                                onChange={(e) =>
-                                  setRejectReasons((p) => ({ ...p, [k.id]: e.target.value }))
-                                }
-                                placeholder="Reason if rejecting..."
-                                className="p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-white"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => reviewApp(k.id, "REJECT")}
-                                className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                              >
-                                Not approved
-                              </button>
-                            </>
-                          )}
-                          {k.status === "LIVE" && (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <a
-                                href={`https://wa.me/${k.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                                  `Namaste! Your Khanaval "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
-                                )}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold"
-                              >
-                                💬 Notify Seller (WhatsApp)
-                              </a>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard?.writeText(
-                                    `Your Khanaval "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
-                                  );
-                                  setToast(`Copied dashboard login update message for ${k.name}.`);
-                                }}
-                                className="bg-white border border-[#e7e9e2] text-[#536058] px-3 py-1.5 rounded-[9px] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
-                              >
-                                📋 Copy Login Update
-                              </button>
-                            </div>
-                          )}
-
-                          {(k.status === "APPROVED_FEE_PENDING" || k.feeStatus === "UNPAID") &&
-                            k.status !== "NOT_APPROVED" && (
-                              <div className="flex items-center gap-2">
-                                <select
-                                  value={cycles[k.id] || "MONTHLY"}
-                                  onChange={(e) =>
-                                    setCycles((p) => ({ ...p, [k.id]: e.target.value }))
-                                  }
-                                  className="p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-white"
-                                >
-                                  <option value="MONTHLY">Monthly Renewal</option>
-                                  <option value="QUARTERLY">Quarterly Renewal</option>
-                                  <option value="YEARLY">Yearly Renewal</option>
-                                </select>
-                                <button
-                                  type="button"
-                                  onClick={() => confirmFee(k.id)}
-                                  className="bg-[#617947] text-white px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                                >
-                                  Confirm Fee &amp; Activate Listing
-                                </button>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {k.status === "LIVE" && (
+                                  <>
+                                    <a
+                                      href={`https://wa.me/${k.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                                        `Namaste! Your Khanaval "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
+                                      )}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold"
+                                    >
+                                      💬 Notify Seller (WhatsApp)
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(
+                                          `Your Khanaval "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
+                                        );
+                                        setToast(`Copied dashboard login update message for ${k.name}.`);
+                                      }}
+                                      className="bg-[#fbfcf9] border border-[#e7e9e2] text-[#536058] px-3 py-1.5 rounded-[9px] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
+                                    >
+                                      📋 Copy Login Update
+                                    </button>
+                                  </>
+                                )}
                               </div>
-                            )}
 
-                          {/* Close / Stop Service basis of review & recommendation of tags */}
-                          <div className="flex flex-wrap items-center gap-2 ml-auto">
-                            <input
-                              value={tagInputs[k.id] || ""}
-                              onChange={(e) =>
-                                setTagInputs((p) => ({ ...p, [k.id]: e.target.value }))
-                              }
-                              placeholder="Recommend tags (comma sep)"
-                              className="p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-white"
-                            />
-                            {k.status === "LIVE" ? (
-                              <button
-                                type="button"
-                                onClick={() => updateKitchenStatus(k.id, "SUSPENDED")}
-                                className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                              >
-                                Stop / Pause Service
-                              </button>
-                            ) : k.status === "SUSPENDED" ? (
-                              <button
-                                type="button"
-                                onClick={() => updateKitchenStatus(k.id, "LIVE")}
-                                className="bg-[#617947] text-white px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                              >
-                                Reactivate Listing
-                              </button>
-                            ) : null}
+                              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                                <input
+                                  value={tagInputs[k.id] || ""}
+                                  onChange={(e) =>
+                                    setTagInputs((p) => ({ ...p, [k.id]: e.target.value }))
+                                  }
+                                  placeholder="Recommend tags (comma sep)"
+                                  className="p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-[#fbfcf9]"
+                                />
+                                {k.status === "LIVE" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateKitchenStatus(k.id, "SUSPENDED")}
+                                    className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                  >
+                                    Stop / Pause Service
+                                  </button>
+                                ) : k.status === "SUSPENDED" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateKitchenStatus(k.id, "LIVE")}
+                                    className="bg-[#617947] text-white px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                  >
+                                    Reactivate Listing
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
                           </div>
-                        </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               </section>
-              )}
+                );
+              })()}
+
+              {/* Advance Orders Tab (Filtered by Advance Requests / Paid Orders KPIs) */}
+              {adminTab === "orders" && (() => {
+                const filteredOrders = data.orders.filter((o) => {
+                  if (adminOrderFilter === "PAID") return o.paymentStatus === "PAID";
+                  if (adminOrderFilter === "PENDING") return o.paymentStatus !== "PAID";
+                  return true;
+                });
+                const paidOrderTotal = filteredOrders
+                  .filter((o) => o.paymentStatus === "PAID")
+                  .reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+
+                return (
+                  <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-playfair font-bold text-[24px] m-0">
+                          Advance Requests &amp; Paid Orders
+                        </h2>
+                        <p className="text-[12.5px] text-[#738078] m-0 mt-0.5">
+                          Showing {filteredOrders.length} orders · Paid order volume: ₹{paidOrderTotal.toLocaleString("en-IN")}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(
+                          [
+                            { id: "ALL", label: `All Requests (${data.orders.length})` },
+                            {
+                              id: "PAID",
+                              label: `Paid Orders (${data.orders.filter((o) => o.paymentStatus === "PAID").length})`,
+                            },
+                            {
+                              id: "PENDING",
+                              label: `Unpaid / Pending (${data.orders.filter((o) => o.paymentStatus !== "PAID").length})`,
+                            },
+                          ] as const
+                        ).map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setAdminOrderFilter(f.id)}
+                            className={`px-3 py-1.5 rounded-full text-[12px] font-bold cursor-pointer border transition ${
+                              adminOrderFilter === f.id
+                                ? "bg-[#617947] text-white border-[#617947]"
+                                : "bg-[#f4f7ef] text-[#4f6439] border-[#dde5d2] hover:bg-[#e8efe0]"
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {filteredOrders.length === 0 ? (
+                      <div className="text-[13px] text-[#738078] p-5 rounded-[14px] border border-dashed border-[#e7e9e2] text-center">
+                        No advance orders match this filter.
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {filteredOrders.map((o) => (
+                          <div
+                            key={o.id}
+                            className="p-3.5 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] flex flex-wrap items-center justify-between gap-3 text-[13px]"
+                          >
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <b className="text-[#202b24]">{o.orderCode}</b>
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#f4f7ef] text-[#617947] border border-[#c6d3b6]">
+                                  {o.status}
+                                </span>
+                                <span
+                                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                    o.paymentStatus === "PAID"
+                                      ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
+                                      : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"
+                                  }`}
+                                >
+                                  {o.paymentStatus}
+                                </span>
+                              </div>
+                              <div className="text-[12.5px] text-[#536058]">
+                                <b>{o.khanawal?.name || "Kitchen"}</b>
+                                {o.khanawal?.city ? ` (${o.khanawal.city})` : ""} · Customer:{" "}
+                                {o.customer?.name || "Guest"} ({o.customer?.phone || "N/A"}) ·{" "}
+                                {o.arrivalWindow}
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="font-bold text-[15px] text-[#617947]">
+                                ₹{o.totalAmount}
+                              </div>
+                              <div className="text-[11px] text-[#738078]">
+                                {o.paymentRef ? `Ref: ${o.paymentRef}` : o.orderChannel} ·{" "}
+                                {new Date(o.createdAt).toLocaleDateString("en-IN")}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })()}
 
               {/* Review & Video Moderation */}
               {adminTab === "reviews" && (
@@ -1448,6 +1974,8 @@ export default function AdminDashboardPage() {
                   </div>
                 </section>
               )}
+                </div>
+              </div>
             </>
           )}
         </main>

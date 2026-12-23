@@ -121,29 +121,22 @@ const ONBOARD_I18N: Record<
   en: {
     stepEyebrow: "Vendor Registration & Setup",
     chooseModeTitle: "Choose How You Want to Set Up Your Khanaval",
-    chooseModeSub:
-      "Select Self Fill (₹500) to complete your end-to-end kitchen startup form yourself, or Fill by Our Team (₹1,500) where you only upload your FSSAI, PAN & Aadhaar and Team Khanaval fills your entire dashboard.",
+    chooseModeSub: "Select Self Fill or Fill by Our Team",
     selfTitle: "Option 1 · Self Fill",
     selfPrice: "₹500",
     selfBadge: "DIY Complete Setup + Admin Verification",
-    selfDesc:
-      "Upload KYC documents and complete your full shop profile, cover photo, gallery, map pin, shifts & menu dishes with photos. Admin verifies & unlocks your dashboard.",
+    selfDesc: "Complete your shop profile, photos & menu yourself.",
     selfBullets: [
-      "₹500 registration fee",
       "Upload FSSAI, PAN & Aadhaar",
-      "Upload cover photo, gallery, map & dishes with Today’s Special",
       "Dashboard opens after Admin approval",
     ],
     teamTitle: "Option 2 · Fill by Our Team",
     teamPrice: "₹1,500",
-    teamBadge: "Team Khanaval Full Assisted Setup",
-    teamDesc:
-      "Just upload FSSAI, Aadhaar & PAN & pay ₹1,500. Team Khanaval fills your entire dashboard after checking payment and approves your login.",
+    teamBadge: "Team Khanaval Assisted Setup",
+    teamDesc: "Upload KYC docs only — Team Khanaval sets up everything.",
     teamBullets: [
-      "₹1,500 full assisted setup fee",
-      "Only upload FSSAI, PAN & Aadhaar documents",
-      "Team Khanaval fills profile, photos, shifts, menu & map",
-      "Admin checks payment, approves & notifies you",
+      "Upload FSSAI, PAN & Aadhaar only",
+      "Our team fills profile, photos & menu",
     ],
     selectedLabel: "Selected",
     step2ShopProfile: "2. Kitchen Profile, Contact & Serving Shifts",
@@ -197,7 +190,7 @@ const ONBOARD_I18N: Record<
     paymentSummaryTitle: "Registration Fee & Payment Confirmation",
     paymentRefLabel: "UPI / Payment Reference (optional in testing mode)",
     paymentRefPlaceholder: "e.g. UPI Ref / Transaction ID",
-    submitSelfBtn: "Pay ₹500 & Submit Complete Setup for Admin Verification →",
+    submitSelfBtn: "Submit for Complete Setup",
     submitTeamBtn: "Pay ₹1,500 & Send to Team Khanaval →",
     submittingBtn: "Submitting...",
     waitingEyebrow: "Verification & Setup Status",
@@ -223,29 +216,22 @@ const ONBOARD_I18N: Record<
   mr: {
     stepEyebrow: "विक्रेता नोंदणी व सेटअप",
     chooseModeTitle: "तुमची खानावळ कशी सेट करायची ते निवडा",
-    chooseModeSub:
-      "संपूर्ण दुकान माहिती स्वतः भरण्यासाठी Self Fill (₹500) निवडा किंवा फक्त FSSAI, PAN व आधार अपलोड करून टीम खानावळकडून डॅशबोर्ड भरून घेण्यासाठी Fill by Our Team (₹1,500) निवडा.",
+    chooseModeSub: "Self Fill किंवा Fill by Our Team निवडा",
     selfTitle: "पर्याय १ · स्वतः भरा (Self Fill)",
     selfPrice: "₹500",
     selfBadge: "संपूर्ण सेटअप स्वतः + अ‍ॅडमिन पडताळणी",
-    selfDesc:
-      "KYC कागदपत्रे अपलोड करा आणि दुकानाची संपूर्ण माहिती, स्वतःचा कव्हर फोटो, गॅलरी, मॅप पिन, शिफ्ट व पदार्थांचे फोटो स्वतः भरा.",
+    selfDesc: "दुकानाची माहिती, फोटो आणि मेनू स्वतः भरा.",
     selfBullets: [
-      "₹500 नोंदणी शुल्क",
       "FSSAI, PAN व आधार अपलोड करा",
-      "कव्हर फोटो, गॅलरी, मॅप व आजचा खास पदार्थ अपलोड करा",
-      "अ‍ॅडमिन पडताळणीनंतर डॅशबोर्ड उपलब्ध",
+      "अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल",
     ],
     teamTitle: "पर्याय २ · टीम खानावळकडून भरून घ्या",
     teamPrice: "₹1,500",
-    teamBadge: "टीम खानावळ संपूर्ण सहाय्यक सेटअप",
-    teamDesc:
-      "फक्त FSSAI, आधार व PAN अपलोड करा आणि ₹1,500 भरा. पेमेंट तपासल्यानंतर टीम खानावळ तुमचा संपूर्ण डॅशबोर्ड भरेल आणि अ‍ॅडमिन मंजूर करून तुम्हाला कळवेल.",
+    teamBadge: "टीम खानावळ सहाय्यक सेटअप",
+    teamDesc: "फक्त KYC अपलोड करा — बाकी सर्व टीम खानावळ भरेल.",
     teamBullets: [
-      "₹1,500 संपूर्ण टीम सेटअप शुल्क",
-      "फक्त FSSAI, PAN व आधार कागदपत्रे अपलोड करा",
-      "प्रोफाइल, फोटो, वेळा, मेनू व मॅप टीम खानावळ भरेल",
-      "अ‍ॅडमिन पेमेंट पाहून मंजूर करेल व लॉगिन अपडेट देईल",
+      "फक्त FSSAI, PAN व आधार अपलोड करा",
+      "प्रोफाइल, फोटो व मेनू आमची टीम भरेल",
     ],
     selectedLabel: "निवडलेले",
     step2ShopProfile: "२. खानावळ प्रोफाइल, संपर्क आणि जेवणाच्या शिफ्ट्स",
@@ -299,7 +285,7 @@ const ONBOARD_I18N: Record<
     paymentSummaryTitle: "नोंदणी शुल्क आणि पेमेंट तपशील",
     paymentRefLabel: "UPI / पेमेंट संदर्भ क्रमांक (टेस्टिंग मोडमध्ये पर्यायी)",
     paymentRefPlaceholder: "उदा. UPI Ref / Transaction ID",
-    submitSelfBtn: "₹500 भरा व संपूर्ण फॉर्म पडताळणीसाठी पाठवा →",
+    submitSelfBtn: "संपूर्ण सेटअपसाठी सबमिट करा",
     submitTeamBtn: "₹1,500 भरा व टीम खानावळकडे पाठवा →",
     submittingBtn: "पाठवत आहे...",
     waitingEyebrow: "पडताळणी व सेटअप स्थिती",
@@ -325,29 +311,22 @@ const ONBOARD_I18N: Record<
   hi: {
     stepEyebrow: "विक्रेता पंजीकरण और सेटअप",
     chooseModeTitle: "अपनी खानावळ सेट करने का तरीका चुनें",
-    chooseModeSub:
-      "शुरुआत से अंत तक सारी जानकारी खुद भरने के लिए Self Fill (₹500) चुनें, या केवल FSSAI, PAN और आधार अपलोड करके टीम खानावळ से पूरा डैशबोर्ड भरवाने के लिए Fill by Our Team (₹1,500) चुनें।",
+    chooseModeSub: "Self Fill या Fill by Our Team चुनें",
     selfTitle: "विकल्प 1 · स्वयं भरें (Self Fill)",
     selfPrice: "₹500",
     selfBadge: "पूर्ण सेटअप स्वयं + एडमिन सत्यापन",
-    selfDesc:
-      "KYC दस्तावेज़ अपलोड करें और दुकान का पूरा विवरण, अपनी कवर फ़ोटो, गैलरी, मैप पिन, शिफ्ट व डिश फ़ोटो सहित मेन्यू भरें।",
+    selfDesc: "दुकान प्रोफ़ाइल, फ़ोटो और मेन्यू स्वयं भरें।",
     selfBullets: [
-      "₹500 पंजीकरण शुल्क",
       "FSSAI, PAN और आधार अपलोड करें",
-      "कवर फ़ोटो, गैलरी, मैप व आज का स्पेशल सहित डिश अपलोड करें",
-      "एडमिन की मंजूरी के बाद डैशबोर्ड सक्रिय",
+      "एडमिन की मंजूरी के बाद डैशबोर्ड खुलेगा",
     ],
     teamTitle: "विकल्प 2 · टीम द्वारा भरें (Fill by Our Team)",
     teamPrice: "₹1,500",
-    teamBadge: "टीम खानावळ द्वारा पूरा सेटअप",
-    teamDesc:
-      "केवल FSSAI, आधार और PAN अपलोड करें व ₹1,500 भुगतान करें। पेमेंट देखने के बाद टीम खानावळ पूरा डैशबोर्ड भरेगी और एडमिन मंजूरी देगा।",
+    teamBadge: "टीम खानावळ सहायक सेटअप",
+    teamDesc: "केवल KYC अपलोड करें — बाकी सब टीम खानावळ भरेगी।",
     teamBullets: [
-      "₹1,500 पूर्ण टीम सेटअप शुल्क",
-      "केवल FSSAI, PAN और आधार दस्तावेज़ अपलोड करें",
-      "प्रोफ़ाइल, फ़ोटो, समय, मेन्यू और मैप टीम खानावळ भरेगी",
-      "एडमिन पेमेंट देखकर मंजूरी और लॉगिन अपडेट देगा",
+      "केवल FSSAI, PAN और आधार अपलोड करें",
+      "प्रोफ़ाइल, फ़ोटो और मेन्यू हमारी टीम भरेगी",
     ],
     selectedLabel: "चयनित",
     step2ShopProfile: "2. रसोई प्रोफ़ाइल, संपर्क और शिफ्ट का समय",
@@ -401,7 +380,7 @@ const ONBOARD_I18N: Record<
     paymentSummaryTitle: "पंजीकरण शुल्क और भुगतान विवरण",
     paymentRefLabel: "UPI / भुगतान संदर्भ (टेस्टिंग मोड में वैकल्पिक)",
     paymentRefPlaceholder: "जैसे: UPI Ref / Transaction ID",
-    submitSelfBtn: "₹500 भुगतान करें व पूरा सेटअप एडमिन सत्यापन के लिए भेजें →",
+    submitSelfBtn: "पूर्ण सेटअप के लिए सबमिट करें",
     submitTeamBtn: "₹1,500 भुगतान करें व टीम खानावळ को भेजें →",
     submittingBtn: "सबमिट हो रहा है...",
     waitingEyebrow: "सत्यापन और सेटअप स्थिति",
@@ -759,12 +738,28 @@ export default function VendorOnboardingGate({
           </span>
           <span className="font-bold text-[#617947]">₹{shop.feeAmount}</span>
         </div>
+        {error && (
+          <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
+            {error}
+          </div>
+        )}
         <button
           type="button"
-          onClick={onPayFeeApproved}
-          className="px-6 py-3 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14px] cursor-pointer"
+          disabled={submitting}
+          onClick={async () => {
+            setError("");
+            setSubmitting(true);
+            try {
+              await onPayFeeApproved();
+            } catch (err: unknown) {
+              setError(err instanceof Error ? err.message : "Payment failed.");
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          className="px-6 py-3 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14px] cursor-pointer disabled:opacity-60"
         >
-          {o.payAndUnlockBtn}
+          {submitting ? o.submittingBtn : o.payAndUnlockBtn}
         </button>
       </section>
     );
@@ -1482,6 +1477,12 @@ export default function VendorOnboardingGate({
               </div>
             </div>
           </>
+        )}
+
+        {error && (
+          <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
+            {error}
+          </div>
         )}
 
         <button

@@ -21,6 +21,35 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
   try {
     const { flow = 'SIGNUP' } = req.body || {};
 
+    if (flow === 'PLATFORM_FEE') {
+      if (!req.user || req.user.role !== 'VENDOR') {
+        return res.status(401).json({ error: 'Please log in as vendor first.' });
+      }
+      const { khanawalId } = req.body || {};
+      if (!khanawalId) {
+        return res.status(400).json({ error: 'khanawalId is required for platform fee payment.' });
+      }
+      const shop = await prisma.orm.public.Khanawal
+        .where((k) => or(k.id.eq(String(khanawalId)), k.slug.eq(String(khanawalId))))
+        .first();
+      if (!shop) {
+        return res.status(404).json({ error: 'Khanaval not found.' });
+      }
+      if (shop.ownerId !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied. You can only pay for your own shop.' });
+      }
+      const amountInr = shop.feeAmount || TIER_FEE[shop.onboardingTier] || 500;
+      if (!isRazorpayEnabled()) {
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+      }
+      const order = await createRazorpayOrder({
+        amountInr,
+        receipt: `fee_${Date.now()}`,
+        notes: { flow: 'PLATFORM_FEE', khanawalId: shop.id, userId: req.user.id },
+      });
+      return res.json(order);
+    }
+
     if (flow === 'ONBOARDING') {
       if (!req.user) {
         return res.status(401).json({ error: 'Please log in as vendor first.' });
