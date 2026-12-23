@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
 import { AUTH_I18N } from "@/lib/authI18n";
 import { LangCode } from "@/lib/i18n";
-import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
 import { User } from "@/lib/types";
 import { useCities } from "@/lib/useCities";
@@ -139,49 +138,6 @@ export function AuthPanel({
         termsAccepted,
       };
 
-      let paymentProof: {
-        razorpay_payment_id?: string;
-        razorpay_order_id?: string;
-        razorpay_signature?: string;
-      } = {};
-
-      if (role === "VENDOR") {
-        // 1. Validate vendor form & check Razorpay order (skips checkout automatically in testing phase)
-        const orderRes = await apiFetch<{
-          paymentSkipped?: boolean;
-          keyId?: string;
-          orderId?: string;
-          amount?: number;
-          amountInr: number;
-          currency?: string;
-        }>("/api/payments/razorpay/vendor-order", {
-          method: "POST",
-          body: JSON.stringify({ ...payload, flow: "SIGNUP" }),
-        });
-
-        // 2. Open Razorpay Checkout popup only when gateway keys are configured
-        if (!orderRes.paymentSkipped && orderRes.keyId && orderRes.orderId && orderRes.amount) {
-          paymentProof = await openRazorpayCheckout({
-            keyId: orderRes.keyId,
-            orderId: orderRes.orderId,
-            amountPaise: orderRes.amount,
-            currency: orderRes.currency || "INR",
-            title: a.razorpayTitle,
-            description: `${a.razorpaySelfSubmit} ${a.razorpayFeeWord} (₹${orderRes.amountInr})`,
-            prefill: {
-              name: name.trim(),
-              email: email.trim() || undefined,
-              contact: phone.trim(),
-            },
-            notes: {
-              businessName: businessName.trim(),
-              city,
-              onboardingTier: "SELF_500",
-            },
-          });
-        }
-      }
-
       const res = await apiFetch<{
         token?: string;
         pendingApproval?: boolean;
@@ -189,10 +145,7 @@ export function AuthPanel({
         user: User;
       }>("/api/auth/register", {
         method: "POST",
-        body: JSON.stringify({
-          ...payload,
-          ...paymentProof,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.pendingApproval) {
