@@ -12,6 +12,8 @@ const reviewRoutes = require('./routes/reviews');
 const adminRoutes = require('./routes/admin');
 const paymentRoutes = require('./routes/payments');
 const translateRoutes = require('./routes/translate');
+const notificationRoutes = require('./routes/notifications');
+const { startNotificationWorker } = require('./lib/notificationQueue');
 
 const app = express();
 app.disable('x-powered-by');
@@ -36,6 +38,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(cors());
+app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: '10mb' }));
 
 app.get('/api/health', (_req, res) => {
@@ -50,7 +53,13 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/translate', translateRoutes);
+app.use('/api/notifications', notificationRoutes);
 
-app.listen(PORT, () => {
-  console.log(`Khanawal backend running on http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  startNotificationWorker();
+  app.listen(PORT, () => {
+    console.log(`Khanawal backend running on http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

@@ -2,12 +2,21 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
-const { clamp, extractCoordsFromGoogleMapsUrl } = require('../lib/geo');
+const {
+  clamp,
+  CITY_CENTERS,
+  extractCoordsFromGoogleMapsUrl,
+  resolveLocalityCoords,
+} = require('../lib/geo');
 const {
   resolveVendorPlan,
   isRazorpayEnabled,
   verifyRazorpayPayment,
 } = require('../lib/razorpay');
+const {
+  cancelPendingRemindersForOrder,
+  enqueueOrderLifecycleEvent,
+} = require('../lib/notificationQueue');
 const {
   encryptField,
   decryptField,
@@ -179,6 +188,27 @@ router.post('/enroll', optionalAuth, async (req, res) => {
             },
           ];
 
+    const extractedCoords = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
+    const explicitLat = parseFloat(lat);
+    const explicitLng = parseFloat(lng);
+    const hasCustomCoords =
+      Number.isFinite(explicitLat) &&
+      Number.isFinite(explicitLng) &&
+      !(Math.abs(explicitLat - 18.5074) < 0.0005 && Math.abs(explicitLng - 73.8077) < 0.0005);
+    const areaGeo =
+      !extractedCoords && !hasCustomCoords
+        ? await resolveLocalityCoords(`${area}, ${city}`, city).catch(() => null)
+        : null;
+    const cityKey = Object.keys(CITY_CENTERS).find(
+      (k) => k.toLowerCase() === String(city || '').trim().toLowerCase()
+    );
+    const resolvedLat =
+      extractedCoords?.lat ??
+      (hasCustomCoords ? explicitLat : areaGeo?.lat ?? CITY_CENTERS[cityKey || 'Pune'].lat);
+    const resolvedLng =
+      extractedCoords?.lng ??
+      (hasCustomCoords ? explicitLng : areaGeo?.lng ?? CITY_CENTERS[cityKey || 'Pune'].lng);
+
     const khanawal = await prisma.transaction(async (tx) => {
       const created = await tx.orm.public.Khanawal.create({
         slug,
@@ -188,8 +218,8 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         address: String(address || `${area}, ${city}`).trim(),
         area: `${area}${String(area).toLowerCase().includes(city.toLowerCase()) ? '' : `, ${city}`}`,
         city: String(city).trim(),
-        lat: parseFloat(lat) || 18.5074,
-        lng: parseFloat(lng) || 73.8077,
+        lat: resolvedLat,
+        lng: resolvedLng,
         mapX: Math.floor(15 + Math.random() * 65),
         mapY: Math.floor(20 + Math.random() * 55),
         googleMapsUrl: googleMapsUrl || `https://maps.google.com/?q=${encodeURIComponent(`${name} ${area} ${city}`)}`,
@@ -764,10 +794,10 @@ router.post('/menu/:khanawalId', requireRole('VENDOR', 'ADMIN'), async (req, res
   }
 });
 
-// POST /api/vendor/orders/:orderId/decision -> Accept, Reject, or Timeout (owner only)
+// POST /api/vendor/orders/:orderId/decision -> Accept, Reject (with reason), or Timeout (owner only)
 router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res) => {
   try {
-    const { decision } = req.body; // ACCEPT | REJECT | EXPIRE
+    const { decision, rejectionReason = '' } = req.body; // ACCEPT | REJECT | EXPIRE
     const order = await prisma.orm.public.Order
       .include('khanawal')
       .first({ id: req.params.orderId });
@@ -782,10 +812,15 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
     let nextStatus = 'REJECTED';
     if (decision === 'ACCEPT') nextStatus = 'ACCEPTED';
     if (decision === 'EXPIRE') nextStatus = 'EXPIRED';
+    const cleanReason =
+      nextStatus === 'REJECTED'
+        ? String(rejectionReason || 'Kitchen currently at full capacity').trim().slice(0, 240)
+        : null;
 
     await prisma.orm.public.Order.where({ id: order.id }).update({
       status: nextStatus,
       ...(nextStatus === 'ACCEPTED' ? { acceptedAt: new Date() } : {}),
+      ...(cleanReason ? { rejectionReason: cleanReason } : {}),
     });
 
     const updated = await prisma.orm.public.Order
@@ -799,8 +834,15 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
       action: `ORDER_${nextStatus}`,
       entityType: 'ORDER',
       entityId: order.id,
-      details: { orderCode: order.orderCode },
+      details: { orderCode: order.orderCode, ...(cleanReason ? { rejectionReason: cleanReason } : {}) },
     });
+
+    if (nextStatus === 'ACCEPTED') {
+      enqueueOrderLifecycleEvent('ORDER_ACCEPTED', order.id).catch(() => {});
+    } else if (nextStatus === 'REJECTED') {
+      await cancelPendingRemindersForOrder(order.id).catch(() => {});
+      enqueueOrderLifecycleEvent('ORDER_REJECTED', order.id, { reason: cleanReason }).catch(() => {});
+    }
 
     res.json({ order: decryptOrderCustomer(updated) });
   } catch (err) {
@@ -853,7 +895,41 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
       details: { orderCode: order.orderCode },
     });
 
+    const stageEvent =
+      stage === 'PREPARING'
+        ? 'ORDER_PREPARING'
+        : stage === 'READY'
+        ? 'ORDER_READY'
+        : 'ORDER_COMPLETED';
+    enqueueOrderLifecycleEvent(stageEvent, order.id).catch(() => {});
+
     res.json({ order: decryptOrderCustomer(updated) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/vendor/notification-preferences/:id -> Save vendor WhatsApp/SMS alert preferences
+router.patch('/notification-preferences/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+  try {
+    const check = await assertOwnerOrAdmin(req.params.id, req.user);
+    if (check.error) return res.status(check.errorStatus).json({ error: check.error });
+
+    const { notifyOnNewOrder, notifyOnPayment, notifyChannel, whatsappOptIn } = req.body || {};
+    const updates = {};
+    if (typeof notifyOnNewOrder === 'boolean') updates.notifyOnNewOrder = notifyOnNewOrder;
+    if (typeof notifyOnPayment === 'boolean') updates.notifyOnPayment = notifyOnPayment;
+    if (typeof whatsappOptIn === 'boolean') updates.whatsappOptIn = whatsappOptIn;
+    if (['WHATSAPP', 'SMS', 'BOTH'].includes(notifyChannel)) updates.notifyChannel = notifyChannel;
+
+    const updated = await prisma.orm.public.Khanawal
+      .where({ id: check.shop.id })
+      .update(updates);
+
+    res.json({
+      success: true,
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

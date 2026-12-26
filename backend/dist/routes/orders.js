@@ -1,12 +1,42 @@
 const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
-const { requireAuth, logAudit } = require('../middleware/auth');
+const { requireAuth, requireVerifiedMobile, logAudit } = require('../middleware/auth');
+const { decryptField } = require('../lib/crypto');
+const {
+  computeArrivalSchedule,
+  cancelPendingRemindersForOrder,
+  enqueueOrderLifecycleEvent,
+} = require('../lib/notificationQueue');
 
 const router = express.Router();
 
-// POST /api/orders -> Create advance dine-in request (PENDING_VENDOR, no charge yet)
-router.post('/', requireAuth, async (req, res) => {
+function decryptOrderParties(order) {
+  if (!order) return order;
+  return {
+    ...order,
+    ...(order.khanawal
+      ? {
+          khanawal: {
+            ...order.khanawal,
+            phone: decryptField(order.khanawal.phone),
+          },
+        }
+      : {}),
+    ...(order.customer
+      ? {
+          customer: {
+            ...order.customer,
+            ...(order.customer.phone !== undefined ? { phone: decryptField(order.customer.phone) } : {}),
+            ...(order.customer.email !== undefined ? { email: decryptField(order.customer.email) } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+// POST /api/orders -> Create advance dine-in request (requires verified mobile)
+router.post('/', requireVerifiedMobile, async (req, res) => {
   try {
     const {
       khanawalId,
@@ -51,7 +81,9 @@ router.post('/', requireAuth, async (req, res) => {
     }
 
     const orderCode = `KHW-${Math.floor(1000 + Math.random() * 9000)}`;
-    const expiresAt = new Date(Date.now() + 12 * 60 * 1000); // 12 min vendor response window
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 12 * 60 * 1000); // 12 min vendor response window
+    const { arrivalTargetAt } = computeArrivalSchedule(arrivalWindow, now);
 
     const created = await prisma.transaction(async (tx) => {
       const order = await tx.orm.public.Order.create({
@@ -60,6 +92,7 @@ router.post('/', requireAuth, async (req, res) => {
         khanawalId: khanawal.id,
         status: 'PENDING_VENDOR',
         arrivalWindow,
+        arrivalTargetAt,
         customizationNote,
         orderChannel,
         totalAmount,
@@ -86,7 +119,9 @@ router.post('/', requireAuth, async (req, res) => {
       details: { orderCode, totalAmount, arrivalWindow, orderChannel },
     });
 
-    res.status(201).json({ order });
+    enqueueOrderLifecycleEvent('ORDER_CREATED', order.id).catch(() => {});
+
+    res.status(201).json({ order: decryptOrderParties(order) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -102,7 +137,7 @@ router.get('/mine', requireAuth, async (req, res) => {
       .include('reviews')
       .orderBy((o) => o.createdAt.desc())
       .all();
-    res.json({ orders });
+    res.json({ orders: orders.map(decryptOrderParties) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -117,17 +152,20 @@ router.get('/:id', requireAuth, async (req, res) => {
       .include('reviews')
       .first({ id: req.params.id });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-    res.json({ order });
+    res.json({ order: decryptOrderParties(order) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/orders/:id/pay -> Only allowed when ACCEPTED
+// POST /api/orders/:id/pay -> Only allowed when ACCEPTED by vendor
 router.post('/:id/pay', requireAuth, async (req, res) => {
   try {
     const order = await prisma.orm.public.Order.first({ id: req.params.id });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.customerId !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
     if (order.status !== 'ACCEPTED') {
       return res.status(400).json({ error: `Payment is only allowed after vendor acceptance (current status: ${order.status}).` });
     }
@@ -154,7 +192,54 @@ router.post('/:id/pay', requireAuth, async (req, res) => {
       details: { paymentRef, amount: order.totalAmount },
     });
 
-    res.json({ order: updated });
+    enqueueOrderLifecycleEvent('ORDER_PAID', order.id).catch(() => {});
+
+    res.json({ order: decryptOrderParties(updated) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/orders/:id/cancel -> Customer cancels order and stops scheduled reminders
+router.post('/:id/cancel', requireAuth, async (req, res) => {
+  try {
+    const { reason = 'Cancelled by customer' } = req.body || {};
+    const order = await prisma.orm.public.Order.first({ id: req.params.id });
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.customerId !== req.user.id && req.user.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Access denied. You can only cancel your own orders.' });
+    }
+    if (!['PENDING_VENDOR', 'ACCEPTED', 'PAID'].includes(order.status)) {
+      return res.status(400).json({
+        error: `Order cannot be cancelled at stage: ${order.status}.`,
+      });
+    }
+
+    const cleanReason = String(reason || 'Cancelled by customer').trim().slice(0, 240);
+    await prisma.orm.public.Order.where({ id: order.id }).update({
+      status: 'CANCELLED',
+      cancelReason: cleanReason,
+      cancelledAt: new Date(),
+    });
+
+    const updated = await prisma.orm.public.Order
+      .include('items')
+      .include('khanawal', (k) => k.select('id', 'slug', 'name', 'area', 'address', 'phone', 'googleMapsUrl'))
+      .first({ id: order.id });
+
+    await logAudit({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'ORDER_CANCELLED',
+      entityType: 'ORDER',
+      entityId: order.id,
+      details: { orderCode: order.orderCode, reason: cleanReason },
+    });
+
+    await cancelPendingRemindersForOrder(order.id).catch(() => {});
+    enqueueOrderLifecycleEvent('ORDER_CANCELLED', order.id, { reason: cleanReason }).catch(() => {});
+
+    res.json({ order: decryptOrderParties(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -13,7 +13,34 @@ loadLocalEnv();
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILURES = 10;
+const OTP_IP_WINDOW_MS = 15 * 60 * 1000;
+const OTP_IP_MAX_SENDS = 25;
 const failedLoginBuckets = new Map();
+const otpIpBuckets = new Map();
+
+function hashIp(ip) {
+  return crypto
+    .createHmac('sha256', jwtSecret())
+    .update(String(ip || 'local'))
+    .digest('hex')
+    .slice(0, 24);
+}
+
+function checkOtpIpRateLimit(ip) {
+  const key = hashIp(ip);
+  const now = Date.now();
+  const bucket = otpIpBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    otpIpBuckets.set(key, { count: 1, resetAt: now + OTP_IP_WINDOW_MS });
+    return null;
+  }
+  bucket.count += 1;
+  if (bucket.count > OTP_IP_MAX_SENDS) {
+    const mins = Math.max(1, Math.ceil((bucket.resetAt - now) / 60000));
+    return `Too many OTP requests from this network. Please try again in ${mins} minute(s).`;
+  }
+  return null;
+}
 
 function jwtSecret() {
   if (process.env.COMPOSER_DB_URL) {
@@ -137,7 +164,15 @@ function signToken(user) {
 function sanitizeUser(user) {
   if (!user) return null;
   const { passwordHash: _ignored, ...safe } = user;
-  return decryptUserFields(safe);
+  const dec = decryptUserFields(safe);
+  return {
+    ...dec,
+    phoneVerified: Boolean(dec.phoneVerified),
+    phoneVerifiedAt: dec.phoneVerifiedAt || null,
+    whatsappOptIn: dec.whatsappOptIn !== false,
+    smsOptIn: dec.smsOptIn !== false,
+    preferredNotifyChannel: dec.preferredNotifyChannel || 'WHATSAPP',
+  };
 }
 
 async function optionalAuth(req, _res, next) {
@@ -176,6 +211,18 @@ function requireRole(...roles) {
   };
 }
 
+function requireVerifiedMobile(req, res, next) {
+  requireAuth(req, res, () => {
+    if (!req.user.phoneVerified) {
+      return res.status(403).json({
+        error: 'Please verify your mobile number via OTP before placing an order.',
+        code: 'PHONE_VERIFICATION_REQUIRED',
+      });
+    }
+    next();
+  });
+}
+
 async function logAudit({ actorId = null, actorRole = 'SYSTEM', action, entityType, entityId, details = {} }) {
   try {
     await prisma.orm.public.AuditLog.create({
@@ -205,6 +252,9 @@ module.exports = {
   optionalAuth,
   requireAuth,
   requireRole,
+  requireVerifiedMobile,
+  hashIp,
+  checkOtpIpRateLimit,
   sanitizeUser,
   logAudit,
 };

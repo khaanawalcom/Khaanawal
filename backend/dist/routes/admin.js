@@ -1,8 +1,15 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireRole, logAudit } = require('../middleware/auth');
+const { decryptField, decryptKhanawalFields } = require('../lib/crypto');
 const { CITY_CENTERS, resolveLocalityCoords } = require('../lib/geo');
 const { buildSlideTranslations } = require('../lib/translate');
+
+const {
+  SIX_MONTH_DAYS,
+  TIER_FEE,
+  resolveVendorPlan,
+} = require('../lib/razorpay');
 
 const router = express.Router();
 router.use(requireRole('ADMIN'));
@@ -47,10 +54,14 @@ router.get('/overview', async (_req, res) => {
     );
     cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
 
-    // Keep the response shape the API always had: relation counts under `_count`.
+    // Keep the response shape the API always had: relation counts under `_count`, with PII decrypted and KYC IDs masked.
     const khanawals = khanawalsRaw.map(({ orders: orderCount, reviews: reviewCount, ...khanawal }) => ({
-      ...khanawal,
+      ...decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
       _count: { orders: orderCount, reviews: reviewCount },
+    }));
+    const decryptedOrders = orders.map((o) => ({
+      ...o,
+      ...(o.customer ? { customer: { ...o.customer, phone: decryptField(o.customer.phone) } } : {}),
     }));
 
     const liveVendors = khanawals.filter((k) => k.status === 'LIVE').length;
@@ -61,6 +72,12 @@ router.get('/overview', async (_req, res) => {
       khanawals.length > 0
         ? Math.round((khanawals.reduce((s, k) => s + k.rating, 0) / khanawals.length) * 10) / 10
         : 4.8;
+    const totalVendorFeesReceived = khanawals
+      .filter((k) => k.feeStatus === 'PAID_CONFIRMED')
+      .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
+    const totalVendorFeesPending = khanawals
+      .filter((k) => (k.feeStatus === 'UNPAID' || k.status === 'APPROVED_FEE_PENDING') && k.status !== 'NOT_APPROVED')
+      .reduce((sum, k) => sum + (Number(k.feeAmount) || 0), 0);
 
     res.json({
       pilotMeasures: {
@@ -71,9 +88,11 @@ router.get('/overview', async (_req, res) => {
         paidOrders,
         servedOrders,
         avgRating,
+        totalVendorFeesReceived,
+        totalVendorFeesPending,
       },
       khanawals,
-      orders,
+      orders: decryptedOrders,
       reviews,
       auditLogs,
       ads,
@@ -92,7 +111,7 @@ router.post('/applications/:id/review', async (req, res) => {
       rejectionReason = '',
       recommendations = '',
       confirmFeeAndGoLive = false,
-      planBillingCycle = 'MONTHLY',
+      planBillingCycle = 'FIRST_6M',
     } = req.body; // APPROVE | REJECT
     if (!['APPROVE', 'REJECT'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
@@ -103,6 +122,12 @@ router.post('/applications/:id/review', async (req, res) => {
       return res.status(404).json({ error: 'Application not found.' });
     }
 
+    const normalizedCycle =
+      planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : existing.planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : 'FIRST_6M';
     const markPaid = Boolean(confirmFeeAndGoLive) || existing.feeStatus === 'PAID_CONFIRMED';
     const nextStatus =
       decision === 'APPROVE'
@@ -111,16 +136,22 @@ router.post('/applications/:id/review', async (req, res) => {
           : 'APPROVED_FEE_PENDING'
         : 'NOT_APPROVED';
 
-    const days = planBillingCycle === 'YEARLY' ? 365 : planBillingCycle === 'QUARTERLY' ? 90 : 30;
     const updateData = {
       status: nextStatus,
       rejectionReason: decision === 'REJECT' ? rejectionReason : null,
       recommendations: recommendations || existing.recommendations || null,
-      ...(decision === 'APPROVE' && confirmFeeAndGoLive ? { feeStatus: 'PAID_CONFIRMED' } : {}),
+      ...(decision === 'APPROVE' && confirmFeeAndGoLive
+        ? {
+            feeStatus: 'PAID_CONFIRMED',
+            onboardingTier: normalizedCycle,
+            planBillingCycle: normalizedCycle,
+            feeAmount: TIER_FEE[normalizedCycle],
+          }
+        : {}),
     };
     if (decision === 'APPROVE' && markPaid && !existing.renewalDate) {
-      updateData.planBillingCycle = existing.planBillingCycle || planBillingCycle;
-      updateData.renewalDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      updateData.planBillingCycle = existing.planBillingCycle || normalizedCycle;
+      updateData.renewalDate = new Date(Date.now() + SIX_MONTH_DAYS * 24 * 60 * 60 * 1000);
     }
 
     const updated = await prisma.orm.public.Khanawal
@@ -135,25 +166,45 @@ router.post('/applications/:id/review', async (req, res) => {
       details: { name: updated.name, rejectionReason, recommendations },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/admin/khanawals/:id/confirm-fee -> Confirm platform fee & set renewal cycle -> LIVE
+// POST /api/admin/khanawals/:id/confirm-fee -> Confirm 6-month plan fee & set 6-month renewal -> LIVE
 router.post('/khanawals/:id/confirm-fee', async (req, res) => {
   try {
-    const { planBillingCycle = 'MONTHLY' } = req.body;
-    const days = planBillingCycle === 'YEARLY' ? 365 : planBillingCycle === 'QUARTERLY' ? 90 : 30;
-    const renewalDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const existing = await prisma.orm.public.Khanawal.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'Khanaval not found.' });
+    }
+    const { planBillingCycle } = req.body || {};
+    const { plan, amountInr, days } = resolveVendorPlan({
+      requestedPlan: planBillingCycle,
+      existingShop: existing,
+    });
+    const finalPlan =
+      planBillingCycle === 'FIRST_6M'
+        ? 'FIRST_6M'
+        : planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : plan;
+    const finalFee = TIER_FEE[finalPlan] ?? amountInr;
+    const baseMs =
+      existing.renewalDate && new Date(existing.renewalDate).getTime() > Date.now()
+        ? new Date(existing.renewalDate).getTime()
+        : Date.now();
+    const renewalDate = new Date(baseMs + days * 24 * 60 * 60 * 1000);
 
     const updated = await prisma.orm.public.Khanawal
       .where({ id: req.params.id })
       .update({
         feeStatus: 'PAID_CONFIRMED',
         status: 'LIVE',
-        planBillingCycle,
+        onboardingTier: finalPlan,
+        planBillingCycle: finalPlan,
+        feeAmount: finalFee,
         renewalDate,
       });
 
@@ -162,10 +213,10 @@ router.post('/khanawals/:id/confirm-fee', async (req, res) => {
       action: 'FEE_CONFIRMED_LISTING_LIVE',
       entityType: 'KHANAWAL',
       entityId: updated.id,
-      details: { planBillingCycle, renewalDate },
+      details: { planBillingCycle: finalPlan, feeAmount: finalFee, renewalDate },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -191,11 +242,25 @@ router.post('/khanawals/:id/status', async (req, res) => {
       details: { reason, tags },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
+
+async function recalculateKhanawalRating(khanawalId) {
+  const approvedReviews = await prisma.orm.public.Review
+    .select('rating')
+    .where({ khanawalId, moderationStatus: 'APPROVED' })
+    .all();
+  const reviewCount = approvedReviews.length;
+  const rating =
+    reviewCount > 0
+      ? Math.round((approvedReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+      : 4.8;
+  await prisma.orm.public.Khanawal.where({ id: khanawalId }).update({ rating, reviewCount });
+  return { rating, reviewCount };
+}
 
 // PATCH /api/admin/reviews/:id -> Moderate review (APPROVED | FLAGGED | HIDDEN)
 router.patch('/reviews/:id', async (req, res) => {
@@ -204,6 +269,8 @@ router.patch('/reviews/:id', async (req, res) => {
     const review = await prisma.orm.public.Review
       .where({ id: req.params.id })
       .update({ moderationStatus });
+
+    await recalculateKhanawalRating(review.khanawalId);
 
     await logAudit({
       actorRole: 'ADMIN',
@@ -214,6 +281,29 @@ router.patch('/reviews/:id', async (req, res) => {
     });
 
     res.json({ review });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/reviews/:id -> Permanently delete customer review and recalculate rating
+router.delete('/reviews/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.Review.first({ id: req.params.id });
+    if (!existing) return res.status(404).json({ error: 'Review not found.' });
+
+    await prisma.orm.public.Review.where({ id: existing.id }).delete();
+    const summary = await recalculateKhanawalRating(existing.khanawalId);
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'REVIEW_DELETED',
+      entityType: 'REVIEW',
+      entityId: existing.id,
+      details: { khanawalId: existing.khanawalId, authorName: existing.authorName },
+    });
+
+    res.json({ success: true, ...summary });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -2,26 +2,41 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
-const { clamp, extractCoordsFromGoogleMapsUrl } = require('../lib/geo');
-const { isRazorpayEnabled, verifyRazorpayPayment } = require('../lib/razorpay');
+const {
+  clamp,
+  CITY_CENTERS,
+  extractCoordsFromGoogleMapsUrl,
+  resolveLocalityCoords,
+} = require('../lib/geo');
+const {
+  resolveVendorPlan,
+  isRazorpayEnabled,
+  verifyRazorpayPayment,
+} = require('../lib/razorpay');
+const {
+  cancelPendingRemindersForOrder,
+  enqueueOrderLifecycleEvent,
+} = require('../lib/notificationQueue');
+const {
+  encryptField,
+  decryptField,
+  isMaskedPlaceholder,
+  decryptKhanawalFields,
+} = require('../lib/crypto');
+
+function decryptOrderCustomer(order) {
+  if (!order || !order.customer) return order;
+  return {
+    ...order,
+    customer: {
+      ...order.customer,
+      phone: decryptField(order.customer.phone),
+      email: decryptField(order.customer.email),
+    },
+  };
+}
 
 const router = express.Router();
-
-const TIER_FEE = {
-  SELF_500: 500,
-  TEAM_1500: 1500,
-};
-
-const PLAN_ADDON_FEE = {
-  NONE: 0,
-  ALL_PLAN: 2500,
-  META_ADS: 1000,
-  GOOGLE_ADS: 1200,
-  PERFORMANCE_MARKETING: 1500,
-  CONTENT_MANAGEMENT: 900,
-  BRAND_GROWTH: 1800,
-  WEB_DEVELOPMENT: 2000,
-};
 
 function runAiEnrollmentCheck({ name, description, isNotHotelConfirmed, termsAccepted, licenseNumber }) {
   const combined = `${name} ${description}`.toLowerCase();
@@ -95,8 +110,6 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       todaysSpecial = '',
       description = 'Homely fresh meals prepared daily.',
       licenseNumber = '',
-      onboardingTier = 'SELF_500',
-      marketingPlan = 'NONE',
       isNotHotelConfirmed = false,
       termsAccepted = false,
       menuItems = [],
@@ -137,7 +150,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
 
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : 'Pure Veg';
-    const feeAmount = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
+    const { plan, amountInr: feeAmount } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
 
     let verifiedPayment = null;
     if (isRazorpayEnabled()) {
@@ -175,17 +188,38 @@ router.post('/enroll', optionalAuth, async (req, res) => {
             },
           ];
 
+    const extractedCoords = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
+    const explicitLat = parseFloat(lat);
+    const explicitLng = parseFloat(lng);
+    const hasCustomCoords =
+      Number.isFinite(explicitLat) &&
+      Number.isFinite(explicitLng) &&
+      !(Math.abs(explicitLat - 18.5074) < 0.0005 && Math.abs(explicitLng - 73.8077) < 0.0005);
+    const areaGeo =
+      !extractedCoords && !hasCustomCoords
+        ? await resolveLocalityCoords(`${area}, ${city}`, city).catch(() => null)
+        : null;
+    const cityKey = Object.keys(CITY_CENTERS).find(
+      (k) => k.toLowerCase() === String(city || '').trim().toLowerCase()
+    );
+    const resolvedLat =
+      extractedCoords?.lat ??
+      (hasCustomCoords ? explicitLat : areaGeo?.lat ?? CITY_CENTERS[cityKey || 'Pune'].lat);
+    const resolvedLng =
+      extractedCoords?.lng ??
+      (hasCustomCoords ? explicitLng : areaGeo?.lng ?? CITY_CENTERS[cityKey || 'Pune'].lng);
+
     const khanawal = await prisma.transaction(async (tx) => {
       const created = await tx.orm.public.Khanawal.create({
         slug,
         name: String(name).trim(),
         ownerId: req.user?.role === 'VENDOR' ? req.user.id : null,
-        phone: String(phone).trim(),
+        phone: encryptField(String(phone).trim()),
         address: String(address || `${area}, ${city}`).trim(),
         area: `${area}${String(area).toLowerCase().includes(city.toLowerCase()) ? '' : `, ${city}`}`,
         city: String(city).trim(),
-        lat: parseFloat(lat) || 18.5074,
-        lng: parseFloat(lng) || 73.8077,
+        lat: resolvedLat,
+        lng: resolvedLng,
         mapX: Math.floor(15 + Math.random() * 65),
         mapY: Math.floor(20 + Math.random() * 55),
         googleMapsUrl: googleMapsUrl || `https://maps.google.com/?q=${encodeURIComponent(`${name} ${area} ${city}`)}`,
@@ -200,10 +234,11 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         todaysSpecial: todaysSpecial || null,
         coverImage:
           'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80',
-        licenseNumber,
+        licenseNumber: licenseNumber ? encryptField(String(licenseNumber).trim()) : null,
         status: 'PENDING_REVIEW',
-        onboardingTier,
-        marketingPlan,
+        onboardingTier: plan,
+        marketingPlan: 'NONE',
+        planBillingCycle: plan,
         isNotHotelConfirmed: Boolean(isNotHotelConfirmed),
         termsAccepted: Boolean(termsAccepted),
         aiCheckStatus: aiCheck.status,
@@ -227,14 +262,17 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       details: {
         name: khanawal.name,
         city: khanawal.city,
-        onboardingTier,
-        marketingPlan,
+        onboardingTier: plan,
+        marketingPlan: 'NONE',
         aiCheck,
         ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
       },
     });
 
-    res.status(201).json({ khanawal, aiCheck });
+    res.status(201).json({
+      khanawal: decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
+      aiCheck,
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
@@ -278,20 +316,24 @@ router.get('/dashboard', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
       .orderBy((o) => o.createdAt.desc())
       .all();
 
-    res.json({ khanawals: myKhanawals, activeKhanawal: target, orders, isAdminPreview: isAdmin });
+    res.json({
+      khanawals: myKhanawals,
+      activeKhanawal: decryptKhanawalFields(target, { includeKyc: true, maskSensitiveIds: true }),
+      orders: orders.map(decryptOrderCustomer),
+      isAdminPreview: isAdmin,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/vendor/onboarding/:id -> Submit Self Fill (₹500) or Fill by Team Khanaval (₹1,500) after seller login
+// POST /api/vendor/onboarding/:id -> Submit first 6 months registration (₹200 First-Time Offer, reg. ₹1,200) after seller login
 router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
   try {
     const check = await assertOwner(req.params.id, req.user.id);
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
     const {
-      onboardingTier = 'SELF_500',
       licenseNumber = '',
       foodSafetyDocName = '',
       foodSafetyDocUrl = '',
@@ -301,7 +343,7 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       aadhaarNumber = '',
       aadhaarDocName = '',
       aadhaarDocUrl = '',
-      // Self-fill startup fields
+      // Full kitchen startup fields
       name,
       phone,
       city,
@@ -331,8 +373,9 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       razorpay_signature,
     } = req.body || {};
 
-    const cleanTier = onboardingTier === 'TEAM_1500' ? 'TEAM_1500' : 'SELF_500';
-    const feeAmount = cleanTier === 'TEAM_1500' ? 1500 : 500;
+    const { plan: cleanTier, amountInr: feeAmount } = resolveVendorPlan({
+      requestedPlan: 'FIRST_6M',
+    });
 
     if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
       return res.status(400).json({
@@ -383,32 +426,47 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       ? `Payment Ref: ${String(paymentReference).trim()}`
       : 'Payment submitted (awaiting Admin confirmation)';
 
-    const modeTag =
-      cleanTier === 'TEAM_1500'
-        ? `[TEAM_FILL_REQUESTED] Team Khanaval Assisted Setup (₹1,500) · ${paymentNote}${
-            teamNotes ? ` · Seller Note: ${String(teamNotes).trim()}` : ''
-          }`
-        : `[SELF_FILL_SUBMITTED] Self Fill Registration (₹500) · ${paymentNote}`;
+    const modeTag = `[FIRST_6M_SUBMITTED] First 6 Months Registration (₹200 First-Time Offer, reg. ₹1,200) · ${paymentNote}${
+      teamNotes ? ` · Note: ${String(teamNotes).trim()}` : ''
+    }`;
+
+    const rawLicense = String(licenseNumber || '').trim();
+    const rawPan = String(panNumber || '').trim().toUpperCase();
+    const rawAadhaar = String(aadhaarNumber || '').trim();
 
     const updated = await prisma.orm.public.Khanawal
       .where({ id: check.shop.id })
       .update({
         onboardingTier: cleanTier,
+        marketingPlan: 'NONE',
+        planBillingCycle: cleanTier,
         feeAmount: verifiedPayment ? verifiedPayment.amountInr : feeAmount,
         feeStatus: verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
         status: 'PENDING_REVIEW',
-        licenseNumber: String(licenseNumber || '').trim() || check.shop.licenseNumber || null,
+        licenseNumber: rawLicense ? encryptField(rawLicense) : check.shop.licenseNumber || null,
         foodSafetyDocName:
           foodSafetyDocName || (foodSafetyDocUrl ? 'Food_Safety_Document' : check.shop.foodSafetyDocName),
-        foodSafetyDocUrl: foodSafetyDocUrl || check.shop.foodSafetyDocUrl || null,
-        panNumber: String(panNumber || '').trim().toUpperCase() || check.shop.panNumber || null,
+        foodSafetyDocUrl: foodSafetyDocUrl
+          ? encryptField(String(foodSafetyDocUrl))
+          : check.shop.foodSafetyDocUrl || null,
+        panNumber:
+          rawPan && !isMaskedPlaceholder(rawPan)
+            ? encryptField(rawPan)
+            : check.shop.panNumber || null,
         panDocName: panDocName || (panDocUrl ? 'PAN_Card_Document' : check.shop.panDocName),
-        panDocUrl: panDocUrl || check.shop.panDocUrl || null,
-        aadhaarNumber: String(aadhaarNumber || '').trim() || check.shop.aadhaarNumber || null,
+        panDocUrl: panDocUrl ? encryptField(String(panDocUrl)) : check.shop.panDocUrl || null,
+        aadhaarNumber:
+          rawAadhaar && !isMaskedPlaceholder(rawAadhaar)
+            ? encryptField(rawAadhaar)
+            : check.shop.aadhaarNumber || null,
         aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : check.shop.aadhaarDocName),
-        aadhaarDocUrl: aadhaarDocUrl || check.shop.aadhaarDocUrl || null,
+        aadhaarDocUrl: aadhaarDocUrl
+          ? encryptField(String(aadhaarDocUrl))
+          : check.shop.aadhaarDocUrl || null,
         ...(name !== undefined && String(name).trim() ? { name: String(name).trim() } : {}),
-        ...(phone !== undefined && String(phone).trim() ? { phone: String(phone).trim() } : {}),
+        ...(phone !== undefined && String(phone).trim()
+          ? { phone: encryptField(String(phone).trim()) }
+          : {}),
         ...(city !== undefined && String(city).trim() ? { city: String(city).trim() } : {}),
         ...(area !== undefined && String(area).trim() ? { area: String(area).trim() } : {}),
         ...(address !== undefined && String(address).trim() ? { address: String(address).trim() } : {}),
@@ -441,60 +499,58 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         aiCheckNotes: modeTag,
       });
 
-    if (cleanTier === 'SELF_500') {
-      const normalizedDishes =
-        Array.isArray(menuItems) && menuItems.length > 0
-          ? menuItems
-              .filter((m) => m && String(m.name || '').trim())
-              .map((m) => ({
-                name: String(m.name).trim(),
-                price: parseInt(m.price, 10) || 130,
-                category: String(m.category || 'Thali'),
-                isSpecial: Boolean(m.isSpecial),
-                imageUrl:
-                  (m.imageUrl && String(m.imageUrl).trim()) ||
-                  (coverImage && String(coverImage).trim()) ||
-                  check.shop.coverImage ||
-                  '/images/thali-hero.jpg',
-              }))
-          : dishName && String(dishName).trim()
-          ? [
-              {
-                name: String(dishName).trim(),
-                price: parseInt(dishPrice, 10) || 130,
-                category: 'Thali',
-                isSpecial: true,
-                imageUrl:
-                  (coverImage && String(coverImage).trim()) ||
-                  check.shop.coverImage ||
-                  '/images/thali-hero.jpg',
-              },
-            ]
-          : [];
+    const normalizedDishes =
+      Array.isArray(menuItems) && menuItems.length > 0
+        ? menuItems
+            .filter((m) => m && String(m.name || '').trim())
+            .map((m) => ({
+              name: String(m.name).trim(),
+              price: parseInt(m.price, 10) || 130,
+              category: String(m.category || 'Thali'),
+              isSpecial: Boolean(m.isSpecial),
+              imageUrl:
+                (m.imageUrl && String(m.imageUrl).trim()) ||
+                (coverImage && String(coverImage).trim()) ||
+                check.shop.coverImage ||
+                '/images/thali-hero.jpg',
+            }))
+        : dishName && String(dishName).trim()
+        ? [
+            {
+              name: String(dishName).trim(),
+              price: parseInt(dishPrice, 10) || 130,
+              category: 'Thali',
+              isSpecial: true,
+              imageUrl:
+                (coverImage && String(coverImage).trim()) ||
+                check.shop.coverImage ||
+                '/images/thali-hero.jpg',
+            },
+          ]
+        : [];
 
-      if (normalizedDishes.length > 0) {
-        const existingItems = await prisma.orm.public.MenuItem
-          .where({ khanawalId: check.shop.id })
-          .all();
-        // Remove initial signup placeholder if present before inserting seller-defined dishes
-        for (const oldItem of existingItems) {
-          if (oldItem.name === 'Daily Homely Thali' && existingItems.length === 1) {
-            await prisma.orm.public.MenuItem.where({ id: oldItem.id }).delete();
-          }
+    if (normalizedDishes.length > 0) {
+      const existingItems = await prisma.orm.public.MenuItem
+        .where({ khanawalId: check.shop.id })
+        .all();
+      // Remove initial signup placeholder if present before inserting seller-defined dishes
+      for (const oldItem of existingItems) {
+        if (oldItem.name === 'Daily Homely Thali' && existingItems.length === 1) {
+          await prisma.orm.public.MenuItem.where({ id: oldItem.id }).delete();
         }
-        for (const d of normalizedDishes) {
-          await prisma.orm.public.MenuItem.create({
-            khanawalId: check.shop.id,
-            name: d.name,
-            price: d.price,
-            category: d.category,
-            isSpecial: d.isSpecial,
-            isAvailable: true,
-            imageUrl: d.imageUrl,
-          });
-        }
-        await syncTodaysSpecialFromMenu(check.shop.id);
       }
+      for (const d of normalizedDishes) {
+        await prisma.orm.public.MenuItem.create({
+          khanawalId: check.shop.id,
+          name: d.name,
+          price: d.price,
+          category: d.category,
+          isSpecial: d.isSpecial,
+          isAvailable: true,
+          imageUrl: d.imageUrl,
+        });
+      }
+      await syncTodaysSpecialFromMenu(check.shop.id);
     }
 
     await logAudit({
@@ -511,7 +567,9 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       },
     });
 
-    res.json({ khanawal: updated });
+    res.json({
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
@@ -590,11 +648,15 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       ...(city !== undefined && String(city).trim() ? { city: String(city).trim() } : {}),
       ...(area !== undefined ? { area } : {}),
       ...(address !== undefined ? { address } : {}),
-      ...(phone !== undefined ? { phone } : {}),
+      ...(phone !== undefined ? { phone: phone ? encryptField(String(phone).trim()) : '' } : {}),
       ...(googleMapsUrl !== undefined ? { googleMapsUrl } : {}),
-      ...(licenseNumber !== undefined ? { licenseNumber } : {}),
+      ...(licenseNumber !== undefined
+        ? { licenseNumber: licenseNumber ? encryptField(String(licenseNumber).trim()) : null }
+        : {}),
       ...(foodSafetyDocName !== undefined ? { foodSafetyDocName } : {}),
-      ...(foodSafetyDocUrl !== undefined ? { foodSafetyDocUrl } : {}),
+      ...(foodSafetyDocUrl !== undefined
+        ? { foodSafetyDocUrl: foodSafetyDocUrl ? encryptField(String(foodSafetyDocUrl)) : null }
+        : {}),
       ...(badgeTag !== undefined && String(badgeTag).trim() ? { badgeTag: String(badgeTag).trim() } : {}),
       ...(kind !== undefined ? { kind, typeLabel } : {}),
       ...(hours !== undefined ? { hours } : {}),
@@ -626,7 +688,9 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       details: { name: updated.name, hours: updated.hours, todaysSpecial: updated.todaysSpecial },
     });
 
-    res.json({ khanawal: updated });
+    res.json({
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -730,10 +794,10 @@ router.post('/menu/:khanawalId', requireRole('VENDOR', 'ADMIN'), async (req, res
   }
 });
 
-// POST /api/vendor/orders/:orderId/decision -> Accept, Reject, or Timeout (owner only)
+// POST /api/vendor/orders/:orderId/decision -> Accept, Reject (with reason), or Timeout (owner only)
 router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res) => {
   try {
-    const { decision } = req.body; // ACCEPT | REJECT | EXPIRE
+    const { decision, rejectionReason = '' } = req.body; // ACCEPT | REJECT | EXPIRE
     const order = await prisma.orm.public.Order
       .include('khanawal')
       .first({ id: req.params.orderId });
@@ -748,10 +812,15 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
     let nextStatus = 'REJECTED';
     if (decision === 'ACCEPT') nextStatus = 'ACCEPTED';
     if (decision === 'EXPIRE') nextStatus = 'EXPIRED';
+    const cleanReason =
+      nextStatus === 'REJECTED'
+        ? String(rejectionReason || 'Kitchen currently at full capacity').trim().slice(0, 240)
+        : null;
 
     await prisma.orm.public.Order.where({ id: order.id }).update({
       status: nextStatus,
       ...(nextStatus === 'ACCEPTED' ? { acceptedAt: new Date() } : {}),
+      ...(cleanReason ? { rejectionReason: cleanReason } : {}),
     });
 
     const updated = await prisma.orm.public.Order
@@ -765,10 +834,17 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
       action: `ORDER_${nextStatus}`,
       entityType: 'ORDER',
       entityId: order.id,
-      details: { orderCode: order.orderCode },
+      details: { orderCode: order.orderCode, ...(cleanReason ? { rejectionReason: cleanReason } : {}) },
     });
 
-    res.json({ order: updated });
+    if (nextStatus === 'ACCEPTED') {
+      enqueueOrderLifecycleEvent('ORDER_ACCEPTED', order.id).catch(() => {});
+    } else if (nextStatus === 'REJECTED') {
+      await cancelPendingRemindersForOrder(order.id).catch(() => {});
+      enqueueOrderLifecycleEvent('ORDER_REJECTED', order.id, { reason: cleanReason }).catch(() => {});
+    }
+
+    res.json({ order: decryptOrderCustomer(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -819,7 +895,41 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
       details: { orderCode: order.orderCode },
     });
 
-    res.json({ order: updated });
+    const stageEvent =
+      stage === 'PREPARING'
+        ? 'ORDER_PREPARING'
+        : stage === 'READY'
+        ? 'ORDER_READY'
+        : 'ORDER_COMPLETED';
+    enqueueOrderLifecycleEvent(stageEvent, order.id).catch(() => {});
+
+    res.json({ order: decryptOrderCustomer(updated) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/vendor/notification-preferences/:id -> Save vendor WhatsApp/SMS alert preferences
+router.patch('/notification-preferences/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+  try {
+    const check = await assertOwnerOrAdmin(req.params.id, req.user);
+    if (check.error) return res.status(check.errorStatus).json({ error: check.error });
+
+    const { notifyOnNewOrder, notifyOnPayment, notifyChannel, whatsappOptIn } = req.body || {};
+    const updates = {};
+    if (typeof notifyOnNewOrder === 'boolean') updates.notifyOnNewOrder = notifyOnNewOrder;
+    if (typeof notifyOnPayment === 'boolean') updates.notifyOnPayment = notifyOnPayment;
+    if (typeof whatsappOptIn === 'boolean') updates.whatsappOptIn = whatsappOptIn;
+    if (['WHATSAPP', 'SMS', 'BOTH'].includes(notifyChannel)) updates.notifyChannel = notifyChannel;
+
+    const updated = await prisma.orm.public.Khanawal
+      .where({ id: check.shop.id })
+      .update(updates);
+
+    res.json({
+      success: true,
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -831,24 +941,65 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
     const check = await assertOwner(req.params.khanawalId, req.user.id);
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
-    const { billingCycle = 'MONTHLY' } = req.body;
+    const {
+      billingCycle,
+      razorpay_payment_id,
+      razorpay_order_id,
+      razorpay_signature,
+    } = req.body || {};
+
+    const { plan, amountInr, days } = resolveVendorPlan({
+      requestedPlan: billingCycle,
+      existingShop: check.shop,
+    });
+
+    let verifiedPayment = null;
+    if (isRazorpayEnabled()) {
+      verifiedPayment = await verifyRazorpayPayment({
+        razorpay_order_id,
+        razorpay_payment_id,
+        razorpay_signature,
+        expectedAmountInr: amountInr,
+      });
+    }
+
+    const baseMs =
+      check.shop.renewalDate && new Date(check.shop.renewalDate).getTime() > Date.now()
+        ? new Date(check.shop.renewalDate).getTime()
+        : Date.now();
+    const renewalDate = new Date(baseMs + days * 24 * 60 * 60 * 1000);
+
     const khanawal = await prisma.orm.public.Khanawal.where({ id: check.shop.id }).update({
       feeStatus: 'PAID_CONFIRMED',
       status: 'LIVE',
-      planBillingCycle: billingCycle,
-      renewalDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      onboardingTier: plan,
+      planBillingCycle: plan,
+      feeAmount: verifiedPayment ? verifiedPayment.amountInr : amountInr,
+      renewalDate,
+      ...(verifiedPayment
+        ? {
+            aiCheckNotes: `${check.shop.aiCheckNotes ? `${check.shop.aiCheckNotes} · ` : ''}Razorpay ${plan} Paid (${verifiedPayment.paymentId})`,
+          }
+        : {}),
     });
     await logAudit({
       actorId: req.user.id,
       actorRole: 'VENDOR',
-      action: 'PLATFORM_FEE_PAID',
+      action: plan === 'SECOND_6M' ? 'SECOND_6M_RENEWAL_PAID' : 'PLATFORM_FEE_PAID',
       entityType: 'KHANAWAL',
       entityId: khanawal.id,
-      details: { feeAmount: khanawal.feeAmount, billingCycle },
+      details: {
+        feeAmount: khanawal.feeAmount,
+        billingCycle: plan,
+        renewalDate,
+        ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
+      },
     });
-    res.json({ khanawal });
+    res.json({
+      khanawal: decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
@@ -913,6 +1064,47 @@ router.delete('/ads/:adId', requireRole('VENDOR', 'ADMIN'), async (req, res) => 
     }
     await prisma.orm.public.AdCampaign.where({ id: existing.id }).delete();
     res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/vendor/reviews/:reviewId -> Delete customer review (owner or Admin)
+router.delete('/reviews/:reviewId', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.Review
+      .include('khanawal')
+      .first({ id: req.params.reviewId });
+    if (!existing) return res.status(404).json({ error: 'Review not found.' });
+    if (req.user.role !== 'ADMIN' && existing.khanawal.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied. You can only delete reviews for your own shop.' });
+    }
+
+    await prisma.orm.public.Review.where({ id: existing.id }).delete();
+
+    const approvedReviews = await prisma.orm.public.Review
+      .select('rating')
+      .where({ khanawalId: existing.khanawalId, moderationStatus: 'APPROVED' })
+      .all();
+    const reviewCount = approvedReviews.length;
+    const rating =
+      reviewCount > 0
+        ? Math.round((approvedReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+        : 4.8;
+    await prisma.orm.public.Khanawal
+      .where({ id: existing.khanawalId })
+      .update({ rating, reviewCount });
+
+    await logAudit({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'VENDOR_REVIEW_DELETED',
+      entityType: 'REVIEW',
+      entityId: existing.id,
+      details: { khanawalId: existing.khanawalId, authorName: existing.authorName },
+    });
+
+    res.json({ success: true, rating, reviewCount });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

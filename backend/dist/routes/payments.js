@@ -1,10 +1,14 @@
 const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
-const { normalizePhone, optionalAuth } = require('../middleware/auth');
 const {
-  TIER_FEE,
-  PLAN_ADDON_FEE,
+  normalizePhone,
+  optionalAuth,
+  findUserByPhoneOrEmail,
+  validatePasswordStrength,
+} = require('../middleware/auth');
+const {
+  resolveVendorPlan,
   isRazorpayEnabled,
   createRazorpayOrder,
 } = require('../lib/razorpay');
@@ -21,12 +25,43 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
   try {
     const { flow = 'SIGNUP' } = req.body || {};
 
+    if (flow === 'PLATFORM_FEE') {
+      if (!req.user || req.user.role !== 'VENDOR') {
+        return res.status(401).json({ error: 'Please log in as vendor first.' });
+      }
+      const { khanawalId, onboardingTier } = req.body || {};
+      if (!khanawalId) {
+        return res.status(400).json({ error: 'khanawalId is required for platform fee payment.' });
+      }
+      const shop = await prisma.orm.public.Khanawal
+        .where((k) => or(k.id.eq(String(khanawalId)), k.slug.eq(String(khanawalId))))
+        .first();
+      if (!shop) {
+        return res.status(404).json({ error: 'Khanaval not found.' });
+      }
+      if (shop.ownerId !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied. You can only pay for your own shop.' });
+      }
+      const { plan, amountInr } = resolveVendorPlan({
+        requestedPlan: onboardingTier,
+        existingShop: shop,
+      });
+      if (!isRazorpayEnabled()) {
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
+      }
+      const order = await createRazorpayOrder({
+        amountInr,
+        receipt: `fee_${Date.now()}`,
+        notes: { flow: 'PLATFORM_FEE', khanawalId: shop.id, userId: req.user.id, plan },
+      });
+      return res.json({ ...order, plan });
+    }
+
     if (flow === 'ONBOARDING') {
       if (!req.user) {
         return res.status(401).json({ error: 'Please log in as vendor first.' });
       }
       const {
-        onboardingTier = 'SELF_500',
         licenseNumber = '',
         foodSafetyDocUrl = '',
         panNumber = '',
@@ -51,16 +86,16 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
-      const amountInr = onboardingTier === 'TEAM_1500' ? 1500 : 500;
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
       if (!isRazorpayEnabled()) {
-        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `onboard_${Date.now()}`,
-        notes: { flow: 'ONBOARDING', userId: req.user.id, onboardingTier },
+        notes: { flow: 'ONBOARDING', userId: req.user.id, onboardingTier: plan },
       });
-      return res.json(order);
+      return res.json({ ...order, plan });
     }
 
     if (flow === 'ENROLL') {
@@ -79,8 +114,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         name,
         phone,
         area,
-        onboardingTier = 'SELF_500',
-        marketingPlan = 'NONE',
         isNotHotelConfirmed,
         termsAccepted,
       } = req.body || {};
@@ -94,16 +127,16 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
-      const amountInr = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
       if (!isRazorpayEnabled()) {
-        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `enroll_${Date.now()}`,
-        notes: { flow: 'ENROLL', businessName: String(name).slice(0, 60), onboardingTier },
+        notes: { flow: 'ENROLL', businessName: String(name).slice(0, 60), onboardingTier: plan },
       });
-      return res.json(order);
+      return res.json({ ...order, plan });
     }
 
     // Default: SIGNUP flow (LoginModal Vendor Signup)
@@ -114,13 +147,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       password,
       businessName,
       area,
-      licenseNumber = '',
-      foodSafetyDocUrl = '',
-      panNumber = '',
-      panDocUrl = '',
-      aadhaarNumber = '',
-      aadhaarDocUrl = '',
-      onboardingTier = 'SELF_500',
       isNotHotelConfirmed,
       termsAccepted,
     } = req.body || {};
@@ -131,8 +157,9 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
     if (!name || !cleanPhone) {
       return res.status(400).json({ error: 'Full name and mobile number are required.' });
     }
-    if (!password || String(password).length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    const passwordErr = validatePasswordStrength(password);
+    if (passwordErr) {
+      return res.status(400).json({ error: passwordErr });
     }
     if (!businessName || !area) {
       return res.status(400).json({ error: 'Khanaval / Shop name and area are required for Vendor sign up.' });
@@ -143,22 +170,16 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       });
     }
 
-    const existing = await prisma.orm.public.User
-      .where((u) =>
-        cleanEmail
-          ? or(u.phone.eq(cleanPhone), u.email.eq(cleanEmail))
-          : u.phone.eq(cleanPhone)
-      )
-      .first();
+    const existing = await findUserByPhoneOrEmail(cleanPhone, cleanEmail);
     if (existing) {
       return res.status(409).json({
         error: 'An account with this phone or email already exists. Please log in.',
       });
     }
 
-    const amountInr = TIER_FEE[onboardingTier] || 500;
+    const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
     if (!isRazorpayEnabled()) {
-      return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+      return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
     }
     const order = await createRazorpayOrder({
       amountInr,
@@ -166,7 +187,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       notes: {
         flow: 'VENDOR_SIGNUP',
         businessName: String(businessName).slice(0, 60),
-        onboardingTier,
+        onboardingTier: plan,
       },
     });
     res.json(order);

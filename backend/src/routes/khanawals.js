@@ -78,6 +78,13 @@ router.get('/', optionalAuth, async (req, res) => {
       ? { lat: matchedDbCity.lat, lng: matchedDbCity.lng }
       : CITY_CENTERS[String(city || 'Pune')] || CITY_CENTERS.Pune;
 
+    const matchesKitchenNameOrDish = (k) => {
+      if (!queryLower) return false;
+      const menuText = (k.menuItems || []).map((m) => m.name).join(' ');
+      const haystack = `${k.name} ${k.typeLabel} ${k.todaysSpecial || ''} ${menuText}`.toLowerCase();
+      return haystack.includes(queryLower);
+    };
+
     const matchesText = (k) => {
       if (!queryLower) return false;
       const menuText = (k.menuItems || []).map((m) => m.name).join(' ');
@@ -86,10 +93,29 @@ router.get('/', optionalAuth, async (req, res) => {
       return haystack.includes(queryLower);
     };
 
-    // Resolve area coordinates if user typed a place/neighborhood (e.g. "Lohegaon", "Chinchwad", "Camp")
-    const searchedLocality = queryLower ? await resolveLocalityCoords(queryLower, String(city)) : null;
+    // Match searched query against active Cities first, then localities — avoid hijacking direct kitchen/dish searches
+    let searchedLocality = null;
+    if (queryLower) {
+      const citySearchMatch = dbCities.find(
+        (c) =>
+          c.name.toLowerCase() === queryLower ||
+          (c.defaultArea && c.defaultArea.toLowerCase().includes(queryLower))
+      );
+      if (citySearchMatch) {
+        searchedLocality = {
+          label: citySearchMatch.defaultArea || citySearchMatch.name,
+          lat: citySearchMatch.lat,
+          lng: citySearchMatch.lng,
+        };
+      } else {
+        const directKitchenMatch = allLive.some(matchesKitchenNameOrDish);
+        if (!directKitchenMatch) {
+          searchedLocality = await resolveLocalityCoords(queryLower, String(city));
+        }
+      }
+    }
 
-    // Searched locality overrides active GPS pin so searching "Lohegaon" finds kitchens near Lohegaon!
+    // Searched locality overrides active GPS pin so searching "Gadhinglaj" or "Karad" centers on that place
     const refCoords = searchedLocality
       ? { lat: searchedLocality.lat, lng: searchedLocality.lng }
       : hasExplicitGeo
@@ -98,11 +124,10 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const effectiveDistanceBase = refCoords || cityFallbackCoords;
 
-    // Always compute real distance relative to effective coordinate reference when geo/search locality is active,
-    // and ensure fallback sorting uses real Haversine distance instead of mismatched per-city relative distances!
+    // When a specific City is selected without GPS/search override, scope to that city (case-insensitive)
     const scopedBase =
       city && city !== 'All' && !refCoords && !queryLower
-        ? allLive.filter((k) => k.city === String(city))
+        ? allLive.filter((k) => String(k.city || '').trim().toLowerCase() === String(city).trim().toLowerCase())
         : allLive;
 
     const withDistances = scopedBase.map((k) => {

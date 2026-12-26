@@ -8,29 +8,42 @@ datasource db {
 }
 
 model User {
-  id            String     @id @default(cuid())
-  phone         String     @unique
-  email         String?    @unique
-  passwordHash  String?
-  name          String?
-  dob           String?
-  city          String?    @default("Pune")
-  role          String     @default("CUSTOMER") // CUSTOMER | VENDOR | ADMIN
-  preferredLang String     @default("en") // en | mr | hi
-  createdAt     DateTime   @default(now())
-  khanawals     Khanawal[]
-  orders        Order[]
-  reviews       Review[]
+  id                     String     @id @default(cuid())
+  phone                  String     @unique
+  email                  String?    @unique
+  passwordHash           String?
+  name                   String?
+  dob                    String?
+  city                   String?    @default("Pune")
+  role                   String     @default("CUSTOMER") // CUSTOMER | VENDOR | ADMIN
+  preferredLang          String     @default("en") // en | mr | hi
+  phoneVerified          Boolean    @default(false)
+  phoneVerifiedAt        DateTime?
+  whatsappOptIn          Boolean    @default(true)
+  smsOptIn               Boolean    @default(true)
+  marketingOptOutAt      DateTime?
+  preferredNotifyChannel String     @default("WHATSAPP") // WHATSAPP | SMS | BOTH
+  createdAt              DateTime   @default(now())
+  khanawals              Khanawal[]
+  orders                 Order[]
+  reviews                Review[]
 }
 
 model OtpRecord {
-  id        String   @id @default(cuid())
-  phone     String
-  code      String
-  purpose   String   @default("LOGIN")
-  verified  Boolean  @default(false)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+  id              String    @id @default(cuid())
+  phone           String
+  code            String
+  purpose         String    @default("LOGIN")
+  channel         String    @default("sms") // sms | whatsapp
+  attempts        Int       @default(0)
+  sendCount       Int       @default(1)
+  verified        Boolean   @default(false)
+  expiresAt       DateTime
+  cooldownUntil   DateTime?
+  lockedUntil     DateTime?
+  ipHash          String?
+  verificationSid String?
+  createdAt       DateTime  @default(now())
 }
 
 model Khanawal {
@@ -85,6 +98,10 @@ model Khanawal {
   renewalDate         DateTime?
   adminTagsJson       String       @default("[]")
   isCallOrderEnabled  Boolean      @default(true)
+  notifyOnNewOrder    Boolean      @default(true)
+  notifyOnPayment     Boolean      @default(true)
+  notifyChannel       String       @default("WHATSAPP") // WHATSAPP | SMS | BOTH
+  whatsappOptIn       Boolean      @default(true)
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   menuItems           MenuItem[]
@@ -113,19 +130,23 @@ model Order {
   customer          User        @relation(fields: [customerId], references: [id])
   khanawalId        String
   khanawal          Khanawal    @relation(fields: [khanawalId], references: [id])
-  status            String      @default("PENDING_VENDOR") // DRAFT | PENDING_VENDOR | ACCEPTED | REJECTED | EXPIRED | PAID | PREPARING | READY | SERVED
+  status            String      @default("PENDING_VENDOR") // DRAFT | PENDING_VENDOR | ACCEPTED | REJECTED | EXPIRED | PAID | PREPARING | READY | SERVED | CANCELLED
   arrivalWindow     String
   customizationNote String?
+  rejectionReason   String?
+  cancelReason      String?
   orderChannel      String      @default("ADVANCE_WEB") // ADVANCE_WEB | CALL_REQUEST
   totalAmount       Int
   paymentStatus     String      @default("UNPAID") // UNPAID | PAID
   paymentRef        String?
   expiresAt         DateTime?
+  arrivalTargetAt   DateTime?
   acceptedAt        DateTime?
   paidAt            DateTime?
   preparedAt        DateTime?
   readyAt           DateTime?
   servedAt          DateTime?
+  cancelledAt       DateTime?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
   items             OrderItem[]
@@ -203,4 +224,54 @@ model City {
   sortOrder   Int      @default(0)
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
+}
+
+model NotificationConfig {
+  id                 String   @id @default(cuid())
+  eventType          String   @unique
+  enabled            Boolean  @default(true)
+  allowWhatsapp      Boolean  @default(true)
+  allowSmsFallback   Boolean  @default(true)
+  whatsappContentSid String?
+  dltTemplateId      String?
+  smsBodyTemplate    String
+  updatedAt          DateTime @updatedAt
+}
+
+model NotificationJob {
+  id             String    @id @default(cuid())
+  idempotencyKey String    @unique
+  orderId        String?
+  userId         String?
+  khanawalId     String?
+  eventType      String
+  channel        String    @default("WHATSAPP") // WHATSAPP | SMS
+  recipientPhone String
+  payloadJson    String    @default("{}")
+  status         String    @default("PENDING") // PENDING | PROCESSING | SENT | FAILED | SKIPPED_CANCELLED | OPTED_OUT
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  scheduledFor   DateTime  @default(now())
+  nextRetryAt    DateTime?
+  sentAt         DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model NotificationLog {
+  id                   String   @id @default(cuid())
+  jobId                String?
+  orderId              String?
+  twilioMessageSid     String?  @unique
+  eventType            String
+  channel              String
+  recipientMasked      String
+  templateKey          String?
+  status               String   @default("queued")
+  errorCode            String?
+  errorMessage         String?
+  rawStatusPayloadJson String   @default("{}")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }

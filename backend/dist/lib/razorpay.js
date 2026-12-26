@@ -1,20 +1,39 @@
 const crypto = require('node:crypto');
 
+const STANDARD_6M_FEE = 1200;
+const SIX_MONTH_DAYS = 180;
+
 const TIER_FEE = {
-  SELF_500: 500,
-  TEAM_1500: 1500,
+  FIRST_6M: 200,
+  SECOND_6M: 1000,
 };
 
 const PLAN_ADDON_FEE = {
   NONE: 0,
-  ALL_PLAN: 2500,
-  META_ADS: 1000,
-  GOOGLE_ADS: 1200,
-  PERFORMANCE_MARKETING: 1500,
-  CONTENT_MANAGEMENT: 900,
-  BRAND_GROWTH: 1800,
-  WEB_DEVELOPMENT: 2000,
 };
+
+/**
+ * Resolve vendor 6-month plan & INR fee.
+ * First-time registration (First 6 Months): ₹200 instead of ₹1,200.
+ * Renewal (Second 6 Months): ₹1,000 instead of ₹1,200.
+ */
+function resolveVendorPlan({ requestedPlan, existingShop } = {}) {
+  const alreadyCompletedFirstCycle = Boolean(
+    existingShop &&
+      (existingShop.feeStatus === 'PAID_CONFIRMED' ||
+        existingShop.renewalDate ||
+        existingShop.onboardingTier === 'SECOND_6M' ||
+        existingShop.planBillingCycle === 'SECOND_6M')
+  );
+  const plan =
+    alreadyCompletedFirstCycle || requestedPlan === 'SECOND_6M' ? 'SECOND_6M' : 'FIRST_6M';
+  return {
+    plan,
+    amountInr: TIER_FEE[plan],
+    standardAmountInr: STANDARD_6M_FEE,
+    days: SIX_MONTH_DAYS,
+  };
+}
 
 function getRazorpayConfig() {
   const keyId = String(process.env.RAZORPAY_KEY_ID || '').trim();
@@ -61,7 +80,12 @@ async function createRazorpayOrder({ amountInr, receipt, notes = {} }) {
 
   const data = await res.json();
   if (!res.ok || !data?.id) {
-    const err = new Error(data?.error?.description || 'Could not initialize Razorpay payment order.');
+    const rawMsg = data?.error?.description || 'Could not initialize Razorpay payment order.';
+    const message =
+      rawMsg === 'Access Denied'
+        ? 'Razorpay blocked order creation (Access Denied). Check Payment Gateway activation / KYC / API permissions in Razorpay Dashboard for this key.'
+        : rawMsg;
+    const err = new Error(message);
     err.status = res.status >= 400 && res.status < 600 ? res.status : 502;
     throw err;
   }
@@ -163,8 +187,11 @@ async function verifyRazorpayPayment({
 }
 
 module.exports = {
+  STANDARD_6M_FEE,
+  SIX_MONTH_DAYS,
   TIER_FEE,
   PLAN_ADDON_FEE,
+  resolveVendorPlan,
   getRazorpayConfig,
   isRazorpayEnabled,
   createRazorpayOrder,

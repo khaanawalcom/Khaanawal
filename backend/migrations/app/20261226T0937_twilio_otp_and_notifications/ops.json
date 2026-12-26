@@ -1,0 +1,1663 @@
+[
+  {
+    "id": "table.NotificationConfig",
+    "label": "Create table \"NotificationConfig\"",
+    "summary": "Creates table \"NotificationConfig\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "NotificationConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"NotificationConfig\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"NotificationConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"NotificationConfig\"",
+        "sql": "CREATE TABLE \"public\".\"NotificationConfig\" (\n  \"allowSmsFallback\" bool DEFAULT true NOT NULL,\n  \"allowWhatsapp\" bool DEFAULT true NOT NULL,\n  \"dltTemplateId\" text,\n  \"enabled\" bool DEFAULT true NOT NULL,\n  \"eventType\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"smsBodyTemplate\" text NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"whatsappContentSid\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"NotificationConfig\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationConfig\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"NotificationConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.NotificationJob",
+    "label": "Create table \"NotificationJob\"",
+    "summary": "Creates table \"NotificationJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "NotificationJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"NotificationJob\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationJob\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"NotificationJob\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"NotificationJob\"",
+        "sql": "CREATE TABLE \"public\".\"NotificationJob\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"channel\" text DEFAULT 'WHATSAPP' NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"eventType\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"idempotencyKey\" text NOT NULL,\n  \"khanawalId\" text,\n  \"lastError\" text,\n  \"maxAttempts\" int4 DEFAULT 3 NOT NULL,\n  \"nextRetryAt\" timestamp(3),\n  \"orderId\" text,\n  \"payloadJson\" text DEFAULT '{}' NOT NULL,\n  \"recipientPhone\" text NOT NULL,\n  \"scheduledFor\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"sentAt\" timestamp(3),\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"userId\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"NotificationJob\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationJob\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"NotificationJob\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.NotificationLog",
+    "label": "Create table \"NotificationLog\"",
+    "summary": "Creates table \"NotificationLog\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "NotificationLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"NotificationLog\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationLog\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"NotificationLog\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"NotificationLog\"",
+        "sql": "CREATE TABLE \"public\".\"NotificationLog\" (\n  \"channel\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"errorCode\" text,\n  \"errorMessage\" text,\n  \"eventType\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"jobId\" text,\n  \"orderId\" text,\n  \"rawStatusPayloadJson\" text DEFAULT '{}' NOT NULL,\n  \"recipientMasked\" text NOT NULL,\n  \"status\" text DEFAULT 'queued' NOT NULL,\n  \"templateKey\" text,\n  \"twilioMessageSid\" text,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"NotificationLog\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationLog\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"NotificationLog\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Khanawal.notifyChannel",
+    "label": "Add column \"notifyChannel\" to \"Khanawal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "notifyChannel",
+        "table": "Khanawal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"notifyChannel\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyChannel"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"notifyChannel\" on \"Khanawal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"notifyChannel\"",
+        "sql": "ALTER TABLE \"public\".\"Khanawal\" ADD COLUMN \"notifyChannel\" text DEFAULT 'WHATSAPP' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"notifyChannel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyChannel"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"notifyChannel\" on \"Khanawal\""
+        }
+      },
+      {
+        "description": "verify column \"notifyChannel\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyChannel",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"notifyChannel\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyChannel",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Khanawal.notifyOnNewOrder",
+    "label": "Add column \"notifyOnNewOrder\" to \"Khanawal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "notifyOnNewOrder",
+        "table": "Khanawal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"notifyOnNewOrder\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnNewOrder"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"notifyOnNewOrder\" on \"Khanawal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"notifyOnNewOrder\"",
+        "sql": "ALTER TABLE \"public\".\"Khanawal\" ADD COLUMN \"notifyOnNewOrder\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"notifyOnNewOrder\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnNewOrder"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"notifyOnNewOrder\" on \"Khanawal\""
+        }
+      },
+      {
+        "description": "verify column \"notifyOnNewOrder\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnNewOrder",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"notifyOnNewOrder\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnNewOrder",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Khanawal.notifyOnPayment",
+    "label": "Add column \"notifyOnPayment\" to \"Khanawal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "notifyOnPayment",
+        "table": "Khanawal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"notifyOnPayment\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnPayment"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"notifyOnPayment\" on \"Khanawal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"notifyOnPayment\"",
+        "sql": "ALTER TABLE \"public\".\"Khanawal\" ADD COLUMN \"notifyOnPayment\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"notifyOnPayment\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnPayment"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"notifyOnPayment\" on \"Khanawal\""
+        }
+      },
+      {
+        "description": "verify column \"notifyOnPayment\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnPayment",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"notifyOnPayment\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "notifyOnPayment",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Khanawal.whatsappOptIn",
+    "label": "Add column \"whatsappOptIn\" to \"Khanawal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "whatsappOptIn",
+        "table": "Khanawal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"whatsappOptIn\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "whatsappOptIn"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"whatsappOptIn\" on \"Khanawal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"whatsappOptIn\"",
+        "sql": "ALTER TABLE \"public\".\"Khanawal\" ADD COLUMN \"whatsappOptIn\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"whatsappOptIn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "whatsappOptIn"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"whatsappOptIn\" on \"Khanawal\""
+        }
+      },
+      {
+        "description": "verify column \"whatsappOptIn\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "whatsappOptIn",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"whatsappOptIn\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "whatsappOptIn",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.arrivalTargetAt",
+    "label": "Add column \"arrivalTargetAt\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "arrivalTargetAt",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"arrivalTargetAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "arrivalTargetAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"arrivalTargetAt\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"arrivalTargetAt\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"arrivalTargetAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"arrivalTargetAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "arrivalTargetAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"arrivalTargetAt\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"arrivalTargetAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "arrivalTargetAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.cancelReason",
+    "label": "Add column \"cancelReason\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancelReason",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancelReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelReason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cancelReason\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancelReason\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"cancelReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancelReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelReason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cancelReason\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"cancelReason\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelReason",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.cancelledAt",
+    "label": "Add column \"cancelledAt\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cancelledAt",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cancelledAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelledAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cancelledAt\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cancelledAt\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"cancelledAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cancelledAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelledAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cancelledAt\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"cancelledAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "cancelledAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Order.rejectionReason",
+    "label": "Add column \"rejectionReason\" to \"Order\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "rejectionReason",
+        "table": "Order"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"rejectionReason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "rejectionReason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"rejectionReason\" on \"Order\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"rejectionReason\"",
+        "sql": "ALTER TABLE \"public\".\"Order\" ADD COLUMN \"rejectionReason\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"rejectionReason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "rejectionReason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"rejectionReason\" on \"Order\""
+        }
+      },
+      {
+        "description": "verify column \"rejectionReason\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Order",
+          "rejectionReason",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.attempts",
+    "label": "Add column \"attempts\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "attempts",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"attempts\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "attempts"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"attempts\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"attempts\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"attempts\" int4 DEFAULT 0 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"attempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "attempts"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"attempts\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"attempts\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "attempts",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"attempts\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "attempts",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.channel",
+    "label": "Add column \"channel\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "channel",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"channel\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "channel"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"channel\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"channel\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"channel\" text DEFAULT 'sms' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"channel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "channel"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"channel\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"channel\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "channel",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"channel\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "channel",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.cooldownUntil",
+    "label": "Add column \"cooldownUntil\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cooldownUntil",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cooldownUntil\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "cooldownUntil"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cooldownUntil\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cooldownUntil\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"cooldownUntil\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cooldownUntil\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "cooldownUntil"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cooldownUntil\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"cooldownUntil\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "cooldownUntil",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.ipHash",
+    "label": "Add column \"ipHash\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "ipHash",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"ipHash\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "ipHash"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"ipHash\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"ipHash\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"ipHash\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"ipHash\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "ipHash"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"ipHash\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"ipHash\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "ipHash",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.lockedUntil",
+    "label": "Add column \"lockedUntil\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "lockedUntil",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"lockedUntil\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "lockedUntil"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"lockedUntil\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"lockedUntil\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"lockedUntil\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"lockedUntil\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "lockedUntil"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"lockedUntil\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"lockedUntil\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "lockedUntil",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.sendCount",
+    "label": "Add column \"sendCount\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sendCount",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sendCount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "sendCount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"sendCount\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"sendCount\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"sendCount\" int4 DEFAULT 1 NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sendCount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "sendCount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"sendCount\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"sendCount\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "sendCount",
+          "integer"
+        ]
+      },
+      {
+        "description": "verify column \"sendCount\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "sendCount",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.OtpRecord.verificationSid",
+    "label": "Add column \"verificationSid\" to \"OtpRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "verificationSid",
+        "table": "OtpRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"verificationSid\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "verificationSid"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"verificationSid\" on \"OtpRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"verificationSid\"",
+        "sql": "ALTER TABLE \"public\".\"OtpRecord\" ADD COLUMN \"verificationSid\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"verificationSid\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "verificationSid"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"verificationSid\" on \"OtpRecord\""
+        }
+      },
+      {
+        "description": "verify column \"verificationSid\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "OtpRecord",
+          "verificationSid",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.marketingOptOutAt",
+    "label": "Add column \"marketingOptOutAt\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "marketingOptOutAt",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"marketingOptOutAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "marketingOptOutAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"marketingOptOutAt\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"marketingOptOutAt\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"marketingOptOutAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"marketingOptOutAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "marketingOptOutAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"marketingOptOutAt\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"marketingOptOutAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "marketingOptOutAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.phoneVerified",
+    "label": "Add column \"phoneVerified\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "phoneVerified",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"phoneVerified\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerified"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"phoneVerified\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"phoneVerified\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"phoneVerified\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"phoneVerified\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerified"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"phoneVerified\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"phoneVerified\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerified",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"phoneVerified\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerified",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.phoneVerifiedAt",
+    "label": "Add column \"phoneVerifiedAt\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "phoneVerifiedAt",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"phoneVerifiedAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerifiedAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"phoneVerifiedAt\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"phoneVerifiedAt\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"phoneVerifiedAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"phoneVerifiedAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerifiedAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"phoneVerifiedAt\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"phoneVerifiedAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "phoneVerifiedAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.preferredNotifyChannel",
+    "label": "Add column \"preferredNotifyChannel\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "preferredNotifyChannel",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"preferredNotifyChannel\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "preferredNotifyChannel"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"preferredNotifyChannel\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"preferredNotifyChannel\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"preferredNotifyChannel\" text DEFAULT 'WHATSAPP' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"preferredNotifyChannel\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "preferredNotifyChannel"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"preferredNotifyChannel\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"preferredNotifyChannel\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "preferredNotifyChannel",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"preferredNotifyChannel\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "preferredNotifyChannel",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.smsOptIn",
+    "label": "Add column \"smsOptIn\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "smsOptIn",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"smsOptIn\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "smsOptIn"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"smsOptIn\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"smsOptIn\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"smsOptIn\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"smsOptIn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "smsOptIn"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"smsOptIn\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"smsOptIn\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "smsOptIn",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"smsOptIn\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "smsOptIn",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.User.whatsappOptIn",
+    "label": "Add column \"whatsappOptIn\" to \"User\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "whatsappOptIn",
+        "table": "User"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"whatsappOptIn\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "whatsappOptIn"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"whatsappOptIn\" on \"User\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"whatsappOptIn\"",
+        "sql": "ALTER TABLE \"public\".\"User\" ADD COLUMN \"whatsappOptIn\" bool DEFAULT true NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"whatsappOptIn\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "whatsappOptIn"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"whatsappOptIn\" on \"User\""
+        }
+      },
+      {
+        "description": "verify column \"whatsappOptIn\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "whatsappOptIn",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"whatsappOptIn\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "User",
+          "whatsappOptIn",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.NotificationConfig.NotificationConfig_eventType_key",
+    "label": "Create index \"NotificationConfig_eventType_key\" on \"NotificationConfig\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NotificationConfig_eventType_key",
+        "table": "NotificationConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NotificationConfig_eventType_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationConfig_eventType_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NotificationConfig_eventType_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NotificationConfig_eventType_key\"",
+        "sql": "CREATE UNIQUE INDEX \"NotificationConfig_eventType_key\" ON \"public\".\"NotificationConfig\" (\"eventType\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NotificationConfig_eventType_key\" exists on \"NotificationConfig\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationConfig_eventType_key\"",
+          "i",
+          "I",
+          "\"public\".\"NotificationConfig\"",
+          "btree",
+          "[\"eventType\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.NotificationJob.NotificationJob_idempotencyKey_key",
+    "label": "Create index \"NotificationJob_idempotencyKey_key\" on \"NotificationJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NotificationJob_idempotencyKey_key",
+        "table": "NotificationJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NotificationJob_idempotencyKey_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationJob_idempotencyKey_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NotificationJob_idempotencyKey_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NotificationJob_idempotencyKey_key\"",
+        "sql": "CREATE UNIQUE INDEX \"NotificationJob_idempotencyKey_key\" ON \"public\".\"NotificationJob\" (\"idempotencyKey\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NotificationJob_idempotencyKey_key\" exists on \"NotificationJob\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationJob_idempotencyKey_key\"",
+          "i",
+          "I",
+          "\"public\".\"NotificationJob\"",
+          "btree",
+          "[\"idempotencyKey\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.NotificationLog.NotificationLog_twilioMessageSid_key",
+    "label": "Create index \"NotificationLog_twilioMessageSid_key\" on \"NotificationLog\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "NotificationLog_twilioMessageSid_key",
+        "table": "NotificationLog"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"NotificationLog_twilioMessageSid_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationLog_twilioMessageSid_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"NotificationLog_twilioMessageSid_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"NotificationLog_twilioMessageSid_key\"",
+        "sql": "CREATE UNIQUE INDEX \"NotificationLog_twilioMessageSid_key\" ON \"public\".\"NotificationLog\" (\"twilioMessageSid\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"NotificationLog_twilioMessageSid_key\" exists on \"NotificationLog\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"NotificationLog_twilioMessageSid_key\"",
+          "i",
+          "I",
+          "\"public\".\"NotificationLog\"",
+          "btree",
+          "[\"twilioMessageSid\"]"
+        ]
+      }
+    ]
+  }
+]
