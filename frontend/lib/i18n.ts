@@ -84,6 +84,7 @@ export const TRANSLATIONS: Record<
     adminLogIn: string;
     vendorDashboard: string;
     adminPanel: string;
+    contactUs: string;
   }
 > = {
   en: {
@@ -139,6 +140,7 @@ export const TRANSLATIONS: Record<
     adminLogIn: "Admin Log In",
     vendorDashboard: "Vendor Dashboard",
     adminPanel: "Admin Panel",
+    contactUs: "Contact Us",
   },
   mr: {
     eyebrow: "तुम्ही कुठेही असलात तरी घरची चव",
@@ -193,6 +195,7 @@ export const TRANSLATIONS: Record<
     adminLogIn: "प्रशासक लॉग इन",
     vendorDashboard: "खानावळ डॅशबोर्ड",
     adminPanel: "प्रशासक पॅनेल",
+    contactUs: "संपर्क करा",
   },
   hi: {
     eyebrow: "जहां भी रहें, घर जैसा स्वाद",
@@ -247,5 +250,6 @@ export const TRANSLATIONS: Record<
     adminLogIn: "एडमिन लॉग इन",
     vendorDashboard: "खानावळ डैशबोर्ड",
     adminPanel: "एडमिन पैनल",
+    contactUs: "संपर्क करें",
   },
 };

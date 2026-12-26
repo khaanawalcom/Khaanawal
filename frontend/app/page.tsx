@@ -51,6 +51,12 @@ export default function HomePage() {
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
   const shouldScrollOnGpsRef = useRef(false);
   const fetchSeqRef = useRef(0);
+  const autoGpsRequestedRef = useRef(false);
+  const manualLocationLockRef = useRef(false);
+  const citiesRef = useRef(cities);
+  useEffect(() => {
+    citiesRef.current = cities;
+  }, [cities]);
 
   const [khanawals, setKhanawals] = useState<Khanawal[]>([]);
   const [nearestFallback, setNearestFallback] = useState<Khanawal[]>([]);
@@ -187,18 +193,22 @@ export default function HomePage() {
         navigator.geolocation.clearWatch(watchIdRef.current);
         watchIdRef.current = null;
       }
+      manualLocationLockRef.current = true;
       lastGpsRef.current = null;
       shouldScrollOnGpsRef.current = false;
       setLocatingGps(false);
       setGpsDisplayLabel(null);
+      setSearchQuery("");
+      setDebouncedQuery("");
       setUserCoords(null);
       setLocationMode("city");
       const targetCity = nextCity || city;
-      const cityMeta = cities.find((c) => c.name === targetCity) || cities[0] || FALLBACK_CITIES[0];
+      const list = citiesRef.current;
+      const cityMeta = list.find((c) => c.name === targetCity) || list[0] || FALLBACK_CITIES[0];
       setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
       setLocationLabel(cityMeta.defaultArea || targetCity);
     },
-    [city, cities]
+    [city]
   );
 
   useEffect(() => {
@@ -211,8 +221,6 @@ export default function HomePage() {
 
   function handleCitySelect(nextCity: string) {
     setCity(nextCity);
-    setSearchQuery("");
-    setDebouncedQuery("");
     stopLiveLocation(nextCity);
   }
 
@@ -221,9 +229,12 @@ export default function HomePage() {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
+    manualLocationLockRef.current = true;
     lastGpsRef.current = { lat, lng };
     setLocatingGps(false);
     setGpsDisplayLabel(null);
+    setSearchQuery("");
+    setDebouncedQuery("");
     setLocationMode("pin");
     setUserCoords({ lat, lng });
     setMapCenter({ lat, lng });
@@ -240,6 +251,7 @@ export default function HomePage() {
 
   const applyResolvedCoordinates = useCallback(
     async (lat: number, lng: number, shouldScroll: boolean) => {
+      if (manualLocationLockRef.current) return;
       const next = {
         lat: Number(lat.toFixed(6)),
         lng: Number(lng.toFixed(6)),
@@ -267,6 +279,8 @@ export default function HomePage() {
       } catch {
         // Fallback directly to OpenStreetMap Nominatim in browser
       }
+
+      if (manualLocationLockRef.current) return;
 
       if (!readable) {
         try {
@@ -302,6 +316,8 @@ export default function HomePage() {
         }
       }
 
+      if (manualLocationLockRef.current) return;
+
       if (!readable) {
         readable = `GPS (${next.lat.toFixed(3)}, ${next.lng.toFixed(3)})`;
       }
@@ -312,7 +328,7 @@ export default function HomePage() {
       setDebouncedQuery("");
 
       if (resolvedCity) {
-        const matched = cities.find(
+        const matched = citiesRef.current.find(
           (c) =>
             c.name.toLowerCase() === resolvedCity.toLowerCase() ||
             resolvedCity.toLowerCase().includes(c.name.toLowerCase())
@@ -320,11 +336,13 @@ export default function HomePage() {
         if (matched) setCity(matched.name);
       }
     },
-    [cities]
+    []
   );
 
-  // Auto-detect user's live GPS coordinates silently on load if geolocation permission was already granted
+  // Auto-detect user's live GPS coordinates strictly ONCE on initial mount if permission was already granted
   useEffect(() => {
+    if (autoGpsRequestedRef.current) return;
+    autoGpsRequestedRef.current = true;
     if (
       typeof navigator === "undefined" ||
       !navigator.geolocation ||
@@ -336,10 +354,10 @@ export default function HomePage() {
     navigator.permissions
       .query({ name: "geolocation" as PermissionName })
       .then((status) => {
-        if (cancelled || status.state !== "granted") return;
+        if (cancelled || status.state !== "granted" || manualLocationLockRef.current) return;
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            if (!cancelled) {
+            if (!cancelled && !manualLocationLockRef.current) {
               applyResolvedCoordinates(pos.coords.latitude, pos.coords.longitude, false);
             }
           },
@@ -368,6 +386,7 @@ export default function HomePage() {
       watchIdRef.current = null;
     }
 
+    manualLocationLockRef.current = false;
     shouldScrollOnGpsRef.current = true;
     setLocatingGps(true);
     setLocationMode("gps");
@@ -569,9 +588,30 @@ export default function HomePage() {
               <input
                 value={searchQuery}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (gpsDisplayLabel) {
+                  const val = e.target.value;
+                  if (locationMode === "gps" || watchIdRef.current !== null || gpsDisplayLabel) {
+                    if (
+                      watchIdRef.current !== null &&
+                      typeof navigator !== "undefined" &&
+                      navigator.geolocation
+                    ) {
+                      navigator.geolocation.clearWatch(watchIdRef.current);
+                      watchIdRef.current = null;
+                    }
+                    manualLocationLockRef.current = true;
+                    setLocatingGps(false);
                     setGpsDisplayLabel(null);
+                    setUserCoords(null);
+                    setLocationMode("city");
+                  }
+                  setSearchQuery(val);
+                  if (!val.trim()) {
+                    const list = citiesRef.current;
+                    const cityMeta =
+                      list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
+                    setLocationLabel(cityMeta.defaultArea || city);
+                  } else {
+                    setLocationLabel(val.trim());
                   }
                 }}
                 placeholder={t.searchPlaceholder}
@@ -583,11 +623,7 @@ export default function HomePage() {
                   aria-label="Clear search"
                   onClick={(e) => {
                     e.preventDefault();
-                    setSearchQuery("");
-                    setDebouncedQuery("");
-                    if (gpsDisplayLabel) {
-                      stopLiveLocation(city);
-                    }
+                    stopLiveLocation(city);
                   }}
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[14px] sm:text-[15px] font-bold shrink-0 cursor-pointer transition"
                 >
@@ -964,9 +1000,9 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <a
               href="tel:+918793159153"
-              className="text-[#536058] font-semibold hover:text-[#617947] inline-flex items-center gap-1"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 text-[12.5px] font-bold transition"
             >
-              📞 87931 59153
+              📞 {t.contactUs}
             </a>
             <span>·</span>
             <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#617947]">
