@@ -2,8 +2,33 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { requireAuth, logAudit } = require('../middleware/auth');
+const { decryptField } = require('../lib/crypto');
 
 const router = express.Router();
+
+function decryptOrderParties(order) {
+  if (!order) return order;
+  return {
+    ...order,
+    ...(order.khanawal
+      ? {
+          khanawal: {
+            ...order.khanawal,
+            phone: decryptField(order.khanawal.phone),
+          },
+        }
+      : {}),
+    ...(order.customer
+      ? {
+          customer: {
+            ...order.customer,
+            ...(order.customer.phone !== undefined ? { phone: decryptField(order.customer.phone) } : {}),
+            ...(order.customer.email !== undefined ? { email: decryptField(order.customer.email) } : {}),
+          },
+        }
+      : {}),
+  };
+}
 
 // POST /api/orders -> Create advance dine-in request (PENDING_VENDOR, no charge yet)
 router.post('/', requireAuth, async (req, res) => {
@@ -86,7 +111,7 @@ router.post('/', requireAuth, async (req, res) => {
       details: { orderCode, totalAmount, arrivalWindow, orderChannel },
     });
 
-    res.status(201).json({ order });
+    res.status(201).json({ order: decryptOrderParties(order) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -102,7 +127,7 @@ router.get('/mine', requireAuth, async (req, res) => {
       .include('reviews')
       .orderBy((o) => o.createdAt.desc())
       .all();
-    res.json({ orders });
+    res.json({ orders: orders.map(decryptOrderParties) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -117,7 +142,7 @@ router.get('/:id', requireAuth, async (req, res) => {
       .include('reviews')
       .first({ id: req.params.id });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-    res.json({ order });
+    res.json({ order: decryptOrderParties(order) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -154,7 +179,7 @@ router.post('/:id/pay', requireAuth, async (req, res) => {
       details: { paymentRef, amount: order.totalAmount },
     });
 
-    res.json({ order: updated });
+    res.json({ order: decryptOrderParties(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

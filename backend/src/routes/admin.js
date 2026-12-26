@@ -1,6 +1,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireRole, logAudit } = require('../middleware/auth');
+const { decryptField, decryptKhanawalFields } = require('../lib/crypto');
 const { CITY_CENTERS, resolveLocalityCoords } = require('../lib/geo');
 const { buildSlideTranslations } = require('../lib/translate');
 
@@ -47,10 +48,14 @@ router.get('/overview', async (_req, res) => {
     );
     cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
 
-    // Keep the response shape the API always had: relation counts under `_count`.
+    // Keep the response shape the API always had: relation counts under `_count`, with PII decrypted and KYC IDs masked.
     const khanawals = khanawalsRaw.map(({ orders: orderCount, reviews: reviewCount, ...khanawal }) => ({
-      ...khanawal,
+      ...decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
       _count: { orders: orderCount, reviews: reviewCount },
+    }));
+    const decryptedOrders = orders.map((o) => ({
+      ...o,
+      ...(o.customer ? { customer: { ...o.customer, phone: decryptField(o.customer.phone) } } : {}),
     }));
 
     const liveVendors = khanawals.filter((k) => k.status === 'LIVE').length;
@@ -81,7 +86,7 @@ router.get('/overview', async (_req, res) => {
         totalVendorFeesPending,
       },
       khanawals,
-      orders,
+      orders: decryptedOrders,
       reviews,
       auditLogs,
       ads,
@@ -143,7 +148,7 @@ router.post('/applications/:id/review', async (req, res) => {
       details: { name: updated.name, rejectionReason, recommendations },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -173,7 +178,7 @@ router.post('/khanawals/:id/confirm-fee', async (req, res) => {
       details: { planBillingCycle, renewalDate },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -199,7 +204,7 @@ router.post('/khanawals/:id/status', async (req, res) => {
       details: { reason, tags },
     });
 
-    res.json({ khanawal: updated });
+    res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

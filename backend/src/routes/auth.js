@@ -1,11 +1,22 @@
 const express = require('express');
-const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { CITY_CENTERS } = require('../lib/geo');
 const {
+  encryptField,
+  encryptEmail,
+  encryptPhone,
+  decryptKhanawalFields,
+} = require('../lib/crypto');
+const {
   hashPassword,
   verifyPassword,
+  validatePasswordStrength,
   normalizePhone,
+  findUserByIdentifier,
+  findUserByPhoneOrEmail,
+  checkLoginRateLimit,
+  recordLoginFailure,
+  clearLoginFailures,
   signToken,
   requireAuth,
   sanitizeUser,
@@ -64,8 +75,9 @@ router.post('/register', async (req, res) => {
     if (!name || !cleanPhone) {
       return res.status(400).json({ error: 'Full name and mobile number are required.' });
     }
-    if (!password || String(password).length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    const passwordErr = validatePasswordStrength(password);
+    if (passwordErr) {
+      return res.status(400).json({ error: passwordErr });
     }
 
     if (role === 'VENDOR') {
@@ -79,21 +91,15 @@ router.post('/register', async (req, res) => {
       }
     }
 
-    const existing = await prisma.orm.public.User
-      .where((u) =>
-        cleanEmail
-          ? or(u.phone.eq(cleanPhone), u.email.eq(cleanEmail))
-          : u.phone.eq(cleanPhone)
-      )
-      .first();
+    const existing = await findUserByPhoneOrEmail(cleanPhone, cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'An account with this phone or email already exists. Please log in.' });
     }
 
     const user = await prisma.orm.public.User.create({
       name: String(name).trim(),
-      phone: cleanPhone,
-      email: cleanEmail,
+      phone: encryptPhone(cleanPhone),
+      email: cleanEmail ? encryptEmail(cleanEmail) : null,
       passwordHash: hashPassword(password),
       dob: dob || null,
       city: String(city).trim(),
@@ -123,7 +129,7 @@ router.post('/register', async (req, res) => {
           slug,
           name: String(businessName).trim(),
           ownerId: user.id,
-          phone: cleanPhone,
+          phone: encryptField(cleanPhone),
           address: String(address || `${area}, ${city}`).trim(),
           area: `${area}${String(area).toLowerCase().includes(city.toLowerCase()) ? '' : `, ${city}`}`,
           city: String(city).trim(),
@@ -133,15 +139,15 @@ router.post('/register', async (req, res) => {
           typeLabel,
           description: 'Fresh home-cooked meals prepared daily.',
           coverImage: '/images/thali-hero.jpg',
-          licenseNumber: String(licenseNumber || '').trim() || null,
+          licenseNumber: encryptField(String(licenseNumber || '').trim() || null),
           foodSafetyDocName: foodSafetyDocName || (foodSafetyDocUrl ? 'Food_Safety_Document' : null),
-          foodSafetyDocUrl: foodSafetyDocUrl || null,
-          panNumber: String(panNumber || '').trim().toUpperCase() || null,
+          foodSafetyDocUrl: encryptField(foodSafetyDocUrl || null),
+          panNumber: encryptField(String(panNumber || '').trim().toUpperCase() || null),
           panDocName: panDocName || (panDocUrl ? 'PAN_Card_Document' : null),
-          panDocUrl: panDocUrl || null,
-          aadhaarNumber: String(aadhaarNumber || '').trim() || null,
+          panDocUrl: encryptField(panDocUrl || null),
+          aadhaarNumber: encryptField(String(aadhaarNumber || '').trim() || null),
           aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : null),
-          aadhaarDocUrl: aadhaarDocUrl || null,
+          aadhaarDocUrl: encryptField(aadhaarDocUrl || null),
           onboardingTier,
           marketingPlan,
           feeAmount: TIER_FEE[onboardingTier] || 500,
@@ -175,14 +181,12 @@ router.post('/register', async (req, res) => {
       entityType: 'USER',
       entityId: user.id,
       details: {
-        phone: cleanPhone,
-        email: cleanEmail,
+        hasEmail: Boolean(cleanEmail),
         khanawalId: createdKhanawal?.id || null,
         hasFoodSafetyDoc: Boolean(foodSafetyDocUrl),
       },
     });
 
-    // Vendors must wait for Admin approval before they can log in
     if (role === 'VENDOR') {
       return res.status(201).json({
         success: true,
@@ -191,7 +195,7 @@ router.post('/register', async (req, res) => {
           ? 'Your Khanawal & Food Safety Document request has been sent to the Admin Panel! Once Admin approves your application, you can log in with your email/mobile and password.'
           : 'Your Khanawal account is created! Log in now to choose Self Fill (₹500) or Fill by Our Team (₹1,500), upload your documents, and unlock your dashboard.',
         user: sanitizeUser(user),
-        khanawal: createdKhanawal,
+        khanawal: decryptKhanawalFields(createdKhanawal, { includeKyc: true, maskSensitiveIds: true }),
       });
     }
 
@@ -206,7 +210,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// POST /api/auth/login -> Password login with role & Vendor Admin-approval gate
+// POST /api/auth/login -> Password login with rate limit, role check & Vendor gate
 router.post('/login', async (req, res) => {
   try {
     const { identifier, password, expectedRole } = req.body;
@@ -215,14 +219,15 @@ router.post('/login', async (req, res) => {
     }
 
     const raw = String(identifier).trim();
-    const asPhone = normalizePhone(raw);
-    const asEmail = raw.toLowerCase();
+    const rateErr = checkLoginRateLimit(req.ip, raw);
+    if (rateErr) {
+      return res.status(429).json({ error: rateErr });
+    }
 
-    const user = await prisma.orm.public.User
-      .where((u) => or(u.phone.eq(asPhone), u.email.eq(asEmail)))
-      .first();
+    const user = await findUserByIdentifier(raw, expectedRole);
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
+      recordLoginFailure(req.ip, raw);
       return res.status(401).json({ error: 'Invalid mobile/email or password.' });
     }
 
@@ -232,7 +237,6 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Vendors must choose an onboarding option after login; allow PENDING_REVIEW / APPROVED_FEE_PENDING into onboarding portal
     if (user.role === 'VENDOR') {
       const shop = await prisma.orm.public.Khanawal
         .where({ ownerId: user.id })
@@ -255,6 +259,7 @@ router.post('/login', async (req, res) => {
       }
     }
 
+    clearLoginFailures(req.ip, raw);
     const token = signToken(user);
 
     await logAudit({
@@ -263,7 +268,7 @@ router.post('/login', async (req, res) => {
       action: 'PASSWORD_LOGIN',
       entityType: 'USER',
       entityId: user.id,
-      details: { identifier: raw },
+      details: { role: user.role },
     });
 
     res.json({ success: true, token, user: sanitizeUser(user) });

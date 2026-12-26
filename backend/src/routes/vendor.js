@@ -4,6 +4,24 @@ const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
 const { clamp, extractCoordsFromGoogleMapsUrl } = require('../lib/geo');
 const { isRazorpayEnabled, verifyRazorpayPayment } = require('../lib/razorpay');
+const {
+  encryptField,
+  decryptField,
+  isMaskedPlaceholder,
+  decryptKhanawalFields,
+} = require('../lib/crypto');
+
+function decryptOrderCustomer(order) {
+  if (!order || !order.customer) return order;
+  return {
+    ...order,
+    customer: {
+      ...order.customer,
+      phone: decryptField(order.customer.phone),
+      email: decryptField(order.customer.email),
+    },
+  };
+}
 
 const router = express.Router();
 
@@ -181,7 +199,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         slug,
         name: String(name).trim(),
         ownerId: req.user?.role === 'VENDOR' ? req.user.id : null,
-        phone: String(phone).trim(),
+        phone: encryptField(String(phone).trim()),
         address: String(address || `${area}, ${city}`).trim(),
         area: `${area}${String(area).toLowerCase().includes(city.toLowerCase()) ? '' : `, ${city}`}`,
         city: String(city).trim(),
@@ -201,7 +219,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
         todaysSpecial: todaysSpecial || null,
         coverImage:
           'https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=700&q=80',
-        licenseNumber,
+        licenseNumber: licenseNumber ? encryptField(String(licenseNumber).trim()) : null,
         status: 'PENDING_REVIEW',
         onboardingTier,
         marketingPlan,
@@ -235,7 +253,10 @@ router.post('/enroll', optionalAuth, async (req, res) => {
       },
     });
 
-    res.status(201).json({ khanawal, aiCheck });
+    res.status(201).json({
+      khanawal: decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
+      aiCheck,
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
@@ -279,7 +300,12 @@ router.get('/dashboard', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
       .orderBy((o) => o.createdAt.desc())
       .all();
 
-    res.json({ khanawals: myKhanawals, activeKhanawal: target, orders, isAdminPreview: isAdmin });
+    res.json({
+      khanawals: myKhanawals,
+      activeKhanawal: decryptKhanawalFields(target, { includeKyc: true, maskSensitiveIds: true }),
+      orders: orders.map(decryptOrderCustomer),
+      isAdminPreview: isAdmin,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -400,6 +426,10 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         ? `[LIVE_TEST_1] ₹1 Live Payment Test · ${paymentNote}`
         : `[SELF_FILL_SUBMITTED] Self Fill Registration (₹500) · ${paymentNote}`;
 
+    const rawLicense = String(licenseNumber || '').trim();
+    const rawPan = String(panNumber || '').trim().toUpperCase();
+    const rawAadhaar = String(aadhaarNumber || '').trim();
+
     const updated = await prisma.orm.public.Khanawal
       .where({ id: check.shop.id })
       .update({
@@ -407,18 +437,30 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         feeAmount: verifiedPayment ? verifiedPayment.amountInr : feeAmount,
         feeStatus: verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
         status: 'PENDING_REVIEW',
-        licenseNumber: String(licenseNumber || '').trim() || check.shop.licenseNumber || null,
+        licenseNumber: rawLicense ? encryptField(rawLicense) : check.shop.licenseNumber || null,
         foodSafetyDocName:
           foodSafetyDocName || (foodSafetyDocUrl ? 'Food_Safety_Document' : check.shop.foodSafetyDocName),
-        foodSafetyDocUrl: foodSafetyDocUrl || check.shop.foodSafetyDocUrl || null,
-        panNumber: String(panNumber || '').trim().toUpperCase() || check.shop.panNumber || null,
+        foodSafetyDocUrl: foodSafetyDocUrl
+          ? encryptField(String(foodSafetyDocUrl))
+          : check.shop.foodSafetyDocUrl || null,
+        panNumber:
+          rawPan && !isMaskedPlaceholder(rawPan)
+            ? encryptField(rawPan)
+            : check.shop.panNumber || null,
         panDocName: panDocName || (panDocUrl ? 'PAN_Card_Document' : check.shop.panDocName),
-        panDocUrl: panDocUrl || check.shop.panDocUrl || null,
-        aadhaarNumber: String(aadhaarNumber || '').trim() || check.shop.aadhaarNumber || null,
+        panDocUrl: panDocUrl ? encryptField(String(panDocUrl)) : check.shop.panDocUrl || null,
+        aadhaarNumber:
+          rawAadhaar && !isMaskedPlaceholder(rawAadhaar)
+            ? encryptField(rawAadhaar)
+            : check.shop.aadhaarNumber || null,
         aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : check.shop.aadhaarDocName),
-        aadhaarDocUrl: aadhaarDocUrl || check.shop.aadhaarDocUrl || null,
+        aadhaarDocUrl: aadhaarDocUrl
+          ? encryptField(String(aadhaarDocUrl))
+          : check.shop.aadhaarDocUrl || null,
         ...(name !== undefined && String(name).trim() ? { name: String(name).trim() } : {}),
-        ...(phone !== undefined && String(phone).trim() ? { phone: String(phone).trim() } : {}),
+        ...(phone !== undefined && String(phone).trim()
+          ? { phone: encryptField(String(phone).trim()) }
+          : {}),
         ...(city !== undefined && String(city).trim() ? { city: String(city).trim() } : {}),
         ...(area !== undefined && String(area).trim() ? { area: String(area).trim() } : {}),
         ...(address !== undefined && String(address).trim() ? { address: String(address).trim() } : {}),
@@ -521,7 +563,9 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       },
     });
 
-    res.json({ khanawal: updated });
+    res.json({
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
@@ -600,11 +644,15 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       ...(city !== undefined && String(city).trim() ? { city: String(city).trim() } : {}),
       ...(area !== undefined ? { area } : {}),
       ...(address !== undefined ? { address } : {}),
-      ...(phone !== undefined ? { phone } : {}),
+      ...(phone !== undefined ? { phone: phone ? encryptField(String(phone).trim()) : '' } : {}),
       ...(googleMapsUrl !== undefined ? { googleMapsUrl } : {}),
-      ...(licenseNumber !== undefined ? { licenseNumber } : {}),
+      ...(licenseNumber !== undefined
+        ? { licenseNumber: licenseNumber ? encryptField(String(licenseNumber).trim()) : null }
+        : {}),
       ...(foodSafetyDocName !== undefined ? { foodSafetyDocName } : {}),
-      ...(foodSafetyDocUrl !== undefined ? { foodSafetyDocUrl } : {}),
+      ...(foodSafetyDocUrl !== undefined
+        ? { foodSafetyDocUrl: foodSafetyDocUrl ? encryptField(String(foodSafetyDocUrl)) : null }
+        : {}),
       ...(badgeTag !== undefined && String(badgeTag).trim() ? { badgeTag: String(badgeTag).trim() } : {}),
       ...(kind !== undefined ? { kind, typeLabel } : {}),
       ...(hours !== undefined ? { hours } : {}),
@@ -636,7 +684,9 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       details: { name: updated.name, hours: updated.hours, todaysSpecial: updated.todaysSpecial },
     });
 
-    res.json({ khanawal: updated });
+    res.json({
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -778,7 +828,7 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
       details: { orderCode: order.orderCode },
     });
 
-    res.json({ order: updated });
+    res.json({ order: decryptOrderCustomer(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -829,7 +879,7 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
       details: { orderCode: order.orderCode },
     });
 
-    res.json({ order: updated });
+    res.json({ order: decryptOrderCustomer(updated) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -881,7 +931,9 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
         ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
       },
     });
-    res.json({ khanawal });
+    res.json({
+      khanawal: decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }

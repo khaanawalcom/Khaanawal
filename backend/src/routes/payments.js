@@ -1,7 +1,12 @@
 const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
-const { normalizePhone, optionalAuth } = require('../middleware/auth');
+const {
+  normalizePhone,
+  optionalAuth,
+  findUserByPhoneOrEmail,
+  validatePasswordStrength,
+} = require('../middleware/auth');
 const {
   TIER_FEE,
   PLAN_ADDON_FEE,
@@ -163,8 +168,9 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
     if (!name || !cleanPhone) {
       return res.status(400).json({ error: 'Full name and mobile number are required.' });
     }
-    if (!password || String(password).length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+    const passwordErr = validatePasswordStrength(password);
+    if (passwordErr) {
+      return res.status(400).json({ error: passwordErr });
     }
     if (!businessName || !area) {
       return res.status(400).json({ error: 'Khanaval / Shop name and area are required for Vendor sign up.' });
@@ -175,13 +181,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       });
     }
 
-    const existing = await prisma.orm.public.User
-      .where((u) =>
-        cleanEmail
-          ? or(u.phone.eq(cleanPhone), u.email.eq(cleanEmail))
-          : u.phone.eq(cleanPhone)
-      )
-      .first();
+    const existing = await findUserByPhoneOrEmail(cleanPhone, cleanEmail);
     if (existing) {
       return res.status(409).json({
         error: 'An account with this phone or email already exists. Please log in.',

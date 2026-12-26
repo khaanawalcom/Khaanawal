@@ -1,7 +1,17 @@
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import contractJson from '../src/prisma/contract.json' with { type: 'json' };
+
+try {
+  process.loadEnvFile(new URL('../.env', import.meta.url));
+} catch {
+  // Environment variables may already be provided by caller
+}
+
+const require = createRequire(import.meta.url);
+const { encryptField, encryptEmail, encryptPhone } = require('../src/lib/crypto');
 
 const contract = contractFromJson(contractJson);
 const db = postgres({ contract, url: process.env.DATABASE_URL });
@@ -39,17 +49,25 @@ async function main() {
     await db.orm.public.City.create(c);
   }
 
-  const admin = await db.orm.public.User.create({
+  async function createSeedUser(data) {
+    return db.orm.public.User.create({
+      ...data,
+      phone: encryptPhone(data.phone),
+      email: data.email ? encryptEmail(data.email) : null,
+    });
+  }
+
+  const admin = await createSeedUser({
     phone: '+919900000001',
-    email: 'admin@khanawal.in',
-    passwordHash: hashPassword('Lisha291122'),
+    email: 'admin@khaanawal.com',
+    passwordHash: hashPassword('Lisha@291122'),
     name: 'Khanawal Admin',
     city: 'Pune',
     role: 'ADMIN',
     preferredLang: 'en',
   });
 
-  const vendorAai = await db.orm.public.User.create({
+  const vendorAai = await createSeedUser({
     phone: '+919822011223',
     email: 'aai@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -59,7 +77,7 @@ async function main() {
     preferredLang: 'mr',
   });
 
-  const vendorMauli = await db.orm.public.User.create({
+  const vendorMauli = await createSeedUser({
     phone: '+919850144556',
     email: 'mauli@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -69,7 +87,7 @@ async function main() {
     preferredLang: 'mr',
   });
 
-  const vendorSwaad = await db.orm.public.User.create({
+  const vendorSwaad = await createSeedUser({
     phone: '+919765422110',
     email: 'swaad@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -79,7 +97,7 @@ async function main() {
     preferredLang: 'en',
   });
 
-  const vendorAnnapurna = await db.orm.public.User.create({
+  const vendorAnnapurna = await createSeedUser({
     phone: '+919922177889',
     email: 'annapurna@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -89,7 +107,7 @@ async function main() {
     preferredLang: 'mr',
   });
 
-  const vendorCamp = await db.orm.public.User.create({
+  const vendorCamp = await createSeedUser({
     phone: '+919823011201',
     email: 'camp@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -99,7 +117,7 @@ async function main() {
     preferredLang: 'en',
   });
 
-  const vendorStation = await db.orm.public.User.create({
+  const vendorStation = await createSeedUser({
     phone: '+919823011202',
     email: 'station@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -109,7 +127,7 @@ async function main() {
     preferredLang: 'mr',
   });
 
-  const vendorViman = await db.orm.public.User.create({
+  const vendorViman = await createSeedUser({
     phone: '+919823011203',
     email: 'viman@khanawal.in',
     passwordHash: hashPassword('khanawal123'),
@@ -119,7 +137,7 @@ async function main() {
     preferredLang: 'en',
   });
 
-  const customer = await db.orm.public.User.create({
+  const customer = await createSeedUser({
     phone: '+919876543210',
     email: 'client@khanawal.in',
     passwordHash: hashPassword('client123'),
@@ -135,7 +153,12 @@ async function main() {
 
   async function createKhanawal(data, menu) {
     return db.transaction(async (tx) => {
-      const khanawal = await tx.orm.public.Khanawal.create(data);
+      const encryptedData = {
+        ...data,
+        phone: data.phone ? encryptField(data.phone) : data.phone,
+        licenseNumber: data.licenseNumber ? encryptField(data.licenseNumber) : null,
+      };
+      const khanawal = await tx.orm.public.Khanawal.create(encryptedData);
       for (const item of menu) {
         await tx.orm.public.MenuItem.create({ ...item, khanawalId: khanawal.id });
       }

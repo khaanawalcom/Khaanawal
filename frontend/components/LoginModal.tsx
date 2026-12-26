@@ -29,6 +29,58 @@ const DEMO_VENDORS = [
   { label: "Annapurna Mess", id: "annapurna@khanawal.in", pass: "khanawal123" },
 ];
 
+function PasswordEyeToggle({
+  visible,
+  onToggle,
+}: {
+  visible: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={visible ? "Hide password" : "Show password"}
+      title={visible ? "Hide password" : "Show password"}
+      className="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full grid place-items-center text-[#738078] hover:text-[#617947] hover:bg-[#f4f7ef] transition cursor-pointer"
+    >
+      {visible ? (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="w-4 h-4"
+          aria-hidden="true"
+        >
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+          <path d="m1 1 22 22" />
+          <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+        </svg>
+      ) : (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="w-4 h-4"
+          aria-hidden="true"
+        >
+          <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      )}
+    </button>
+  );
+}
+
 export function AuthPanel({
   lang = "en",
   defaultRole = "CUSTOMER",
@@ -54,6 +106,7 @@ export function AuthPanel({
   const [email, setEmail] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [dob, setDob] = useState("1997-08-14");
   const [city, setCity] = useState("Pune");
 
@@ -330,14 +383,20 @@ export function AuthPanel({
           </div>
           <div>
             <label className="block text-[13px] font-semibold mb-1.5">{a.labelPassword}</label>
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder={a.placeholderPassword}
-              className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] outline-[#b3c4a0]"
-            />
+            <div className="relative">
+              <input
+                required
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={a.placeholderPassword}
+                className="w-full p-2.5 pr-10 border border-[#e7e9e2] rounded-[10px] outline-[#b3c4a0]"
+              />
+              <PasswordEyeToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((s) => !s)}
+              />
+            </div>
           </div>
           <button
             type="submit"
@@ -436,15 +495,21 @@ export function AuthPanel({
             </div>
             <div>
               <label className="block text-[12px] font-semibold mb-1">{a.signupPasswordLabel}</label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={a.signupPasswordPlaceholder}
-                className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={a.signupPasswordPlaceholder}
+                  className="w-full p-2.5 pr-10 border border-[#e7e9e2] rounded-[10px] text-[13px]"
+                />
+                <PasswordEyeToggle
+                  visible={showPassword}
+                  onToggle={() => setShowPassword((s) => !s)}
+                />
+              </div>
             </div>
           </div>
 

@@ -2,6 +2,7 @@ const express = require('express');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const prisma = require('../lib/prisma');
 const { optionalAuth } = require('../middleware/auth');
+const { decryptKhanawalFields } = require('../lib/crypto');
 const {
   haversineKm,
   computeRelativeMapPin,
@@ -175,8 +176,8 @@ router.get('/', optionalAuth, async (req, res) => {
     const centerCoords = refCoords || cityFallbackCoords;
 
     res.json({
-      khanawals: items,
-      nearestFallback,
+      khanawals: items.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
+      nearestFallback: nearestFallback.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
       fallbackApplied,
       searchedLocalityLabel: searchedLocality ? searchedLocality.label : null,
       ads,
@@ -244,11 +245,10 @@ router.get('/:idOrSlug', optionalAuth, async (req, res) => {
       starCounts[s] += 1;
     }
 
+    const safeShop = decryptKhanawalFields(khanawal, { includeKyc: false });
     res.json({
       khanawal: {
-        ...khanawal,
-        phone: khanawal.phone,
-        address: khanawal.address,
+        ...safeShop,
         emojiCounts,
         starCounts,
       },
