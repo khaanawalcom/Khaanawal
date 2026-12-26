@@ -42,7 +42,7 @@ async function main() {
   const admin = await db.orm.public.User.create({
     phone: '+919900000001',
     email: 'admin@khanawal.in',
-    passwordHash: hashPassword('admin123'),
+    passwordHash: hashPassword('Lisha291122'),
     name: 'Khanawal Admin',
     city: 'Pune',
     role: 'ADMIN',

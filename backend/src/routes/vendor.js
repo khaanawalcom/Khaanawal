@@ -10,6 +10,7 @@ const router = express.Router();
 const TIER_FEE = {
   SELF_500: 500,
   TEAM_1500: 1500,
+  TEST_1: 1,
 };
 
 const PLAN_ADDON_FEE = {
@@ -331,23 +332,30 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       razorpay_signature,
     } = req.body || {};
 
-    const cleanTier = onboardingTier === 'TEAM_1500' ? 'TEAM_1500' : 'SELF_500';
-    const feeAmount = cleanTier === 'TEAM_1500' ? 1500 : 500;
+    const cleanTier =
+      onboardingTier === 'TEAM_1500'
+        ? 'TEAM_1500'
+        : onboardingTier === 'TEST_1'
+        ? 'TEST_1'
+        : 'SELF_500';
+    const feeAmount = TIER_FEE[cleanTier] || 500;
 
-    if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
-      return res.status(400).json({
-        error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
-      });
-    }
-    if (!panDocUrl && !panNumber) {
-      return res.status(400).json({
-        error: 'Please provide your PAN Card number or upload your PAN Card document.',
-      });
-    }
-    if (!aadhaarDocUrl && !aadhaarNumber) {
-      return res.status(400).json({
-        error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
-      });
+    if (cleanTier !== 'TEST_1') {
+      if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
+        return res.status(400).json({
+          error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
+        });
+      }
+      if (!panDocUrl && !panNumber) {
+        return res.status(400).json({
+          error: 'Please provide your PAN Card number or upload your PAN Card document.',
+        });
+      }
+      if (!aadhaarDocUrl && !aadhaarNumber) {
+        return res.status(400).json({
+          error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
+        });
+      }
     }
 
     let verifiedPayment = null;
@@ -388,6 +396,8 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         ? `[TEAM_FILL_REQUESTED] Team Khanaval Assisted Setup (₹1,500) · ${paymentNote}${
             teamNotes ? ` · Seller Note: ${String(teamNotes).trim()}` : ''
           }`
+        : cleanTier === 'TEST_1'
+        ? `[LIVE_TEST_1] ₹1 Live Payment Test · ${paymentNote}`
         : `[SELF_FILL_SUBMITTED] Self Fill Registration (₹500) · ${paymentNote}`;
 
     const updated = await prisma.orm.public.Khanawal

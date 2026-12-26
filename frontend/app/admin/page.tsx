@@ -1437,6 +1437,8 @@ export default function AdminDashboardPage() {
                               >
                                 {k.onboardingTier === "TEAM_1500"
                                   ? "👥 Fill by Team (₹1,500)"
+                                  : k.onboardingTier === "TEST_1"
+                                  ? "🧪 Live Test (₹1)"
                                   : "📝 Self Fill (₹500)"}
                               </span>
                             </div>

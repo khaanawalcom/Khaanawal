@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const TIER_FEE = {
   SELF_500: 500,
   TEAM_1500: 1500,
+  TEST_1: 1,
 };
 
 const PLAN_ADDON_FEE = {

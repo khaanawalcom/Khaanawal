@@ -45,6 +45,11 @@ const ONBOARD_I18N: Record<
     teamBadge: string;
     teamDesc: string;
     teamBullets: string[];
+    testTitle: string;
+    testPrice: string;
+    testBadge: string;
+    testDesc: string;
+    testBullets: string[];
     selectedLabel: string;
     step2ShopProfile: string;
     step3MediaGallery: string;
@@ -99,6 +104,7 @@ const ONBOARD_I18N: Record<
     paymentRefPlaceholder: string;
     submitSelfBtn: string;
     submitTeamBtn: string;
+    submitTestBtn: string;
     submittingBtn: string;
     waitingEyebrow: string;
     waitingTitleSelf: string;
@@ -137,6 +143,14 @@ const ONBOARD_I18N: Record<
     teamBullets: [
       "Upload FSSAI, PAN & Aadhaar only",
       "Our team fills profile, photos & menu",
+    ],
+    testTitle: "Option 3 · Live Test",
+    testPrice: "₹1",
+    testBadge: "Live Payment Test Card",
+    testDesc: "Pay ₹1 via Razorpay to verify live payment checkout.",
+    testBullets: [
+      "₹1 live Razorpay test charge",
+      "Instant checkout & verification check",
     ],
     selectedLabel: "Selected",
     step2ShopProfile: "2. Kitchen Profile, Contact & Serving Shifts",
@@ -192,6 +206,7 @@ const ONBOARD_I18N: Record<
     paymentRefPlaceholder: "e.g. UPI Ref / Transaction ID",
     submitSelfBtn: "Submit for Complete Setup",
     submitTeamBtn: "Pay ₹1,500 & Send to Team Khanaval →",
+    submitTestBtn: "Pay ₹1 & Test Live Payment →",
     submittingBtn: "Submitting...",
     waitingEyebrow: "Verification & Setup Status",
     waitingTitleSelf: "Self-Fill Application Under Admin Review",
@@ -232,6 +247,14 @@ const ONBOARD_I18N: Record<
     teamBullets: [
       "फक्त FSSAI, PAN व आधार अपलोड करा",
       "प्रोफाइल, फोटो व मेनू आमची टीम भरेल",
+    ],
+    testTitle: "पर्याय ३ · लाईव्ह टेस्ट",
+    testPrice: "₹1",
+    testBadge: "लाईव्ह पेमेंट टेस्ट कार्ड",
+    testDesc: "लाईव्ह Razorpay पेमेंट तपासण्यासाठी फक्त ₹1 भरा.",
+    testBullets: [
+      "₹1 लाईव्ह Razorpay चाचणी शुल्क",
+      "त्वरित पेमेंट व पडताळणी चाचणी",
     ],
     selectedLabel: "निवडलेले",
     step2ShopProfile: "२. खानावळ प्रोफाइल, संपर्क आणि जेवणाच्या शिफ्ट्स",
@@ -287,6 +310,7 @@ const ONBOARD_I18N: Record<
     paymentRefPlaceholder: "उदा. UPI Ref / Transaction ID",
     submitSelfBtn: "संपूर्ण सेटअपसाठी सबमिट करा",
     submitTeamBtn: "₹1,500 भरा व टीम खानावळकडे पाठवा →",
+    submitTestBtn: "₹1 भरा व लाईव्ह पेमेंट तपासा →",
     submittingBtn: "पाठवत आहे...",
     waitingEyebrow: "पडताळणी व सेटअप स्थिती",
     waitingTitleSelf: "Self-Fill अर्ज अ‍ॅडमिन पडताळणीखाली आहे",
@@ -327,6 +351,14 @@ const ONBOARD_I18N: Record<
     teamBullets: [
       "केवल FSSAI, PAN और आधार अपलोड करें",
       "प्रोफ़ाइल, फ़ोटो और मेन्यू हमारी टीम भरेगी",
+    ],
+    testTitle: "विकल्प 3 · लाइव टेस्ट",
+    testPrice: "₹1",
+    testBadge: "लाइव पेमेंट टेस्ट कार्ड",
+    testDesc: "लाइव Razorpay भुगतान जांचने के लिए ₹1 टेस्ट पेमेंट करें।",
+    testBullets: [
+      "₹1 लाइव Razorpay टेस्ट शुल्क",
+      "तुरंत चेकआउट और सत्यापन जांच",
     ],
     selectedLabel: "चयनित",
     step2ShopProfile: "2. रसोई प्रोफ़ाइल, संपर्क और शिफ्ट का समय",
@@ -382,6 +414,7 @@ const ONBOARD_I18N: Record<
     paymentRefPlaceholder: "जैसे: UPI Ref / Transaction ID",
     submitSelfBtn: "पूर्ण सेटअप के लिए सबमिट करें",
     submitTeamBtn: "₹1,500 भुगतान करें व टीम खानावळ को भेजें →",
+    submitTestBtn: "₹1 भुगतान करें व लाइव टेस्ट जांचें →",
     submittingBtn: "सबमिट हो रहा है...",
     waitingEyebrow: "सत्यापन और सेटअप स्थिति",
     waitingTitleSelf: "Self-Fill आवेदन एडमिन सत्यापन में है",
@@ -436,8 +469,12 @@ export default function VendorOnboardingGate({
     );
 
   const [editingAgain, setEditingAgain] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<"SELF_500" | "TEAM_1500">(
-    shop.onboardingTier === "TEAM_1500" ? "TEAM_1500" : "SELF_500"
+  const [selectedTier, setSelectedTier] = useState<"SELF_500" | "TEAM_1500" | "TEST_1">(
+    shop.onboardingTier === "TEAM_1500"
+      ? "TEAM_1500"
+      : shop.onboardingTier === "TEST_1"
+      ? "TEST_1"
+      : "SELF_500"
   );
 
   const [kyc, setKyc] = useState<VendorKycTierValues>({
@@ -644,7 +681,12 @@ export default function VendorOnboardingGate({
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: selectedTier === "TEAM_1500" ? "Team Khanaval Assisted Setup" : "Khanaval Self Fill",
+          title:
+            selectedTier === "TEAM_1500"
+              ? "Team Khanaval Assisted Setup"
+              : selectedTier === "TEST_1"
+              ? "Khanaval ₹1 Live Test"
+              : "Khanaval Self Fill",
           description: `Registration Fee (₹${orderRes.amountInr})`,
           prefill: {
             name: name.trim(),
@@ -734,6 +776,8 @@ export default function VendorOnboardingGate({
             <b>{o.planLabel}:</b>{" "}
             {shop.onboardingTier === "TEAM_1500"
               ? "Fill by Team Khanaval (₹1,500)"
+              : shop.onboardingTier === "TEST_1"
+              ? "Live Testing Card (₹1)"
               : "Self Fill (₹500)"}
           </span>
           <span className="font-bold text-[#617947]">₹{shop.feeAmount}</span>
@@ -768,6 +812,7 @@ export default function VendorOnboardingGate({
   // Case B: Seller already submitted Self-Fill or Team-Fill and awaits Admin verification / setup
   if (hasAlreadySubmitted && !editingAgain) {
     const isTeam = shop.onboardingTier === "TEAM_1500";
+    const isTest1 = shop.onboardingTier === "TEST_1";
     return (
       <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6 sm:p-8 max-w-3xl mx-auto space-y-5 shadow-[0_14px_38px_rgba(97,121,71,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -775,7 +820,11 @@ export default function VendorOnboardingGate({
             ⏳ {o.waitingEyebrow} · {shop.status}
           </span>
           <span className="px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[12px] font-bold">
-            {isTeam ? "👥 Fill by Our Team · ₹1,500" : "📝 Self Fill · ₹500"}
+            {isTeam
+              ? "👥 Fill by Our Team · ₹1,500"
+              : isTest1
+              ? "🧪 Live Test · ₹1"
+              : "📝 Self Fill · ₹500"}
           </span>
         </div>
 
@@ -875,8 +924,8 @@ export default function VendorOnboardingGate({
         </p>
       </div>
 
-      {/* Two Clear Option Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {/* Clear Plan Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <button
           type="button"
           onClick={() => setSelectedTier("SELF_500")}
@@ -938,6 +987,37 @@ export default function VendorOnboardingGate({
             ))}
           </ul>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedTier("TEST_1")}
+          className={`text-left p-5 rounded-[18px] border-2 transition cursor-pointer space-y-2.5 ${
+            selectedTier === "TEST_1"
+              ? "border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
+              : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#fff7ed] text-[#9a4d17]">
+              {o.testBadge}
+            </span>
+            {selectedTier === "TEST_1" && (
+              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
+            )}
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
+              {o.testTitle}
+            </h3>
+            <span className="font-bold text-[22px] text-[#617947]">{o.testPrice}</span>
+          </div>
+          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.testDesc}</p>
+          <ul className="text-[12px] text-[#35423a] space-y-1 pl-4 m-0 list-disc">
+            {o.testBullets.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+        </button>
       </div>
 
       {error && (
@@ -947,15 +1027,17 @@ export default function VendorOnboardingGate({
       )}
 
       <form onSubmit={handleSubmitOnboarding} className="space-y-5">
-        {/* 1. Reusable KYC Documents (FSSAI + PAN + Aadhaar) required for both Self Fill & Team Fill */}
-        <VendorKycAndTierFields
-          lang={lang}
-          values={kyc}
-          onChange={(patch) => setKyc((prev) => ({ ...prev, ...patch }))}
-          onError={setError}
-          showKyc={true}
-          showTier={false}
-        />
+        {/* 1. Reusable KYC Documents (FSSAI + PAN + Aadhaar) required for Self Fill & Team Fill; hidden for ₹1 Live Test */}
+        {selectedTier !== "TEST_1" && (
+          <VendorKycAndTierFields
+            lang={lang}
+            values={kyc}
+            onChange={(patch) => setKyc((prev) => ({ ...prev, ...patch }))}
+            onError={setError}
+            showKyc={true}
+            showTier={false}
+          />
+        )}
 
         {/* End-to-End Startup Form ONLY shown for Option 1: Self Fill (₹500) */}
         {selectedTier === "SELF_500" && (
@@ -1494,6 +1576,8 @@ export default function VendorOnboardingGate({
             ? o.submittingBtn
             : selectedTier === "TEAM_1500"
             ? o.submitTeamBtn
+            : selectedTier === "TEST_1"
+            ? o.submitTestBtn
             : o.submitSelfBtn}
         </button>
       </form>

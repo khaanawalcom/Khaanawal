@@ -394,23 +394,6 @@ export function AuthPanel({
             </div>
           )}
 
-          {role === "ADMIN" && (
-            <div className="bg-[#f4f7ef] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
-              <span>
-                {a.demoAdminPrefix} <b>admin@khanawal.in</b> / <b>admin123</b>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdentifier("admin@khanawal.in");
-                  setPassword("admin123");
-                }}
-                className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer"
-              >
-                {a.fillAdminBtn}
-              </button>
-            </div>
-          )}
         </form>
       ) : (
         <form onSubmit={handleSignup} className="space-y-3">

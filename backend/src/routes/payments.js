@@ -64,23 +64,26 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         aadhaarDocUrl = '',
       } = req.body || {};
 
-      if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
-        return res.status(400).json({
-          error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
-        });
-      }
-      if (!panDocUrl && !panNumber) {
-        return res.status(400).json({
-          error: 'Please provide your PAN Card number or upload your PAN Card document.',
-        });
-      }
-      if (!aadhaarDocUrl && !aadhaarNumber) {
-        return res.status(400).json({
-          error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
-        });
+      const isLiveTest1 = onboardingTier === 'TEST_1';
+      if (!isLiveTest1) {
+        if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
+          return res.status(400).json({
+            error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
+          });
+        }
+        if (!panDocUrl && !panNumber) {
+          return res.status(400).json({
+            error: 'Please provide your PAN Card number or upload your PAN Card document.',
+          });
+        }
+        if (!aadhaarDocUrl && !aadhaarNumber) {
+          return res.status(400).json({
+            error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
+          });
+        }
       }
 
-      const amountInr = onboardingTier === 'TEAM_1500' ? 1500 : 500;
+      const amountInr = TIER_FEE[onboardingTier] || 500;
       if (!isRazorpayEnabled()) {
         return res.json({ paymentSkipped: true, testingMode: true, amountInr });
       }
