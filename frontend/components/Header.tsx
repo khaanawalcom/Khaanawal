@@ -97,6 +97,14 @@ export default function Header({
 
           {user ? (
             <div className="flex items-center gap-2">
+              {user.role === "CUSTOMER" && (
+                <Link
+                  href="/orders"
+                  className="px-4 py-2 bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947] rounded-full font-semibold text-[13px] hover:bg-[#edf1e6] transition"
+                >
+                  My Orders
+                </Link>
+              )}
               {user.role === "VENDOR" && (
                 <Link
                   href="/vendor"
@@ -349,6 +357,15 @@ export default function Header({
           </div>
 
           <div className="flex flex-col gap-2 pt-1">
+            {user?.role === "CUSTOMER" && (
+              <Link
+                href="/orders"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full py-2.5 rounded-full bg-[#617947] text-white text-[13px] font-semibold text-center"
+              >
+                My Orders
+              </Link>
+            )}
             <a
               href="tel:+918793159153"
               onClick={() => setMobileMenuOpen(false)}

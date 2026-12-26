@@ -12,12 +12,34 @@ import { useCities } from "@/lib/useCities";
 export type AuthRole = "CUSTOMER" | "VENDOR" | "ADMIN";
 export type AuthMode = "LOGIN" | "SIGNUP";
 
+const COUNTRY_CODES = [
+  { code: "+91", label: "+91 · India" },
+  { code: "+1", label: "+1 · US / CA" },
+  { code: "+44", label: "+44 · UK" },
+  { code: "+971", label: "+971 · UAE" },
+  { code: "+65", label: "+65 · SG" },
+  { code: "+61", label: "+61 · AU" },
+];
+
+function splitInitialPhone(raw?: string): { code: string; local: string } {
+  const s = String(raw || "").replace(/\s+/g, "").trim();
+  if (!s) return { code: "+91", local: "" };
+  for (const c of COUNTRY_CODES) {
+    if (s.startsWith(c.code)) {
+      return { code: c.code, local: s.slice(c.code.length) };
+    }
+  }
+  return { code: "+91", local: s.replace(/^\+91/, "") };
+}
+
 interface AuthPanelProps {
   lang?: LangCode;
   defaultRole?: AuthRole;
   defaultMode?: AuthMode;
   lockRole?: boolean;
   allowedRoles?: AuthRole[];
+  initialPhone?: string;
+  forceVerifyMobile?: boolean;
   onClose?: () => void;
   onVerified: (user: User) => void;
 }
@@ -80,6 +102,8 @@ export function AuthPanel({
   defaultMode = "LOGIN",
   lockRole = false,
   allowedRoles,
+  initialPhone,
+  forceVerifyMobile = false,
   onClose,
   onVerified,
 }: AuthPanelProps) {
@@ -89,6 +113,23 @@ export function AuthPanel({
   const tr = useAutoTranslate(lang, [...cities.map((c) => c.name)]);
   const [role, setRole] = useState<AuthRole>(defaultRole);
   const [mode, setMode] = useState<AuthMode>(defaultMode);
+  const [authMethod, setAuthMethod] = useState<"OTP" | "PASSWORD">(
+    defaultRole === "ADMIN" ? "PASSWORD" : "OTP"
+  );
+
+  // OTP state
+  const initSplit = splitInitialPhone(initialPhone);
+  const [countryCode, setCountryCode] = useState(initSplit.code);
+  const [otpPhoneInput, setOtpPhoneInput] = useState(initSplit.local);
+  const [otpChannel, setOtpChannel] = useState<"sms" | "whatsapp">("sms");
+  const [otpStep, setOtpStep] = useState<"INPUT_PHONE" | "ENTER_CODE">("INPUT_PHONE");
+  const [otpCode, setOtpCode] = useState("");
+  const [sentToDisplay, setSentToDisplay] = useState("");
+  const [channelNotice, setChannelNotice] = useState("");
+  const [resendCountdown, setResendCountdown] = useState(0);
+  const [otpSending, setOtpSending] = useState(false);
+  const [whatsappOptIn, setWhatsappOptIn] = useState(true);
+  const [smsOptIn, setSmsOptIn] = useState(true);
 
   // Common fields
   const [name, setName] = useState("");
@@ -115,13 +156,36 @@ export function AuthPanel({
   useEffect(() => {
     setRole(defaultRole);
     setMode(defaultRole === "ADMIN" ? "LOGIN" : defaultMode);
+    setAuthMethod(defaultRole === "ADMIN" ? "PASSWORD" : "OTP");
     setPendingSuccessMsg("");
     setError("");
   }, [defaultRole, defaultMode]);
 
+  useEffect(() => {
+    if (initialPhone) {
+      const parsed = splitInitialPhone(initialPhone);
+      setCountryCode(parsed.code);
+      setOtpPhoneInput(parsed.local);
+    }
+  }, [initialPhone]);
+
+  useEffect(() => {
+    if (resendCountdown <= 0) return;
+    const t = setTimeout(() => setResendCountdown((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [resendCountdown]);
+
   function switchRole(next: AuthRole) {
     setRole(next);
-    if (next === "ADMIN") setMode("LOGIN");
+    if (next === "ADMIN") {
+      setMode("LOGIN");
+      setAuthMethod("PASSWORD");
+    } else {
+      setAuthMethod("OTP");
+    }
+    setOtpStep("INPUT_PHONE");
+    setOtpCode("");
+    setChannelNotice("");
     setPendingSuccessMsg("");
     setError("");
     setPassword("");
@@ -133,6 +197,142 @@ export function AuthPanel({
     if (!lockRole) {
       if (user.role === "VENDOR") router.push("/vendor");
       else if (user.role === "ADMIN") router.push("/admin");
+    }
+  }
+
+  function formatE164Preview(): string {
+    const clean = otpPhoneInput.replace(/[\s()-]/g, "");
+    if (!clean) return "";
+    if (clean.startsWith("+")) return clean;
+    const digits = clean.replace(/\D/g, "");
+    if (countryCode === "+91" && digits.length === 11 && digits.startsWith("0")) {
+      return `+91${digits.slice(1)}`;
+    }
+    if (countryCode === "+91" && digits.length === 12 && digits.startsWith("91")) {
+      return `+${digits}`;
+    }
+    return `${countryCode}${digits}`;
+  }
+
+  async function handleSendOtp(requestedChannel = otpChannel) {
+    setError("");
+    setChannelNotice("");
+    if (mode === "SIGNUP" && role === "VENDOR") {
+      if (!businessName.trim() || !area.trim()) {
+        setError("Please enter your Khanaval / Shop name and area before sending OTP.");
+        return;
+      }
+      if (!isNotHotelConfirmed || !termsAccepted) {
+        setError("Please confirm this is a homely Khanaval (Not Hotels) and accept Terms & Conditions.");
+        return;
+      }
+    }
+
+    setOtpSending(true);
+    try {
+      const res = await apiFetch<{
+        success: boolean;
+        e164: string;
+        maskedPhone: string;
+        channelUsed: "sms" | "whatsapp";
+        fallbackUsed: boolean;
+        fallbackReason?: string | null;
+        resendCooldownSeconds: number;
+      }>("/api/auth/send-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: otpPhoneInput,
+          countryCode,
+          channel: requestedChannel,
+          purpose: mode,
+          role,
+          lang,
+        }),
+      });
+      setSentToDisplay(res.e164 || formatE164Preview());
+      setOtpStep("ENTER_CODE");
+      setOtpCode("");
+      setResendCountdown(res.resendCooldownSeconds || 45);
+      if (res.fallbackUsed && res.fallbackReason) {
+        setChannelNotice(res.fallbackReason);
+      } else {
+        setChannelNotice(
+          res.channelUsed === "whatsapp"
+            ? `6-digit OTP sent to ${res.maskedPhone} on WhatsApp.`
+            : `6-digit OTP sent via SMS to ${res.maskedPhone}.`
+        );
+      }
+    } catch (err: unknown) {
+      const apiErr = err as Error & { retryAfterSeconds?: number };
+      if (typeof apiErr.retryAfterSeconds === "number") {
+        setResendCountdown(apiErr.retryAfterSeconds);
+      }
+      setError(apiErr instanceof Error ? apiErr.message : "Could not send OTP.");
+    } finally {
+      setOtpSending(false);
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const cleanCode = otpCode.replace(/\D/g, "").slice(0, 6);
+    if (cleanCode.length !== 6) {
+      setError("Please enter the 6-digit OTP code.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        success: boolean;
+        isNewUser?: boolean;
+        pendingApproval?: boolean;
+        message?: string;
+        token?: string;
+        user: User;
+      }>("/api/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: otpPhoneInput,
+          countryCode,
+          code: cleanCode,
+          role,
+          mode: forceVerifyMobile ? "VERIFY_MOBILE" : mode,
+          name: name.trim() || undefined,
+          email: email.trim() || undefined,
+          city,
+          dob: role === "CUSTOMER" ? dob : undefined,
+          preferredLang: lang,
+          whatsappOptIn,
+          smsOptIn,
+          preferredNotifyChannel: whatsappOptIn ? "WHATSAPP" : "SMS",
+          businessName: role === "VENDOR" ? businessName.trim() : undefined,
+          area: role === "VENDOR" ? area.trim() : undefined,
+          address: role === "VENDOR" ? address.trim() : undefined,
+          kind: role === "VENDOR" ? kind : undefined,
+          isNotHotelConfirmed,
+          termsAccepted,
+        }),
+      });
+
+      if (res.pendingApproval) {
+        setPendingSuccessMsg(res.message || a.pendingApprovalFallbackMsg);
+        return;
+      }
+
+      if (res.token) {
+        setStoredAuth(res.token, res.user);
+        finishAuth(res.user);
+      }
+    } catch (err: unknown) {
+      const apiErr = err as Error & { code?: string };
+      if (apiErr.code === "SIGNUP_DETAILS_REQUIRED") {
+        setMode("SIGNUP");
+      }
+      setError(apiErr instanceof Error ? apiErr.message : "Could not verify OTP.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -306,9 +506,85 @@ export function AuthPanel({
         </div>
       )}
 
+      {role !== "ADMIN" && !pendingSuccessMsg && (
+        <div className="space-y-2.5 mb-3">
+          {forceVerifyMobile && (
+            <div className="px-3 py-2 rounded-[10px] bg-[#fff7ed] border border-[#f2cca8] text-[#9a4d17] text-[12px] font-semibold">
+              Verify your mobile number via 6-digit OTP to place your order.
+            </div>
+          )}
+          <div className="inline-flex w-full bg-[#f4f6f0] border border-[#e6ebe0] p-1 rounded-[11px] gap-1 text-[12.5px] font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMethod("OTP");
+                setError("");
+              }}
+              className={`flex-1 py-1.5 rounded-[8px] cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                authMethod === "OTP"
+                  ? "bg-white text-[#4f6439] shadow-[0_1px_4px_rgba(32,43,36,0.08)]"
+                  : "text-[#637067] hover:text-[#202b24]"
+              }`}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-3.5 h-3.5"
+                aria-hidden="true"
+              >
+                <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+                <path d="M12 18h.01" />
+              </svg>
+              <span>Mobile OTP</span>
+            </button>
+            {!forceVerifyMobile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMethod("PASSWORD");
+                  setError("");
+                }}
+                className={`flex-1 py-1.5 rounded-[8px] cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                  authMethod === "PASSWORD"
+                    ? "bg-white text-[#4f6439] shadow-[0_1px_4px_rgba(32,43,36,0.08)]"
+                    : "text-[#637067] hover:text-[#202b24]"
+                }`}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-3.5 h-3.5"
+                  aria-hidden="true"
+                >
+                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span>Password</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="mb-3 p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
           {error}
+        </div>
+      )}
+
+      {channelNotice && !error && (
+        <div className="mb-3 p-2.5 rounded-[11px] bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439] text-[12.5px] font-medium">
+          ✓ {channelNotice}
         </div>
       )}
 
@@ -330,7 +606,8 @@ export function AuthPanel({
               onClick={() => {
                 setPendingSuccessMsg("");
                 setMode("LOGIN");
-                setIdentifier(email || phone);
+                setOtpStep("INPUT_PHONE");
+                setIdentifier(email || phone || formatE164Preview());
               }}
               className="flex-1 bg-[#617947] text-white rounded-[11px] px-4 py-2.5 font-bold text-[13px] cursor-pointer"
             >
@@ -347,6 +624,262 @@ export function AuthPanel({
             )}
           </div>
         </div>
+      ) : role !== "ADMIN" && authMethod === "OTP" ? (
+        otpStep === "INPUT_PHONE" ? (
+          <div className="space-y-3">
+            {mode === "SIGNUP" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1">{a.fullNameLabel}</label>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={a.fullNamePlaceholder}
+                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold mb-1">{a.cityLabel}</label>
+                  <select
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white text-[13px]"
+                  >
+                    {cities.map((c) => (
+                      <option key={c.id} value={c.name}>
+                        {tr(c.name)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {mode === "SIGNUP" && role === "VENDOR" && (
+              <div className="space-y-2.5 p-3 rounded-[12px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1">{a.shopNameLabel}</label>
+                    <input
+                      value={businessName}
+                      onChange={(e) => setBusinessName(e.target.value)}
+                      placeholder={a.shopNamePlaceholder}
+                      className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[12px] font-semibold mb-1">{a.areaLabel}</label>
+                    <input
+                      value={area}
+                      onChange={(e) => setArea(e.target.value)}
+                      placeholder={a.areaPlaceholder}
+                      className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[13px] bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1 text-[12px]">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isNotHotelConfirmed}
+                      onChange={(e) => setIsNotHotelConfirmed(e.target.checked)}
+                      className="mt-0.5 accent-[#617947]"
+                    />
+                    <span>
+                      <b>{a.mandatoryBold}</b> {a.notHotelConfirmText}
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => setTermsAccepted(e.target.checked)}
+                      className="mt-0.5 accent-[#617947]"
+                    />
+                    <span>{a.termsConfirmText}</span>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-[12.5px] font-semibold text-[#202b24]">
+                  Mobile Number
+                </label>
+                {otpPhoneInput.trim() && (
+                  <span className="text-[11px] font-medium text-[#617947]">
+                    {formatE164Preview()}
+                  </span>
+                )}
+              </div>
+              <div className="flex rounded-[11px] border border-[#dce2d5] focus-within:border-[#617947] focus-within:ring-2 focus-within:ring-[#617947]/15 bg-white overflow-hidden transition">
+                <select
+                  aria-label="Country code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  className="w-[116px] px-2.5 py-2.5 bg-[#f8faf5] border-r border-[#e5eae0] text-[12.5px] font-semibold text-[#202b24] outline-none shrink-0 cursor-pointer"
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={otpPhoneInput}
+                  onChange={(e) => setOtpPhoneInput(e.target.value)}
+                  placeholder={countryCode === "+91" ? "Enter 10-digit mobile number" : "Enter mobile number"}
+                  className="flex-1 px-3 py-2.5 bg-white text-[13.5px] text-[#202b24] placeholder:text-[#8f9a92] outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="text-[12px] font-semibold text-[#49574e]">
+                  Deliver verification code via
+                </label>
+                <span className="text-[11px] text-[#738078]">
+                  {otpChannel === "whatsapp" ? "SMS fallback active" : "Instant SMS"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#f4f6f0] border border-[#e6ebe0] p-1 rounded-[10px]">
+                <button
+                  type="button"
+                  onClick={() => setOtpChannel("sms")}
+                  className={`py-1.5 px-2.5 rounded-[8px] text-[12.5px] font-semibold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                    otpChannel === "sms"
+                      ? "bg-white text-[#4f6439] shadow-[0_1px_4px_rgba(32,43,36,0.08)]"
+                      : "text-[#637067] hover:text-[#202b24]"
+                  }`}
+                >
+                  <span>SMS</span>
+                  <span className="text-[10.5px] font-normal text-[#738078]">(India default)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOtpChannel("whatsapp")}
+                  className={`py-1.5 px-2.5 rounded-[8px] text-[12.5px] font-semibold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                    otpChannel === "whatsapp"
+                      ? "bg-white text-[#4f6439] shadow-[0_1px_4px_rgba(32,43,36,0.08)]"
+                      : "text-[#637067] hover:text-[#202b24]"
+                  }`}
+                >
+                  <span>WhatsApp</span>
+                  <span className="text-[10.5px] font-normal text-[#738078]">(if supported)</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="px-3 py-2 rounded-[10px] bg-[#f8f9f5] border border-[#e7e9e2] space-y-1 text-[11.5px] text-[#536058]">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={whatsappOptIn}
+                  onChange={(e) => setWhatsappOptIn(e.target.checked)}
+                  className="mt-0.5 accent-[#617947]"
+                />
+                <span>
+                  Send order status, receipts &amp; arrival reminders on <b className="text-[#202b24]">WhatsApp</b> (reply STOP anytime).
+                </span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={smsOptIn}
+                  onChange={(e) => setSmsOptIn(e.target.checked)}
+                  className="accent-[#617947]"
+                />
+                <span>Enable transactional <b className="text-[#202b24]">SMS</b> fallback.</span>
+              </label>
+            </div>
+
+            <button
+              type="button"
+              disabled={otpSending}
+              onClick={() => handleSendOtp(otpChannel)}
+              className="w-full py-2.5 px-4 rounded-[11px] bg-[#617947] hover:bg-[#4f6439] text-white font-semibold text-[13.5px] cursor-pointer disabled:opacity-60 transition shadow-[0_6px_16px_rgba(97,121,71,0.2)]"
+            >
+              {otpSending ? "Sending verification code..." : "Continue with Mobile OTP →"}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleVerifyOtp} className="space-y-3.5">
+            <div className="p-3 rounded-[12px] bg-[#f8f9f5] border border-[#dce4d0] flex items-center justify-between gap-2 text-[12.5px]">
+              <span>
+                Code sent to <b>{sentToDisplay || formatE164Preview()}</b>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setOtpStep("INPUT_PHONE");
+                  setOtpCode("");
+                  setError("");
+                  setChannelNotice("");
+                }}
+                className="text-[#617947] font-bold underline cursor-pointer shrink-0"
+              >
+                Change number
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-semibold mb-1.5">
+                Enter 6-Digit Verification Code
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="• • • • • •"
+                className="w-full p-3 border-2 border-[#c6d3b6] focus:border-[#617947] rounded-[12px] text-center text-[22px] tracking-[0.45em] font-bold outline-none bg-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading || otpCode.length !== 6}
+              className="w-full py-3 px-4 rounded-[11px] bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14px] cursor-pointer disabled:opacity-60 transition"
+            >
+              {loading ? "Verifying OTP..." : "Verify & Continue →"}
+            </button>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] pt-1">
+              <button
+                type="button"
+                disabled={resendCountdown > 0 || otpSending}
+                onClick={() => handleSendOtp(otpChannel)}
+                className="font-semibold text-[#617947] disabled:text-[#8b968e] cursor-pointer disabled:cursor-not-allowed"
+              >
+                {resendCountdown > 0
+                  ? `Resend OTP in ${resendCountdown}s`
+                  : otpSending
+                  ? "Resending..."
+                  : "↻ Resend OTP"}
+              </button>
+              {otpChannel !== "sms" && (
+                <button
+                  type="button"
+                  disabled={resendCountdown > 0 || otpSending}
+                  onClick={() => {
+                    setOtpChannel("sms");
+                    handleSendOtp("sms");
+                  }}
+                  className="font-semibold text-[#4f6439] underline cursor-pointer disabled:opacity-50"
+                >
+                  Send via SMS instead
+                </button>
+              )}
+            </div>
+          </form>
+        )
       ) : mode === "LOGIN" ? (
         <form onSubmit={handlePasswordLogin} className="space-y-3">
           <div>
@@ -590,6 +1123,8 @@ interface LoginModalProps {
   defaultMode?: AuthMode;
   lockRole?: boolean;
   allowedRoles?: AuthRole[];
+  initialPhone?: string;
+  forceVerifyMobile?: boolean;
   onClose: () => void;
   onVerified: (user: User) => void;
 }
@@ -601,6 +1136,8 @@ export default function LoginModal({
   defaultMode = "LOGIN",
   lockRole = false,
   allowedRoles,
+  initialPhone,
+  forceVerifyMobile = false,
   onClose,
   onVerified,
 }: LoginModalProps) {
@@ -619,6 +1156,8 @@ export default function LoginModal({
         defaultMode={defaultMode}
         lockRole={lockRole}
         allowedRoles={allowedRoles}
+        initialPhone={initialPhone}
+        forceVerifyMobile={forceVerifyMobile}
         onClose={onClose}
         onVerified={onVerified}
       />

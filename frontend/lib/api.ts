@@ -49,7 +49,17 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const err = new Error(data.error || `Request failed (${res.status})`) as Error & {
+      code?: string;
+      status?: number;
+      retryAfterSeconds?: number;
+    };
+    err.code = data.code;
+    err.status = res.status;
+    if (typeof data.retryAfterSeconds === "number") {
+      err.retryAfterSeconds = data.retryAfterSeconds;
+    }
+    throw err;
   }
   return data as T;
 }

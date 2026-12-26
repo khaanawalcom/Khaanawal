@@ -10,7 +10,11 @@ interface VendorOrderDetailsSectionProps {
   orders: Order[];
   v: VendorTranslationStrings;
   readOnly?: boolean;
-  onOrderDecision: (orderId: string, decision: "ACCEPT" | "REJECT") => Promise<void>;
+  onOrderDecision: (
+    orderId: string,
+    decision: "ACCEPT" | "REJECT",
+    rejectionReason?: string
+  ) => Promise<void>;
   onOrderStage: (orderId: string, stage: "PREPARING" | "READY" | "SERVED") => Promise<void>;
 }
 
@@ -86,13 +90,14 @@ export default function VendorOrderDetailsSection({
   onChangeFilter: (next: OrderFilterTab) => void;
 }) {
   const [orderSearch, setOrderSearch] = useState("");
+  const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   const pendingOrders = orders.filter((o) => o.status === "PENDING_VENDOR");
   const activePaidOrders = orders.filter((o) =>
     ["ACCEPTED", "PAID", "PREPARING", "READY"].includes(o.status)
   );
   const servedOrders = orders.filter((o) => o.status === "SERVED");
-  const closedOrders = orders.filter((o) => ["REJECTED", "EXPIRED"].includes(o.status));
+  const closedOrders = orders.filter((o) => ["REJECTED", "EXPIRED", "CANCELLED"].includes(o.status));
 
   function translateStage(stage: "PREPARING" | "READY" | "SERVED"): string {
     if (stage === "PREPARING") return v.stagePreparing;
@@ -109,7 +114,7 @@ export default function VendorOrderDetailsSection({
       return false;
     }
     if (orderFilter === "SERVED" && o.status !== "SERVED") return false;
-    if (orderFilter === "CLOSED" && !["REJECTED", "EXPIRED"].includes(o.status)) return false;
+    if (orderFilter === "CLOSED" && !["REJECTED", "EXPIRED", "CANCELLED"].includes(o.status)) return false;
 
     const q = orderSearch.trim().toLowerCase();
     if (!q) return true;
@@ -290,22 +295,39 @@ export default function VendorOrderDetailsSection({
                   </div>
                 )}
 
+                {(order.rejectionReason || order.cancelReason) && (
+                  <div className="text-[12px] text-[#a73c31] bg-[#fdf2f0] border border-[#e7b9b2] rounded-[9px] px-3 py-1.5">
+                    <b>{order.status === "CANCELLED" ? "Cancel reason:" : "Rejection reason:"}</b>{" "}
+                    {order.cancelReason || order.rejectionReason}
+                  </div>
+                )}
+
                 {!readOnly && isPending && (
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onOrderDecision(order.id, "ACCEPT")}
-                      className="flex-1 bg-[#617947] text-white py-2 rounded-[10px] font-bold text-[12.5px] cursor-pointer hover:bg-[#4f6439]"
-                    >
-                      {v.acceptRequest}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOrderDecision(order.id, "REJECT")}
-                      className="px-4 py-2 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[12.5px] cursor-pointer"
-                    >
-                      {v.reject}
-                    </button>
+                  <div className="space-y-2 pt-1">
+                    <input
+                      value={rejectReasons[order.id] || ""}
+                      onChange={(e) =>
+                        setRejectReasons((prev) => ({ ...prev, [order.id]: e.target.value }))
+                      }
+                      placeholder="Optional rejection reason (sent to customer)"
+                      className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-white"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOrderDecision(order.id, "ACCEPT")}
+                        className="flex-1 bg-[#617947] text-white py-2 rounded-[10px] font-bold text-[12.5px] cursor-pointer hover:bg-[#4f6439]"
+                      >
+                        {v.acceptRequest}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOrderDecision(order.id, "REJECT", rejectReasons[order.id])}
+                        className="px-4 py-2 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[12.5px] cursor-pointer"
+                      >
+                        {v.reject}
+                      </button>
+                    </div>
                   </div>
                 )}
 

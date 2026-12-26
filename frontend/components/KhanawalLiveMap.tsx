@@ -10,6 +10,7 @@ interface KhanawalLiveMapProps {
   centerLat: number;
   centerLng: number;
   radiusKm: number;
+  fallbackApplied?: boolean;
   isLiveGps: boolean;
   isPinnedLocation: boolean;
   locationLabel: string;
@@ -79,6 +80,7 @@ export default function KhanawalLiveMap({
   centerLat,
   centerLng,
   radiusKm,
+  fallbackApplied = false,
   isLiveGps,
   isPinnedLocation,
   locationLabel,
@@ -206,7 +208,13 @@ export default function KhanawalLiveMap({
     if (!focusRequest?.id) return;
     clearRoute();
     setSelectedKitchenId(focusRequest.id);
-  }, [focusRequest, clearRoute]);
+    const target = khanawals.find((k) => k.id === focusRequest.id);
+    if (target && mapRef.current && Number.isFinite(target.lat) && Number.isFinite(target.lng)) {
+      mapRef.current.setView([target.lat, target.lng], Math.max(mapRef.current.getZoom(), 14), {
+        animate: true,
+      });
+    }
+  }, [focusRequest, khanawals, clearRoute]);
 
   const dirActionRef = useRef(handleShowDirections);
   useEffect(() => {
@@ -300,9 +308,10 @@ export default function KhanawalLiveMap({
     };
   }, [clearRoute, closePopup]);
 
-  // Sync center coordinates & radius circle smoothly
+  // Sync center coordinates & radius circle smoothly (and fit nearest fallback pins when 0 are inside radius)
   useEffect(() => {
     const map = mapRef.current;
+    const L = leafletRef.current;
     if (!map) return;
 
     closePopup();
@@ -311,7 +320,21 @@ export default function KhanawalLiveMap({
     if (circleRef.current) {
       circleRef.current.setLatLng([centerLat, centerLng]);
       circleRef.current.setRadius(radiusKm * 1000);
-      map.fitBounds(circleRef.current.getBounds(), { padding: [28, 28], animate: true });
+      if (fallbackApplied && L && khanawals.length > 0 && !selectedKitchenId) {
+        const pts: [number, number][] = [
+          [centerLat, centerLng],
+          ...khanawals
+            .filter((k) => Number.isFinite(k.lat) && Number.isFinite(k.lng))
+            .map((k): [number, number] => [k.lat, k.lng]),
+        ];
+        if (pts.length > 1) {
+          map.fitBounds(L.latLngBounds(pts), { padding: [44, 44], maxZoom: 13, animate: true });
+        } else {
+          map.fitBounds(circleRef.current.getBounds(), { padding: [28, 28], animate: true });
+        }
+      } else if (!selectedKitchenId) {
+        map.fitBounds(circleRef.current.getBounds(), { padding: [28, 28], animate: true });
+      }
     } else {
       map.setView([centerLat, centerLng], radiusKm <= 3 ? 13 : radiusKm <= 5 ? 12 : 11);
     }
@@ -319,9 +342,9 @@ export default function KhanawalLiveMap({
     if (userMarkerRef.current) {
       userMarkerRef.current.setLatLng([centerLat, centerLng]);
     }
-  }, [centerLat, centerLng, radiusKm, clearRoute, closePopup]);
+  }, [centerLat, centerLng, radiusKm, fallbackApplied, khanawals.length, selectedKitchenId, clearRoute, closePopup]);
 
-  // Sync kitchen pins & hover highlight
+  // Sync kitchen pins & hover highlight (with tiny spiral anti-stack offset if two share exact coords)
   useEffect(() => {
     const map = mapRef.current;
     const L = leafletRef.current;
@@ -337,7 +360,17 @@ export default function KhanawalLiveMap({
       }
     }
 
+    const coordSeen = new Map<string, number>();
+
     for (const k of khanawals) {
+      const coordKey = `${Number(k.lat).toFixed(4)},${Number(k.lng).toFixed(4)}`;
+      const dupIdx = coordSeen.get(coordKey) || 0;
+      coordSeen.set(coordKey, dupIdx + 1);
+      const angle = dupIdx * 2.1;
+      const offsetRadius = dupIdx === 0 ? 0 : 0.00045 * (1 + Math.floor(dupIdx / 4) * 0.6);
+      const pinLat = k.lat + offsetRadius * Math.sin(angle);
+      const pinLng = k.lng + offsetRadius * Math.cos(angle);
+
       const isHighlighted = hoveredId === k.id || selectedKitchenId === k.id;
       const el = createPinElement(k, isHighlighted);
       const icon = L.divIcon({
@@ -349,11 +382,11 @@ export default function KhanawalLiveMap({
 
       const currentMarker = existing.get(k.id);
       if (currentMarker) {
-        currentMarker.setLatLng([k.lat, k.lng]);
+        currentMarker.setLatLng([pinLat, pinLng]);
         currentMarker.setIcon(icon);
         currentMarker.setZIndexOffset(isHighlighted ? 1000 : 100);
       } else {
-        const marker = L.marker([k.lat, k.lng], {
+        const marker = L.marker([pinLat, pinLng], {
           icon,
           zIndexOffset: isHighlighted ? 1000 : 100,
         }).addTo(map);
@@ -474,7 +507,7 @@ export default function KhanawalLiveMap({
     const dirBtn = document.createElement("button");
     dirBtn.type = "button";
     dirBtn.disabled = routeLoading;
-    dirBtn.textContent = routeLoading ? "Routing..." : "🧭 Direction";
+    dirBtn.textContent = routeLoading ? "Routing..." : "Directions";
     dirBtn.style.flex = "1";
     dirBtn.style.padding = "7px 10px";
     dirBtn.style.borderRadius = "9999px";
@@ -525,8 +558,8 @@ export default function KhanawalLiveMap({
 
       (
         [
-          { key: "driving", label: "🚗 Drive" },
-          { key: "foot", label: "🚶 Walk" },
+          { key: "driving", label: "Drive" },
+          { key: "foot", label: "Walk" },
         ] as const
       ).forEach((m) => {
         const b = document.createElement("button");

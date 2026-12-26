@@ -140,6 +140,8 @@ export default function VendorDashboardPage() {
   const [editAdSubtext, setEditAdSubtext] = useState("");
   const [editAdPlanType, setEditAdPlanType] = useState("FEATURED_DISH");
   const [vendorTab, setVendorTab] = useState<"orders" | "profile" | "menu" | "ads" | "reviews">("orders");
+  const [orderRejectReasons, setOrderRejectReasons] = useState<Record<string, string>>({});
+  const [savingNotifyPrefs, setSavingNotifyPrefs] = useState(false);
 
   const [toast, setToast] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -319,13 +321,43 @@ export default function VendorDashboardPage() {
     });
   }
 
-  async function handleOrderDecision(orderId: string, decision: "ACCEPT" | "REJECT") {
+  async function handleOrderDecision(
+    orderId: string,
+    decision: "ACCEPT" | "REJECT",
+    rejectionReason?: string
+  ) {
     await apiFetch(`/api/vendor/orders/${orderId}/decision`, {
       method: "POST",
-      body: JSON.stringify({ decision }),
+      body: JSON.stringify({
+        decision,
+        ...(rejectionReason ? { rejectionReason } : {}),
+      }),
     });
     setToast(decision === "ACCEPT" ? v.toastAccepted : v.toastRejected);
     await loadDashboard(false);
+  }
+
+  async function updateVendorNotifyPrefs(patch: {
+    notifyOnNewOrder?: boolean;
+    notifyOnPayment?: boolean;
+    notifyChannel?: string;
+    whatsappOptIn?: boolean;
+  }) {
+    if (!activeKhanawal) return;
+    setSavingNotifyPrefs(true);
+    try {
+      const res = await apiFetch<{ khanawal: Khanawal }>(
+        `/api/vendor/notification-preferences/${activeKhanawal.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(patch),
+        }
+      );
+      setActiveKhanawal(res.khanawal);
+      setToast("Vendor notification preferences saved.");
+    } finally {
+      setSavingNotifyPrefs(false);
+    }
   }
 
   async function handleOrderStage(orderId: string, stage: "PREPARING" | "READY" | "SERVED") {
@@ -1024,6 +1056,60 @@ export default function VendorDashboardPage() {
                         </button>
                       )}
                     </div>
+                    {/* Vendor WhatsApp / SMS Notification Preferences */}
+                    <div className="p-3 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-2 text-[11.5px]">
+                      <div className="font-bold text-[#4f6439] uppercase text-[10.5px] tracking-wider">
+                        Order Notifications
+                      </div>
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span>New order alert</span>
+                        <input
+                          type="checkbox"
+                          disabled={savingNotifyPrefs || isAdminPreview}
+                          checked={activeKhanawal.notifyOnNewOrder !== false}
+                          onChange={(e) =>
+                            updateVendorNotifyPrefs({ notifyOnNewOrder: e.target.checked })
+                          }
+                          className="accent-[#617947]"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span>Payment confirmed</span>
+                        <input
+                          type="checkbox"
+                          disabled={savingNotifyPrefs || isAdminPreview}
+                          checked={activeKhanawal.notifyOnPayment !== false}
+                          onChange={(e) =>
+                            updateVendorNotifyPrefs({ notifyOnPayment: e.target.checked })
+                          }
+                          className="accent-[#617947]"
+                        />
+                      </label>
+                      <label className="flex items-center justify-between gap-2 cursor-pointer">
+                        <span>WhatsApp active</span>
+                        <input
+                          type="checkbox"
+                          disabled={savingNotifyPrefs || isAdminPreview}
+                          checked={activeKhanawal.whatsappOptIn !== false}
+                          onChange={(e) =>
+                            updateVendorNotifyPrefs({ whatsappOptIn: e.target.checked })
+                          }
+                          className="accent-[#617947]"
+                        />
+                      </label>
+                      <select
+                        disabled={savingNotifyPrefs || isAdminPreview}
+                        value={activeKhanawal.notifyChannel || "WHATSAPP"}
+                        onChange={(e) =>
+                          updateVendorNotifyPrefs({ notifyChannel: e.target.value })
+                        }
+                        className="w-full p-1.5 rounded-[8px] border border-[#dce4d0] bg-white text-[11.5px] font-semibold"
+                      >
+                        <option value="WHATSAPP">WhatsApp (+ SMS fallback)</option>
+                        <option value="SMS">SMS Only</option>
+                        <option value="BOTH">WhatsApp &amp; SMS</option>
+                      </select>
+                    </div>
                   </aside>
 
                   <div className="min-w-0 space-y-6 lg:h-[calc(100vh-180px)] lg:min-h-[520px] lg:overflow-y-auto lg:pr-1.5">
@@ -1097,21 +1183,40 @@ export default function VendorDashboardPage() {
                             </div>
 
                             {!isAdminPreview && (
-                              <div className="flex gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOrderDecision(order.id, "ACCEPT")}
-                                  className="flex-1 bg-[#617947] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
-                                >
-                                  {v.acceptRequest}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOrderDecision(order.id, "REJECT")}
-                                  className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
-                                >
-                                  {v.reject}
-                                </button>
+                              <div className="space-y-2">
+                                <input
+                                  value={orderRejectReasons[order.id] || ""}
+                                  onChange={(e) =>
+                                    setOrderRejectReasons((prev) => ({
+                                      ...prev,
+                                      [order.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Optional reason if rejecting (sent via WhatsApp/SMS)"
+                                  className="w-full p-2 border border-[#dce4d0] rounded-[9px] text-[12px] bg-white"
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOrderDecision(order.id, "ACCEPT")}
+                                    className="flex-1 bg-[#617947] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                  >
+                                    {v.acceptRequest}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleOrderDecision(
+                                        order.id,
+                                        "REJECT",
+                                        orderRejectReasons[order.id]
+                                      )
+                                    }
+                                    className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                  >
+                                    {v.reject}
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>

@@ -55,6 +55,66 @@ const EMPTY_SLIDE_FORM: SlideFormState = {
   translations: { mr: { ...EMPTY_LANG_COPY }, hi: { ...EMPTY_LANG_COPY } },
 };
 
+interface NotificationConfigItem {
+  id: string;
+  eventType: string;
+  enabled: boolean;
+  allowWhatsapp: boolean;
+  allowSmsFallback: boolean;
+  whatsappContentSid?: string | null;
+  dltTemplateId?: string | null;
+  smsBodyTemplate: string;
+}
+
+interface NotificationLogItem {
+  id: string;
+  jobId?: string | null;
+  orderId?: string | null;
+  twilioMessageSid?: string | null;
+  eventType: string;
+  channel: string;
+  recipientMasked: string;
+  templateKey?: string | null;
+  status: string;
+  errorCode?: string | null;
+  errorMessage?: string | null;
+  createdAt: string;
+}
+
+interface NotificationJobItem {
+  id: string;
+  idempotencyKey: string;
+  orderId?: string | null;
+  eventType: string;
+  channel: string;
+  status: string;
+  attempts: number;
+  lastError?: string | null;
+  scheduledFor: string;
+}
+
+interface AdminNotificationsPayload {
+  metrics: {
+    verifyConfigured: boolean;
+    whatsappConfigured: boolean;
+    smsConfigured: boolean;
+    totalOtpSends: number;
+    totalOtpVerified: number;
+    totalOtpAttemptsFailed: number;
+    lockedOtpCount: number;
+    ordersTotal: number;
+    ordersCancelled: number;
+    jobsSent: number;
+    jobsPending: number;
+    jobsFailed: number;
+    logsDelivered: number;
+    logsFailed: number;
+  };
+  configs: NotificationConfigItem[];
+  logs: NotificationLogItem[];
+  jobs: NotificationJobItem[];
+}
+
 interface AuditEntry {
   id: string;
   actorRole: string;
@@ -96,7 +156,10 @@ export default function AdminDashboardPage() {
   const [toast, setToast] = useState("");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
-  const [adminTab, setAdminTab] = useState<"applications" | "orders" | "cities" | "carousel" | "reviews" | "audit">("applications");
+  const [adminTab, setAdminTab] = useState<"applications" | "orders" | "cities" | "carousel" | "reviews" | "notifications" | "audit">("applications");
+  const [notifyData, setNotifyData] = useState<AdminNotificationsPayload | null>(null);
+  const [configDrafts, setConfigDrafts] = useState<Record<string, NotificationConfigItem>>({});
+  const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
   const [vendorFilter, setVendorFilter] = useState<"ALL" | "PAYMENT_PENDING" | "FEE_PAID" | "PENDING_REVIEW" | "LIVE" | "CLOSED">("ALL");
   const [adminOrderFilter, setAdminOrderFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
   const [vendorCardTabs, setVendorCardTabs] = useState<Record<string, "payment" | "documents" | "other">>({});
@@ -139,8 +202,17 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== "ADMIN") return;
     setLoadError("");
     try {
-      const res = await apiFetch<AdminOverview>("/api/admin/overview");
+      const [res, notifyRes] = await Promise.all([
+        apiFetch<AdminOverview>("/api/admin/overview"),
+        apiFetch<AdminNotificationsPayload>("/api/notifications/admin").catch(() => null),
+      ]);
       setData(res);
+      if (notifyRes) {
+        setNotifyData(notifyRes);
+        const draftMap: Record<string, NotificationConfigItem> = {};
+        for (const c of notifyRes.configs) draftMap[c.eventType] = c;
+        setConfigDrafts(draftMap);
+      }
     } catch (err: unknown) {
       setLoadError(
         err instanceof Error ? err.message : "Could not load Admin overview."
@@ -149,6 +221,37 @@ export default function AdminDashboardPage() {
       setLoading(false);
     }
   }, [user]);
+
+  async function saveNotificationConfig(eventType: string) {
+    const draft = configDrafts[eventType];
+    if (!draft) return;
+    setSavingConfigKey(eventType);
+    try {
+      await apiFetch(`/api/notifications/admin/config/${eventType}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          enabled: draft.enabled,
+          allowWhatsapp: draft.allowWhatsapp,
+          allowSmsFallback: draft.allowSmsFallback,
+          whatsappContentSid: draft.whatsappContentSid || "",
+          dltTemplateId: draft.dltTemplateId || "",
+          smsBodyTemplate: draft.smsBodyTemplate,
+        }),
+      });
+      setToast(`Saved notification template & channels for ${eventType}.`);
+      await loadOverview();
+    } finally {
+      setSavingConfigKey(null);
+    }
+  }
+
+  async function handleProcessQueueNow() {
+    const res = await apiFetch<{ processed: number }>("/api/notifications/admin/process-queue", {
+      method: "POST",
+    });
+    setToast(`Processed ${res.processed} queued notification job(s).`);
+    await loadOverview();
+  }
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
@@ -913,6 +1016,15 @@ export default function AdminDashboardPage() {
                           label: "Reviews & Videos",
                           count: data.reviews.length,
                           alertCount: 0,
+                        },
+                        {
+                          id: "notifications",
+                          icon: "🔔",
+                          label: "Notifications & OTP",
+                          count: notifyData ? notifyData.logs.length : 0,
+                          alertCount: notifyData
+                            ? notifyData.metrics.logsFailed + notifyData.metrics.jobsFailed
+                            : 0,
                         },
                         {
                           id: "audit",
@@ -1996,6 +2108,237 @@ export default function AdminDashboardPage() {
                       </div>
                     ))}
                   </div>
+                </section>
+              )}
+
+              {adminTab === "notifications" && (
+                <section className="space-y-5">
+                  {/* Metrics & Provider Status (Zero OTP exposure) */}
+                  <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="font-playfair font-bold text-[22px] m-0">
+                          Notifications &amp; Verification Overview
+                        </h2>
+                        <p className="text-[12.5px] text-[#738078] m-0 mt-0.5">
+                          Monitor verification metrics, WhatsApp/SMS delivery logs, failures &amp; DLT templates.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleProcessQueueNow}
+                        className="px-4 py-2 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[12px] cursor-pointer"
+                      >
+                        ↻ Process Pending Queue
+                      </button>
+                    </div>
+
+                    {notifyData ? (
+                      <>
+                        <div className="flex flex-wrap gap-2 text-[11.5px] font-bold">
+                          <span className={`px-3 py-1 rounded-full border ${notifyData.metrics.verifyConfigured ? "bg-[#edf1e6] border-[#c6d3b6] text-[#4f6439]" : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"}`}>
+                            Verify OTP: {notifyData.metrics.verifyConfigured ? "Configured ✓" : "Env Missing"}
+                          </span>
+                          <span className={`px-3 py-1 rounded-full border ${notifyData.metrics.whatsappConfigured ? "bg-[#edf1e6] border-[#c6d3b6] text-[#4f6439]" : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"}`}>
+                            WhatsApp Sender: {notifyData.metrics.whatsappConfigured ? "Configured ✓" : "Env Missing"}
+                          </span>
+                          <span className={`px-3 py-1 rounded-full border ${notifyData.metrics.smsConfigured ? "bg-[#edf1e6] border-[#c6d3b6] text-[#4f6439]" : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"}`}>
+                            SMS Sender: {notifyData.metrics.smsConfigured ? "Configured ✓" : "Env Missing"}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <div className="p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                            <div className="text-[11px] font-bold uppercase text-[#738078]">OTP Sends / Verified</div>
+                            <div className="font-playfair font-bold text-[22px] text-[#617947]">
+                              {notifyData.metrics.totalOtpSends} / {notifyData.metrics.totalOtpVerified}
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                            <div className="text-[11px] font-bold uppercase text-[#738078]">OTP Failures / Locked</div>
+                            <div className="font-playfair font-bold text-[22px] text-[#9a4d17]">
+                              {notifyData.metrics.totalOtpAttemptsFailed} / {notifyData.metrics.lockedOtpCount}
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                            <div className="text-[11px] font-bold uppercase text-[#738078]">Orders / Cancelled</div>
+                            <div className="font-playfair font-bold text-[22px] text-[#202b24]">
+                              {notifyData.metrics.ordersTotal} / {notifyData.metrics.ordersCancelled}
+                            </div>
+                          </div>
+                          <div className="p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2]">
+                            <div className="text-[11px] font-bold uppercase text-[#738078]">Delivered / Failed Logs</div>
+                            <div className="font-playfair font-bold text-[22px] text-[#617947]">
+                              {notifyData.metrics.logsDelivered} / <span className="text-[#b9493f]">{notifyData.metrics.logsFailed + notifyData.metrics.jobsFailed}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-[13px] text-[#738078]">Loading notification metrics...</div>
+                    )}
+                  </div>
+
+                  {/* Templates & Enabled Channels Config */}
+                  {notifyData && (
+                    <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
+                      <h3 className="font-playfair font-bold text-[20px] m-0">
+                        Event Templates &amp; Enabled Channels
+                      </h3>
+                      <div className="space-y-3">
+                        {notifyData.configs.map((cfg) => {
+                          const draft = configDrafts[cfg.eventType] || cfg;
+                          return (
+                            <div
+                              key={cfg.eventType}
+                              className="p-3.5 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-2.5 text-[12.5px]"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <b className="text-[13px] text-[#202b24]">{cfg.eventType}</b>
+                                <div className="flex flex-wrap items-center gap-3">
+                                  <label className="inline-flex items-center gap-1 cursor-pointer font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      checked={draft.enabled}
+                                      onChange={(e) =>
+                                        setConfigDrafts((p) => ({
+                                          ...p,
+                                          [cfg.eventType]: { ...draft, enabled: e.target.checked },
+                                        }))
+                                      }
+                                      className="accent-[#617947]"
+                                    />
+                                    Enabled
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 cursor-pointer font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      checked={draft.allowWhatsapp}
+                                      onChange={(e) =>
+                                        setConfigDrafts((p) => ({
+                                          ...p,
+                                          [cfg.eventType]: { ...draft, allowWhatsapp: e.target.checked },
+                                        }))
+                                      }
+                                      className="accent-[#617947]"
+                                    />
+                                    WhatsApp
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 cursor-pointer font-semibold">
+                                    <input
+                                      type="checkbox"
+                                      checked={draft.allowSmsFallback}
+                                      onChange={(e) =>
+                                        setConfigDrafts((p) => ({
+                                          ...p,
+                                          [cfg.eventType]: { ...draft, allowSmsFallback: e.target.checked },
+                                        }))
+                                      }
+                                      className="accent-[#617947]"
+                                    />
+                                    SMS Fallback
+                                  </label>
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input
+                                  value={draft.whatsappContentSid || ""}
+                                  onChange={(e) =>
+                                    setConfigDrafts((p) => ({
+                                      ...p,
+                                      [cfg.eventType]: { ...draft, whatsappContentSid: e.target.value },
+                                    }))
+                                  }
+                                  placeholder="Twilio WhatsApp ContentSid (HX...)"
+                                  className="p-2 border border-[#e7e9e2] rounded-[9px] bg-white text-[12px]"
+                                />
+                                <input
+                                  value={draft.dltTemplateId || ""}
+                                  onChange={(e) =>
+                                    setConfigDrafts((p) => ({
+                                      ...p,
+                                      [cfg.eventType]: { ...draft, dltTemplateId: e.target.value },
+                                    }))
+                                  }
+                                  placeholder="Indian DLT Template ID"
+                                  className="p-2 border border-[#e7e9e2] rounded-[9px] bg-white text-[12px]"
+                                />
+                              </div>
+
+                              <div className="flex flex-wrap gap-2 items-center">
+                                <input
+                                  value={draft.smsBodyTemplate}
+                                  onChange={(e) =>
+                                    setConfigDrafts((p) => ({
+                                      ...p,
+                                      [cfg.eventType]: { ...draft, smsBodyTemplate: e.target.value },
+                                    }))
+                                  }
+                                  className="flex-1 min-w-[240px] p-2 border border-[#e7e9e2] rounded-[9px] bg-white text-[12px]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingConfigKey === cfg.eventType}
+                                  onClick={() => saveNotificationConfig(cfg.eventType)}
+                                  className="px-3.5 py-2 rounded-[9px] bg-[#617947] text-white font-bold text-[12px] cursor-pointer disabled:opacity-60"
+                                >
+                                  {savingConfigKey === cfg.eventType ? "Saving..." : "Save Template"}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Delivery Logs & Failed Jobs */}
+                  {notifyData && (
+                    <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
+                      <h3 className="font-playfair font-bold text-[20px] m-0">
+                        Delivery Logs &amp; Failed Messages ({notifyData.logs.length})
+                      </h3>
+                      {notifyData.logs.length === 0 && notifyData.jobs.length === 0 ? (
+                        <p className="text-[13px] text-[#738078]">No notifications dispatched yet.</p>
+                      ) : (
+                        <div className="space-y-2 max-h-[380px] overflow-auto">
+                          {notifyData.jobs
+                            .filter((j) => j.status === "FAILED" || j.status === "PENDING")
+                            .map((j) => (
+                              <div
+                                key={j.id}
+                                className="p-2.5 rounded-[10px] border border-[#f2cca8] bg-[#fff7ed] text-[12px] flex flex-wrap justify-between gap-2"
+                              >
+                                <span>
+                                  <b>JOB · {j.eventType}</b> ({j.channel}) · Status: <b>{j.status}</b> (attempts: {j.attempts})
+                                  {j.lastError ? ` · ${j.lastError}` : ""}
+                                </span>
+                                <span className="text-[#738078]">{new Date(j.scheduledFor).toLocaleString()}</span>
+                              </div>
+                            ))}
+                          {notifyData.logs.map((l) => (
+                            <div
+                              key={l.id}
+                              className={`p-2.5 rounded-[10px] border text-[12px] flex flex-wrap justify-between gap-2 ${
+                                ["failed", "undelivered"].includes(l.status)
+                                  ? "border-[#e7b9b2] bg-[#fdf2f0]"
+                                  : "border-[#e7e9e2] bg-[#fbfcf9]"
+                              }`}
+                            >
+                              <span>
+                                <b>{l.eventType}</b> · {l.channel} · {l.recipientMasked} ·{" "}
+                                <b className="uppercase">{l.status}</b>
+                                {l.twilioMessageSid ? ` (${l.twilioMessageSid})` : ""}
+                                {l.errorMessage ? ` · ${l.errorCode || ""} ${l.errorMessage}` : ""}
+                              </span>
+                              <span className="text-[#738078]">{new Date(l.createdAt).toLocaleString()}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </section>
               )}
                 </div>

@@ -7,6 +7,11 @@ export interface User {
   city?: string | null;
   role: string;
   preferredLang: string;
+  phoneVerified?: boolean;
+  phoneVerifiedAt?: string | null;
+  whatsappOptIn?: boolean;
+  smsOptIn?: boolean;
+  preferredNotifyChannel?: string;
 }
 
 export interface MenuItem {
@@ -82,6 +87,10 @@ export interface Khanawal {
   renewalDate?: string | null;
   adminTagsJson: string;
   isCallOrderEnabled: boolean;
+  notifyOnNewOrder?: boolean;
+  notifyOnPayment?: boolean;
+  notifyChannel?: string;
+  whatsappOptIn?: boolean;
   emojiCounts?: { BAD: number; GOOD: number; VERY_GOOD: number };
   starCounts?: Record<string, number>;
   menuItems: MenuItem[];
@@ -109,16 +118,20 @@ export interface Order {
   status: string;
   arrivalWindow: string;
   customizationNote?: string | null;
+  rejectionReason?: string | null;
+  cancelReason?: string | null;
   orderChannel: string;
   totalAmount: number;
   paymentStatus: string;
   paymentRef?: string | null;
   expiresAt?: string | null;
+  arrivalTargetAt?: string | null;
   acceptedAt?: string | null;
   paidAt?: string | null;
   preparedAt?: string | null;
   readyAt?: string | null;
   servedAt?: string | null;
+  cancelledAt?: string | null;
   createdAt: string;
   items: OrderItem[];
   customer?: { name?: string | null; phone: string; email?: string | null };

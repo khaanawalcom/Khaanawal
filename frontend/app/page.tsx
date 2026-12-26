@@ -29,13 +29,14 @@ export default function HomePage() {
   const [mealFilter, setMealFilter] = useState<"all" | "veg" | "nonveg">("all");
   const [city, setCity] = useState("Pune");
   const [searchQuery, setSearchQuery] = useState("");
-  const [radiusKm, setRadiusKm] = useState(5);
+  const [radiusKm, setRadiusKm] = useState(10);
   const [sortBy, setSortBy] = useState("recommended");
   const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locationMode, setLocationMode] = useState<"city" | "gps" | "pin">("city");
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsDisplayLabel, setGpsDisplayLabel] = useState<string | null>(null);
+  const [gpsAccuracyNote, setGpsAccuracyNote] = useState<string | null>(null);
   const { cities, setCities } = useCities();
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>({
     lat: FALLBACK_CITIES[0].lat,
@@ -198,6 +199,7 @@ export default function HomePage() {
       shouldScrollOnGpsRef.current = false;
       setLocatingGps(false);
       setGpsDisplayLabel(null);
+      setGpsAccuracyNote(null);
       setSearchQuery("");
       setDebouncedQuery("");
       setUserCoords(null);
@@ -233,6 +235,7 @@ export default function HomePage() {
     lastGpsRef.current = { lat, lng };
     setLocatingGps(false);
     setGpsDisplayLabel(null);
+    setGpsAccuracyNote(null);
     setSearchQuery("");
     setDebouncedQuery("");
     setLocationMode("pin");
@@ -250,7 +253,7 @@ export default function HomePage() {
   }
 
   const applyResolvedCoordinates = useCallback(
-    async (lat: number, lng: number, shouldScroll: boolean) => {
+    async (lat: number, lng: number, shouldScroll: boolean, accuracyMeters?: number) => {
       if (manualLocationLockRef.current) return;
       const next = {
         lat: Number(lat.toFixed(6)),
@@ -261,6 +264,13 @@ export default function HomePage() {
       setUserCoords(next);
       setMapCenter(next);
       setLocatingGps(false);
+      if (typeof accuracyMeters === "number" && accuracyMeters > 5000) {
+        setGpsAccuracyNote(
+          `Approximate network location (±${Math.round(accuracyMeters / 1000)} km). Click map or search your area for exact distance.`
+        );
+      } else {
+        setGpsAccuracyNote(null);
+      }
 
       if (shouldScroll) {
         shouldScrollOnGpsRef.current = false;
@@ -358,7 +368,12 @@ export default function HomePage() {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             if (!cancelled && !manualLocationLockRef.current) {
-              applyResolvedCoordinates(pos.coords.latitude, pos.coords.longitude, false);
+              applyResolvedCoordinates(
+                pos.coords.latitude,
+                pos.coords.longitude,
+                false,
+                pos.coords.accuracy
+              );
             }
           },
           () => {
@@ -404,7 +419,12 @@ export default function HomePage() {
             lng: Number(watchPos.coords.longitude.toFixed(6)),
           };
           if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
-            applyResolvedCoordinates(watchPos.coords.latitude, watchPos.coords.longitude, false);
+            applyResolvedCoordinates(
+              watchPos.coords.latitude,
+              watchPos.coords.longitude,
+              false,
+              watchPos.coords.accuracy
+            );
           }
         },
         () => {
@@ -420,7 +440,8 @@ export default function HomePage() {
         applyResolvedCoordinates(
           pos.coords.latitude,
           pos.coords.longitude,
-          shouldScrollOnGpsRef.current
+          shouldScrollOnGpsRef.current,
+          pos.coords.accuracy
         );
         startWatch();
       },
@@ -441,7 +462,8 @@ export default function HomePage() {
             applyResolvedCoordinates(
               fallbackPos.coords.latitude,
               fallbackPos.coords.longitude,
-              shouldScrollOnGpsRef.current
+              shouldScrollOnGpsRef.current,
+              fallbackPos.coords.accuracy
             );
             startWatch();
           },
@@ -675,7 +697,7 @@ export default function HomePage() {
                   <span className="sm:hidden">{h.radiusShort}</span>
                   <span className="hidden sm:inline">{h.searchRadiusPrefix} {tr(city)}:</span>
                 </span>
-                {[3, 5, 8].map((r) => (
+                {[3, 5, 10, 25].map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -721,7 +743,14 @@ export default function HomePage() {
 
             <span className="text-[12px] text-[#738078] whitespace-nowrap truncate flex items-center gap-2">
               <span>
-                📍 {h.activeAreaPrefix} <b className="text-[#202b24]">{locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)}</b>
+                {h.activeAreaPrefix}{" "}
+                <b className="text-[#202b24]">
+                  {searchedAreaLabel
+                    ? searchedAreaLabel
+                    : locationLabel === "Live GPS tracking"
+                    ? h.liveGpsTracking
+                    : tr(locationLabel)}
+                </b>
               </span>
               {userCoords && (
                 <button
@@ -734,6 +763,11 @@ export default function HomePage() {
               )}
             </span>
           </div>
+          {gpsAccuracyNote && (
+            <div className="text-[11.5px] text-[#9a4d17] bg-[#fff7ed] border border-[#f2cca8] rounded-[10px] px-3 py-1.5">
+              {gpsAccuracyNote}
+            </div>
+          )}
         </section>
 
         {/* STEP 5: Map & List Showing Places */}
@@ -772,6 +806,7 @@ export default function HomePage() {
             centerLat={mapCenter.lat}
             centerLng={mapCenter.lng}
             radiusKm={radiusKm}
+            fallbackApplied={fallbackApplied}
             isLiveGps={locationMode === "gps" && Boolean(userCoords) && !searchedAreaLabel}
             isPinnedLocation={locationMode === "pin" && Boolean(userCoords) && !searchedAreaLabel}
             locationLabel={searchedAreaLabel || locationLabel}
@@ -802,16 +837,17 @@ export default function HomePage() {
             {!loadingList && !loadError && fallbackApplied && nearestFallback.length > 0 && (
               <div className="mb-3 rounded-[14px] border border-[#e5d9be] bg-[#fff9ec] px-3.5 py-2.5 text-[12px] text-[#7a5418] flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  {h.within} <b>{radiusKm} {h.kmUnit}</b> ({locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)})
+                  No kitchens within <b>{radiusKm} {h.kmUnit}</b> of{" "}
+                  <b>{searchedAreaLabel || (locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel))}</b> — showing {nearestFallback.length} nearest kitchens
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
-                  {radiusKm < 8 && (
+                  {radiusKm < 25 && (
                     <button
                       type="button"
-                      onClick={() => setRadiusKm(8)}
+                      onClick={() => setRadiusKm(25)}
                       className="px-2.5 py-1 rounded-full bg-white border border-[#dcc89c] font-bold text-[11px] cursor-pointer"
                     >
-                      {h.try8Km}
+                      Expand 25 {h.kmUnit}
                     </button>
                   )}
                   {userCoords && (

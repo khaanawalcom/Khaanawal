@@ -124,6 +124,9 @@ function KhanawalProfileContent() {
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [orderError, setOrderError] = useState("");
   const [orderSuccessMsg, setOrderSuccessMsg] = useState("");
+  const [myKitchenOrders, setMyKitchenOrders] = useState<Order[]>([]);
+  const [pendingCheckoutAutoSubmit, setPendingCheckoutAutoSubmit] = useState(false);
+  const [forceVerifyMobileModal, setForceVerifyMobileModal] = useState(false);
 
   // Review form
   const [showReviewForm, setShowReviewForm] = useState(false);
@@ -202,9 +205,51 @@ function KhanawalProfileContent() {
     setShowReviewForm(Boolean(user));
   }, [user]);
 
+  const loadMyOrders = useCallback(async () => {
+    if (!getStoredToken() || !detail?.id) {
+      setMyKitchenOrders([]);
+      return;
+    }
+    try {
+      const res = await apiFetch<{ orders: Order[] }>("/api/orders/mine");
+      setMyKitchenOrders(
+        (res.orders || []).filter((o) => o.khanawal?.id === detail.id)
+      );
+    } catch {
+      // Ignore silent background order sync errors
+    }
+  }, [detail?.id]);
+
   useEffect(() => {
     loadDetail();
   }, [loadDetail, user?.id]);
+
+  useEffect(() => {
+    loadMyOrders();
+  }, [loadMyOrders, user?.id]);
+
+  // Restore saved checkout draft if customer refreshed during login/OTP verification
+  useEffect(() => {
+    if (!slug || typeof window === "undefined") return;
+    try {
+      const raw = sessionStorage.getItem(`khanawal_pending_checkout_${slug}`);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        basket?: Record<string, number>;
+        arrivalWindow?: string;
+        customizationNote?: string;
+      };
+      if (saved.basket && Object.keys(saved.basket).length > 0) {
+        setBasket(saved.basket);
+      }
+      if (saved.arrivalWindow) setArrivalWindow(saved.arrivalWindow);
+      if (typeof saved.customizationNote === "string") {
+        setCustomizationNote(saved.customizationNote);
+      }
+    } catch {
+      // Ignore corrupted session draft
+    }
+  }, [slug]);
 
   function adjustQty(menuItemId: string, delta: number) {
     setBasket((prev) => {
@@ -262,13 +307,28 @@ function KhanawalProfileContent() {
   const totalAmount =
     detail?.menuItems.reduce((sum, item) => sum + (basket[item.id] || 0) * item.price, 0) || 0;
 
-  async function submitAdvanceOrder() {
+  async function submitAdvanceOrder(overrideUser?: User | null) {
     if (!detail) return;
+    const activeUser = overrideUser ?? user;
     if (totalItems === 0) {
       setOrderError("Please add at least one menu item from Today’s menu.");
       return;
     }
-    if (!user) {
+    if (typeof window !== "undefined" && slug) {
+      sessionStorage.setItem(
+        `khanawal_pending_checkout_${slug}`,
+        JSON.stringify({ basket, arrivalWindow, customizationNote })
+      );
+    }
+    if (!activeUser) {
+      setPendingCheckoutAutoSubmit(true);
+      setForceVerifyMobileModal(false);
+      openAuth("CUSTOMER", "LOGIN");
+      return;
+    }
+    if (!activeUser.phoneVerified) {
+      setPendingCheckoutAutoSubmit(true);
+      setForceVerifyMobileModal(true);
       openAuth("CUSTOMER", "LOGIN");
       return;
     }
@@ -294,8 +354,20 @@ function KhanawalProfileContent() {
         `Request ${res.order.orderCode} sent to ${detail.name}!`
       );
       setBasket({});
+      setPendingCheckoutAutoSubmit(false);
+      if (typeof window !== "undefined" && slug) {
+        sessionStorage.removeItem(`khanawal_pending_checkout_${slug}`);
+      }
+      await loadMyOrders();
     } catch (err: unknown) {
-      setOrderError(err instanceof Error ? err.message : "Could not send request.");
+      const apiErr = err as Error & { code?: string };
+      if (apiErr.code === "PHONE_VERIFICATION_REQUIRED") {
+        setPendingCheckoutAutoSubmit(true);
+        setForceVerifyMobileModal(true);
+        openAuth("CUSTOMER", "LOGIN");
+        return;
+      }
+      setOrderError(apiErr instanceof Error ? apiErr.message : "Could not send request.");
     } finally {
       setSubmittingOrder(false);
     }
@@ -1033,15 +1105,72 @@ function KhanawalProfileContent() {
                 <button
                   type="button"
                   disabled={submittingOrder}
-                  onClick={submitAdvanceOrder}
+                  onClick={() => submitAdvanceOrder()}
                   className="w-full bg-[#617947] text-white rounded-[11px] px-4 py-3 font-bold text-[14px] cursor-pointer disabled:opacity-60"
                 >
                   {submittingOrder
                     ? d.sendingRequest
                     : user
-                      ? d.requestOrderNoCharge
+                      ? user.phoneVerified
+                        ? d.requestOrderNoCharge
+                        : "Verify Mobile OTP & Place Order →"
                       : d.loginAndRequest}
                 </button>
+
+                {myKitchenOrders.length > 0 && (
+                  <div className="border-t border-[#e7e9e2] pt-3 space-y-2">
+                    <div className="flex items-center justify-between text-[12px]">
+                      <b className="text-[#202b24]">Your Recent Orders Here</b>
+                      <Link href="/orders" className="text-[#617947] font-bold hover:underline">
+                        View All →
+                      </Link>
+                    </div>
+                    {myKitchenOrders.slice(0, 2).map((o) => (
+                      <div
+                        key={o.id}
+                        className="p-2.5 rounded-[10px] bg-[#fbfcf9] border border-[#e7e9e2] text-[12px] space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold">
+                            {o.orderCode} · ₹{o.totalAmount}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] text-[10.5px] font-bold">
+                            {o.status}
+                          </span>
+                        </div>
+                        <div className="flex gap-2">
+                          {o.status === "ACCEPTED" && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/api/orders/${o.id}/pay`, { method: "POST" });
+                                await loadMyOrders();
+                              }}
+                              className="flex-1 py-1 rounded-[8px] bg-[#617947] text-white font-bold text-[11.5px] cursor-pointer"
+                            >
+                              Pay ₹{o.totalAmount}
+                            </button>
+                          )}
+                          {["PENDING_VENDOR", "ACCEPTED", "PAID"].includes(o.status) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await apiFetch(`/api/orders/${o.id}/cancel`, {
+                                  method: "POST",
+                                  body: JSON.stringify({ reason: "Cancelled by customer" }),
+                                });
+                                await loadMyOrders();
+                              }}
+                              className="px-2.5 py-1 rounded-[8px] border border-[#e7b9b2] text-[#b9493f] font-bold text-[11.5px] cursor-pointer bg-white"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="text-center text-[12px] text-[#738078]">
                   {d.directVisitNote}
@@ -1058,10 +1187,23 @@ function KhanawalProfileContent() {
         defaultRole={authRole}
         defaultMode={authMode}
         lockRole={true}
-        onClose={() => setLoginOpen(false)}
+        initialPhone={user?.phone}
+        forceVerifyMobile={forceVerifyMobileModal}
+        onClose={() => {
+          setLoginOpen(false);
+          setPendingCheckoutAutoSubmit(false);
+          setForceVerifyMobileModal(false);
+        }}
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);
           setLoginOpen(false);
+          setForceVerifyMobileModal(false);
+          if (pendingCheckoutAutoSubmit && verifiedUser.phoneVerified && totalItems > 0) {
+            setPendingCheckoutAutoSubmit(false);
+            setTimeout(() => {
+              submitAdvanceOrder(verifiedUser);
+            }, 50);
+          }
         }}
       />
     </div>
