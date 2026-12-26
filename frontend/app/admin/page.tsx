@@ -45,7 +45,7 @@ const EMPTY_SLIDE_FORM: SlideFormState = {
   subtext: "",
   imageUrl: "/images/carousel-veg-thali.jpg",
   isCutout: true,
-  ctaLabel: "Visit Khanaval",
+  ctaLabel: "Visit Khaanawal",
   ctaType: "KHANAWAL",
   khanawalId: "",
   mealType: "all",
@@ -374,7 +374,7 @@ export default function AdminDashboardPage() {
     setToast(
       decision === "APPROVE"
         ? confirmFeeAndGoLive
-          ? "Payment verified & Khanaval approved — Seller can now log in to their full dashboard!"
+          ? "Payment verified & Khaanawal approved — Seller can now log in to their full dashboard!"
           : "Application approved (awaiting fee confirmation)."
         : "Application marked not approved."
     );
@@ -393,7 +393,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({ planBillingCycle }),
     });
     setToast(
-      `6-month plan confirmed (${planBillingCycle === "SECOND_6M" ? "Second 6 Months · ₹1,000" : "First 6 Months · ₹200"}) — Khanaval is now LIVE!`
+      `6-month plan confirmed (${planBillingCycle === "SECOND_6M" ? "Second 6 Months · ₹1,000" : "First 6 Months · ₹200"}) — Khaanawal is now LIVE!`
     );
     await loadOverview();
   }
@@ -415,7 +415,7 @@ export default function AdminDashboardPage() {
         tags,
       }),
     });
-    setToast(`Khanaval status set to ${status}.`);
+    setToast(`Khaanawal status set to ${status}.`);
     await loadOverview();
   }
 
@@ -658,7 +658,7 @@ export default function AdminDashboardPage() {
                 ...f,
                 khanawalId: nextId,
                 ctaType: nextId ? "KHANAWAL" : "ENROLL",
-                ctaLabel: nextId && picked ? `Visit ${picked.name}` : "List your Khanaval",
+                ctaLabel: nextId && picked ? `Visit ${picked.name}` : "List your Khaanawal",
               }));
             }}
             className="p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px] bg-white sm:col-span-2"
@@ -900,7 +900,7 @@ export default function AdminDashboardPage() {
                 Admin Governance &amp; Pilot Operations
               </div>
               <h1 className="font-playfair font-bold text-[34px] m-0 mt-1">
-                Khanaval Admin Panel
+                Khaanawal Admin Panel
               </h1>
               <p className="text-[#738078] text-[14px] m-0 mt-1">
                 Review applications, confirm fee &amp; renewal cycles, check reviews/tags, and manage service status.
@@ -1497,7 +1497,7 @@ export default function AdminDashboardPage() {
                                   Button: <b>{ad.ctaLabel}</b> →{" "}
                                   {ad.ctaType === "KHANAWAL" && ad.khanawal
                                     ? `Kitchen: ${ad.khanawal.name}`
-                                    : "Open List Your Khanaval Modal"}
+                                    : "Open List Your Khaanawal Modal"}
                                 </div>
                               </div>
                             </div>
@@ -1985,7 +1985,7 @@ export default function AdminDashboardPage() {
                                   <>
                                     <a
                                       href={`https://wa.me/${k.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                                        `Namaste! Your Khanaval "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
+                                        `Namaste! Your Khaanawal "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
                                       )}`}
                                       target="_blank"
                                       rel="noreferrer"
@@ -1997,7 +1997,7 @@ export default function AdminDashboardPage() {
                                       type="button"
                                       onClick={() => {
                                         navigator.clipboard?.writeText(
-                                          `Your Khanaval "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
+                                          `Your Khaanawal "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
                                         );
                                         setToast(`Copied dashboard login update message for ${k.name}.`);
                                       }}
@@ -2239,7 +2239,7 @@ export default function AdminDashboardPage() {
                         Promo Codes · Free First 6 Months Plan
                       </h2>
                       <p className="text-[13px] text-[#536058] mt-1 mb-0">
-                        Generate exclusive promo codes for selected Khanaval owners. Applying a valid code makes their First 6 Months registration fee <b>FREE (₹0 instead of ₹200)</b> — single-use by default or locked to a specific phone number so only the person you share it with can redeem it.
+                        Generate exclusive promo codes for selected Khaanawal owners. Applying a valid code makes their First 6 Months registration fee <b>FREE (₹0 instead of ₹200)</b> — single-use by default or locked to a specific phone number so only the person you share it with can redeem it.
                       </p>
                     </div>
 
@@ -2349,7 +2349,7 @@ export default function AdminDashboardPage() {
                     </h3>
                     {promoCodes.length === 0 ? (
                       <p className="text-[13px] text-[#738078]">
-                        No promo codes created yet. Generate one above to share a free First 6 Months plan with a selected Khanaval owner.
+                        No promo codes created yet. Generate one above to share a free First 6 Months plan with a selected Khaanawal owner.
                       </p>
                     ) : (
                       <div className="space-y-2.5">
@@ -2364,7 +2364,7 @@ export default function AdminDashboardPage() {
                             ? "REDEEMED"
                             : "ACTIVE";
                           const waText = encodeURIComponent(
-                            `Namaskar${p.assignedToLabel ? ` ${p.assignedToLabel}` : ""}! Here is your exclusive Khaanawal First 6 Months FREE promo code: *${p.code}*. Apply this code during Khanaval registration/plan payment to get your First 6 Months plan FREE (₹0 instead of ₹200).`
+                            `Namaskar${p.assignedToLabel ? ` ${p.assignedToLabel}` : ""}! Here is your exclusive Khaanawal First 6 Months FREE promo code: *${p.code}*. Apply this code during Khaanawal registration/plan payment to get your First 6 Months plan FREE (₹0 instead of ₹200).`
                           );
                           return (
                             <div

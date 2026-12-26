@@ -280,7 +280,7 @@ export default function VendorDashboardPage() {
               if (buzzerOn) playBuzzer();
               if (spokenOn) {
                 speakAlert(
-                  `New Khanaval order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
+                  `New Khaanawal order ${p.orderCode} for ${p.arrivalWindow}, total rupees ${p.totalAmount}`
                 );
               }
             }
@@ -714,8 +714,8 @@ export default function VendorDashboardPage() {
           currency: orderRes.currency || "INR",
           title:
             planChoice === "SECOND_6M"
-              ? "Khanaval Second 6 Months Renewal"
-              : "Khanaval First 6 Months Plan",
+              ? "Khaanawal Second 6 Months Renewal"
+              : "Khaanawal First 6 Months Plan",
           description:
             planChoice === "SECOND_6M"
               ? `Second 6 Months Renewal (₹${orderRes.amountInr}, reg. ₹1,200)`
@@ -852,7 +852,7 @@ export default function VendorDashboardPage() {
                 ) : (
                   <a
                     href={`https://wa.me/${activeKhanawal.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                      `Namaste! Your Khanaval "${activeKhanawal.name}" is now verified and approved on Khaanawal.com. You can now log in to your Vendor Dashboard with your registered email/mobile and password.`
+                      `Namaste! Your Khaanawal "${activeKhanawal.name}" is now verified and approved on Khaanawal.com. You can now log in to your Vendor Dashboard with your registered email/mobile and password.`
                     )}`}
                     target="_blank"
                     rel="noreferrer"

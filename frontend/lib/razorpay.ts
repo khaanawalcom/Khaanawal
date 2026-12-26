@@ -87,7 +87,7 @@ export async function openRazorpayCheckout(
       key: opts.keyId,
       amount: opts.amountPaise,
       currency: opts.currency || "INR",
-      name: opts.title || "Khanaval Onboarding",
+      name: opts.title || "Khaanawal Onboarding",
       description: opts.description,
       order_id: opts.orderId,
       prefill: opts.prefill || {},

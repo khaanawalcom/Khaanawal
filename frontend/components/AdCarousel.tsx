@@ -13,6 +13,7 @@ interface AdCarouselProps {
   mealFilter: MealFilterType;
   loading?: boolean;
   onSelectKhanawal: (slug: string) => void;
+  onExploreKitchens?: () => void;
   onOpenEnroll: () => void;
 }
 
@@ -25,6 +26,7 @@ interface SlideItem {
   image: string;
   isCutout: boolean;
   ctaLabel: string;
+  ctaType: string;
   khanawalSlug?: string;
 }
 
@@ -68,6 +70,7 @@ export default function AdCarousel({
   mealFilter,
   loading = false,
   onSelectKhanawal,
+  onExploreKitchens,
   onOpenEnroll,
 }: AdCarouselProps) {
   const t = TRANSLATIONS[lang];
@@ -105,7 +108,9 @@ export default function AdCarousel({
 
       const targetSlug = ad.ctaType === "KHANAWAL" ? ad.khanawal?.slug : undefined;
       const fallbackCta = targetSlug
-        ? `${t.visitPrefix} ${ad.khanawal?.name || "Khanaval"}`
+        ? `${t.visitPrefix} ${ad.khanawal?.name || "Khaanawal"}`
+        : ad.ctaType === "EXPLORE"
+        ? t.resultsHeading
         : t.listYourKhanawal;
 
       let ctaText = tr.ctaLabel?.trim() || ad.ctaLabel?.trim() || fallbackCta;
@@ -133,6 +138,7 @@ export default function AdCarousel({
         image: ad.imageUrl?.trim() || ad.khanawal?.coverImage || "/images/carousel-veg-thali.jpg",
         isCutout: Boolean(ad.isCutout),
         ctaLabel: ctaText,
+        ctaType: ad.ctaType,
         khanawalSlug: targetSlug,
       };
     });
@@ -172,6 +178,8 @@ export default function AdCarousel({
   function handleSlideAction(item: SlideItem) {
     if (item.khanawalSlug) {
       onSelectKhanawal(item.khanawalSlug);
+    } else if (item.ctaType === "EXPLORE" && onExploreKitchens) {
+      onExploreKitchens();
     } else {
       onOpenEnroll();
     }
@@ -179,7 +187,7 @@ export default function AdCarousel({
 
   return (
     <section
-      aria-label="Featured Khanaval Advertisements"
+      aria-label="Featured Khaanawal Advertisements"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={(e) => {

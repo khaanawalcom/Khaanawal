@@ -160,7 +160,7 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     signInAsVendorPrompt: "Sign in with a Vendor Shop Owner account below to access your shop dashboard.",
     switchAccount: "Switch account",
     ownerDashboard: "Owner Dashboard",
-    myKhanawal: "My Khanaval",
+    myKhanawal: "My Khaanawal",
     dashboardSubtitle:
       "Edit every detail of your shop, photos, timings, menu items, carousel ads, and incoming orders.",
     viewPublicShop: "View Public Shop Page ↗",
@@ -168,11 +168,11 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     spoken: "Spoken",
     onLabel: "ON",
     offLabel: "OFF",
-    spokenEnabledMsg: "Spoken request alerts enabled for your Khanaval.",
+    spokenEnabledMsg: "Spoken request alerts enabled for your Khaanawal.",
     noShopTitle: "No shop linked yet",
     noShopDesc:
-      "Create your Khanaval shop to customize your menu, upload photos, and accept dine-in requests.",
-    createShopBtn: "+ Create Your Khanaval Shop",
+      "Create your Khaanawal shop to customize your menu, upload photos, and accept dine-in requests.",
+    createShopBtn: "+ Create Your Khaanawal Shop",
     shopStatus: "Shop Status",
     feeLabel: "Fee",
     reasonLabel: "Reason",

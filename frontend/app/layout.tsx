@@ -15,9 +15,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Khanaval | Homely meals near you",
+  title: "Khaanawal | Homely meals near you",
   description:
-    "Discover local Khanavals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
+    "Discover local Khaanawals serving fresh, comforting meals. Order ahead for your arrival, or simply drop in and dine.",
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png" },

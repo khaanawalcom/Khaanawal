@@ -165,14 +165,14 @@ const ONBOARD_I18N: Record<
 > = {
   en: {
     stepEyebrow: "Vendor Registration & Setup",
-    chooseModeTitle: "Complete Your Khanaval Setup",
+    chooseModeTitle: "Complete Your Khaanawal Setup",
     chooseModeSub: "Regular 6-month fee is ₹1,200 — first-time registration is only ₹200 for the first 6 months (and ₹1,000 for the second 6 months).",
     firstPlanBadge: "First-Time Registration Offer",
     firstPlanTitle: "First 6 Months",
     firstPlanPrice: "₹200",
     standardPrice: "₹1,200",
     firstPlanOfferNote: "Save ₹1,000 on 1st registration",
-    firstPlanDesc: "Full Khanaval listing, dashboard & order management for 6 months.",
+    firstPlanDesc: "Full Khaanawal listing, dashboard & order management for 6 months.",
     firstPlanBullets: [
       "Upload FSSAI, PAN & Aadhaar documents",
       "Add kitchen photos, shifts, map pin & menu",
@@ -191,7 +191,7 @@ const ONBOARD_I18N: Record<
     step3MediaGallery: "3. Shop Cover Photo (Required *) & Kitchen Gallery",
     step4MapCoords: "4. Discovery Map Pin, Google Maps & Travel Info",
     step5MenuDishes: "5. Your Dishes, Dish Photos & Today’s Special",
-    shopNameLabel: "Khanaval / Company Name *",
+    shopNameLabel: "Khaanawal / Company Name *",
     phoneLabel: "Contact Mobile *",
     cityLabel: "City",
     areaLabel: "Area / Locality *",
@@ -722,7 +722,7 @@ export default function VendorOnboardingGate({
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khanaval First 6 Months Offer",
+          title: "Khaanawal First 6 Months Offer",
           description: `First-Time Registration Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
           prefill: {
             name: name.trim(),

@@ -50,7 +50,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
       return;
     }
     if (!isNotHotelConfirmed) {
-      setError("Mandatory Alert: Please confirm this is a homely Khanaval and NOT a hotel or restaurant.");
+      setError("Mandatory Alert: Please confirm this is a homely Khaanawal and NOT a hotel or restaurant.");
       return;
     }
     if (!termsAccepted) {
@@ -102,7 +102,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khanaval 6-Month Registration",
+          title: "Khaanawal 6-Month Registration",
           description: `First 6 Months Offer Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
           prefill: {
             name: name.trim(),
@@ -154,7 +154,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               Join our local food community
             </div>
             <h2 className="font-playfair font-bold text-[26px] my-[7px]">
-              List your Khanaval
+              List your Khaanawal
             </h2>
           </div>
           <button
@@ -168,7 +168,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
 
         {/* Mandatory Not Hotels & No Restaurants Alert */}
         <div className="bg-[#fff7ed] border border-[#f2cca8] text-[#9a4d17] rounded-[12px] p-3 text-[13px] font-semibold my-2">
-          ⚠ Mandatory Policy Alert: Strictly for genuine homely Khanavals &amp; messes. <b>Not Hotels &amp; No Commercial Restaurants.</b>
+          ⚠ Mandatory Policy Alert: Strictly for genuine homely Khaanawals &amp; messes. <b>Not Hotels &amp; No Commercial Restaurants.</b>
         </div>
 
         {result ? (
@@ -179,7 +179,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
             </div>
             <h3 className="font-playfair font-bold text-[24px] mt-1">{result.name}</h3>
             <p className="text-[#738078] text-[14px] mt-2 leading-[1.55]">
-              Your Khanaval becomes visible to customers after Admin approval (within 24 hours) and platform fee confirmation (₹{result.feeAmount}).
+              Your Khaanawal becomes visible to customers after Admin approval (within 24 hours) and platform fee confirmation (₹{result.feeAmount}).
             </p>
             <div className="bg-[#f4f7ef] text-[#617947] rounded-[11px] p-3 text-[13px] my-4 text-left">
               <b>AI Pre-Check ({result.aiCheckStatus}):</b> {result.aiCheckNotes}
@@ -335,9 +335,9 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               />
             </div>
 
-            {/* Khanaval 6-Month Pricing Plan */}
+            {/* Khaanawal 6-Month Pricing Plan */}
             <div className="bg-[#f8f8f1] border border-[#e7e9e2] rounded-[14px] p-3.5 space-y-2.5">
-              <div className="text-[13px] font-semibold">Khanaval 6-Month Listing Fee</div>
+              <div className="text-[13px] font-semibold">Khaanawal 6-Month Listing Fee</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div className="p-3 rounded-[10px] border-2 border-[#617947] bg-[#edf1e6] text-left">
                   <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#617947]">
@@ -376,7 +376,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
                   className="mt-1 accent-[#617947]"
                 />
                 <span>
-                  <b>Mandatory Confirmation:</b> This kitchen is a genuine homely Khanaval / mess and <b>NOT a hotel or commercial restaurant</b>.
+                  <b>Mandatory Confirmation:</b> This kitchen is a genuine homely Khaanawal / mess and <b>NOT a hotel or commercial restaurant</b>.
                 </span>
               </label>
               <label className="flex items-start gap-2 cursor-pointer">

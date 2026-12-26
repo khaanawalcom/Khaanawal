@@ -166,7 +166,7 @@ export default function HomePage() {
       setLoadError(
         err instanceof Error && err.message
           ? err.message
-          : "Unable to connect to the Khanaval API server."
+          : "Unable to connect to the Khaanawal API server."
       );
     } finally {
       if (seq === fetchSeqRef.current) {
@@ -522,6 +522,9 @@ export default function HomePage() {
         mealFilter={mealFilter}
         loading={loadingList}
         onSelectKhanawal={(slug) => router.push(`/khanawal/${slug}`)}
+        onExploreKitchens={() =>
+          resultsSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
+        }
         onOpenEnroll={() => openAuth("VENDOR", "SIGNUP", false, ["VENDOR", "ADMIN"])}
       />
 
@@ -1049,8 +1052,8 @@ export default function HomePage() {
               alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
               className={`${
                 lang === "en"
-                  ? "h-[38px] max-[520px]:h-[30px]"
-                  : "h-[48px] max-[520px]:h-[38px]"
+                  ? "h-[48px] max-[520px]:h-[38px]"
+                  : "h-[58px] max-[520px]:h-[46px]"
               } w-auto object-contain brightness-[1.035] mix-blend-multiply`}
             />
             <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>

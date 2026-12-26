@@ -224,11 +224,11 @@ export function AuthPanel({
     setChannelNotice("");
     if (mode === "SIGNUP" && role === "VENDOR") {
       if (!businessName.trim() || !area.trim()) {
-        setError("Please enter your Khanaval / Shop name and area before sending OTP.");
+        setError("Please enter your Khaanawal / Shop name and area before sending OTP.");
         return;
       }
       if (!isNotHotelConfirmed || !termsAccepted) {
-        setError("Please confirm this is a homely Khanaval (Not Hotels) and accept Terms & Conditions.");
+        setError("Please confirm this is a homely Khaanawal (Not Hotels) and accept Terms & Conditions.");
         return;
       }
     }

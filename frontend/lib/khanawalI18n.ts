@@ -47,7 +47,7 @@ export const HOME_EXTRA_I18N: Record<
     searchRadiusPrefix: "Search radius in",
     activeAreaPrefix: "Active area:",
     reset: "Reset",
-    showingNearPrefix: "Showing Khanavals near",
+    showingNearPrefix: "Showing Khaanawals near",
     within: "within",
     kmUnit: "km",
     minUnit: "min",
@@ -55,7 +55,7 @@ export const HOME_EXTRA_I18N: Record<
     nearestFirst: "Nearest first",
     topRated: "Top rated",
     loadingKitchens: "Loading kitchens...",
-    khanawalsNearby: "Khanavals nearby",
+    khanawalsNearby: "Khaanawals nearby",
     liveVerified: "Live Verified",
     viewMenu: "View menu",
     mapBtn: "Map",
@@ -172,9 +172,9 @@ export const DETAIL_I18N: Record<
   }
 > = {
   en: {
-    backToNearby: "← Back to nearby Khanavals",
-    loadingProfile: "Loading Khanaval profile...",
-    notFound: "Khanaval not found",
+    backToNearby: "← Back to nearby Khaanawals",
+    loadingProfile: "Loading Khaanawal profile...",
+    notFound: "Khaanawal not found",
     notFoundSub: "This kitchen may not be active.",
     browseNearby: "Browse nearby kitchens",
     kmAway: "km away",
@@ -187,7 +187,7 @@ export const DETAIL_I18N: Record<
     callForAdvance: "Call for advance order",
     directVisitDirections: "Direct visit · Directions ↗",
     todaysMenu: "Today’s menu",
-    todaysMenuSub: "Freshly prepared in small batches · Dine in at the Khanaval",
+    todaysMenuSub: "Freshly prepared in small batches · Dine in at the Khaanawal",
     addBtn: "Add +",
     dinerFeedbackTitle: "Honest Review",
     veryGood: "🤩 Very Good",
@@ -212,7 +212,7 @@ export const DETAIL_I18N: Record<
     optionalAdvanceRequest: "Optional Advance Request",
     orderForArrival: "Order for your arrival",
     advanceNotice:
-      "🍲 Choose your meal and expected arrival time. The Khanaval accepts first; you pay only after vendor acceptance.",
+      "🍲 Choose your meal and expected arrival time. The Khaanawal accepts first; you pay only after vendor acceptance.",
     whenArrive: "When do you expect to arrive?",
     arrivalOptions: [
       "In 30 minutes",
@@ -228,7 +228,7 @@ export const DETAIL_I18N: Record<
     requestOrderNoCharge: "Request order (No charge yet) →",
     loginAndRequest: "Log in & Request order →",
     directVisitNote:
-      "Or visit directly without ordering ahead — all meals are served at the Khanaval.",
+      "Or visit directly without ordering ahead — all meals are served at the Khaanawal.",
   },
   mr: {
     backToNearby: "← जवळच्या खानावळींकडे परत जा",

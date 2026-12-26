@@ -33,10 +33,10 @@ export default function Header({
 
   return (
     <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="h-[80px] max-[520px]:h-[62px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="h-[88px] max-[520px]:h-[68px] w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
-          aria-label="Khanaval Home"
+          aria-label="Khaanawal Home"
           className="flex items-center gap-2 group shrink-0"
         >
           <img
@@ -44,8 +44,8 @@ export default function Header({
             alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
             className={`${
               lang === "en"
-                ? "h-[46px] max-[520px]:h-[34px]"
-                : "h-[56px] max-[520px]:h-[42px]"
+                ? "h-[58px] max-[520px]:h-[42px]"
+                : "h-[66px] max-[520px]:h-[48px]"
             } w-auto object-contain brightness-[1.035] mix-blend-multiply transition group-hover:scale-[1.03]`}
           />
         </Link>

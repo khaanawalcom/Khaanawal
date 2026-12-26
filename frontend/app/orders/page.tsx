@@ -154,7 +154,7 @@ export default function CustomerOrdersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Link href="/" className="text-[13px] font-semibold text-[#617947] hover:underline">
-              ← Back to Nearby Khanavals
+              ← Back to Nearby Khaanawals
             </Link>
             <h1 className="font-playfair font-bold text-[30px] m-0 mt-1">
               My Advance Orders &amp; Updates
@@ -287,7 +287,7 @@ export default function CustomerOrdersPage() {
                               {o.khanawal.name}
                             </Link>
                           ) : (
-                            "Khanaval"
+                            "Khaanawal"
                           )}{" "}
                           · Arrival: <b>{o.arrivalWindow}</b>
                         </div>
