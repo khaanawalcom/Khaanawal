@@ -13,6 +13,7 @@ const {
   isRazorpayEnabled,
   verifyRazorpayPayment,
 } = require('../lib/razorpay');
+const { redeemPromoForShop } = require('../lib/promo');
 const {
   cancelPendingRemindersForOrder,
   enqueueOrderLifecycleEvent,
@@ -318,7 +319,7 @@ router.get('/dashboard', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
 
     res.json({
       khanawals: myKhanawals,
-      activeKhanawal: decryptKhanawalFields(target, { includeKyc: true, maskSensitiveIds: true }),
+      activeKhanawal: decryptKhanawalFields(target, { includeKyc: true, maskSensitiveIds: !isAdmin }),
       orders: orders.map(decryptOrderCustomer),
       isAdminPreview: isAdmin,
     });
@@ -328,9 +329,9 @@ router.get('/dashboard', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
 });
 
 // POST /api/vendor/onboarding/:id -> Submit first 6 months registration (₹200 First-Time Offer, reg. ₹1,200) after seller login
-router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
+router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
-    const check = await assertOwner(req.params.id, req.user.id);
+    const check = await assertOwnerOrAdmin(req.params.id, req.user);
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
     const {
@@ -368,6 +369,7 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       dishPrice,
       teamNotes = '',
       paymentReference = '',
+      promoCode = '',
       razorpay_payment_id,
       razorpay_order_id,
       razorpay_signature,
@@ -393,8 +395,16 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
       });
     }
 
+    let redeemedPromo = null;
     let verifiedPayment = null;
-    if (isRazorpayEnabled()) {
+    if (promoCode && String(promoCode).trim()) {
+      redeemedPromo = await redeemPromoForShop({
+        code: promoCode,
+        user: req.user,
+        shop: check.shop,
+        requestedPlan: 'FIRST_6M',
+      });
+    } else if (isRazorpayEnabled()) {
       verifiedPayment = await verifyRazorpayPayment({
         razorpay_order_id,
         razorpay_payment_id,
@@ -420,7 +430,9 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         ? Math.max(1, Math.round(Number(travelTimeMin)))
         : undefined;
 
-    const paymentNote = verifiedPayment
+    const paymentNote = redeemedPromo
+      ? `Free via Admin Promo Code (${redeemedPromo.code} -> ₹0)`
+      : verifiedPayment
       ? `Razorpay Paid (${verifiedPayment.paymentId})`
       : paymentReference && String(paymentReference).trim()
       ? `Payment Ref: ${String(paymentReference).trim()}`
@@ -440,8 +452,9 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
         onboardingTier: cleanTier,
         marketingPlan: 'NONE',
         planBillingCycle: cleanTier,
-        feeAmount: verifiedPayment ? verifiedPayment.amountInr : feeAmount,
-        feeStatus: verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
+        feeAmount: redeemedPromo ? 0 : verifiedPayment ? verifiedPayment.amountInr : feeAmount,
+        feeStatus: redeemedPromo || verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
+        ...(redeemedPromo ? { promoCodeUsed: redeemedPromo.code } : {}),
         status: 'PENDING_REVIEW',
         licenseNumber: rawLicense ? encryptField(rawLicense) : check.shop.licenseNumber || null,
         foodSafetyDocName:
@@ -555,20 +568,24 @@ router.post('/onboarding/:id', requireRole('VENDOR'), async (req, res) => {
 
     await logAudit({
       actorId: req.user.id,
-      actorRole: 'VENDOR',
-      action: 'VENDOR_ONBOARDING_SUBMITTED',
+      actorRole: req.user.role,
+      action: redeemedPromo ? 'PROMO_CODE_REDEEMED' : 'VENDOR_ONBOARDING_SUBMITTED',
       entityType: 'KHANAWAL',
       entityId: check.shop.id,
       details: {
         onboardingTier: cleanTier,
-        feeAmount,
+        feeAmount: redeemedPromo ? 0 : feeAmount,
+        promoCode: redeemedPromo?.code || null,
         paymentNote,
         razorpayPaymentId: verifiedPayment?.paymentId || null,
       },
     });
 
     res.json({
-      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+      khanawal: decryptKhanawalFields(updated, {
+        includeKyc: true,
+        maskSensitiveIds: req.user.role !== 'ADMIN',
+      }),
     });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
@@ -605,7 +622,23 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       photos,
       foodSafetyDocName,
       foodSafetyDocUrl,
+      panNumber,
+      panDocName,
+      panDocUrl,
+      aadhaarNumber,
+      aadhaarDocName,
+      aadhaarDocUrl,
       isCallOrderEnabled,
+      // Admin-only full control fields
+      status,
+      feeStatus,
+      feeAmount,
+      onboardingTier,
+      planBillingCycle,
+      renewalDate,
+      rejectionReason,
+      recommendations,
+      adminTags,
     } = req.body;
 
     if (hours !== undefined && !String(hours).trim()) {
@@ -642,6 +675,10 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
         ? Math.round(clamp(Number(mapY), 12, 84))
         : undefined;
 
+    const isAdminActor = req.user.role === 'ADMIN';
+    const rawPanUpdate = panNumber !== undefined ? String(panNumber).trim().toUpperCase() : undefined;
+    const rawAadhaarUpdate = aadhaarNumber !== undefined ? String(aadhaarNumber).trim() : undefined;
+
     await prisma.orm.public.Khanawal.where({ id: check.shop.id }).update({
       ...(name !== undefined && String(name).trim() ? { name: String(name).trim() } : {}),
       ...(description !== undefined ? { description } : {}),
@@ -657,6 +694,20 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       ...(foodSafetyDocUrl !== undefined
         ? { foodSafetyDocUrl: foodSafetyDocUrl ? encryptField(String(foodSafetyDocUrl)) : null }
         : {}),
+      ...(rawPanUpdate !== undefined && !isMaskedPlaceholder(rawPanUpdate)
+        ? { panNumber: rawPanUpdate ? encryptField(rawPanUpdate) : null }
+        : {}),
+      ...(panDocName !== undefined ? { panDocName } : {}),
+      ...(panDocUrl !== undefined
+        ? { panDocUrl: panDocUrl ? encryptField(String(panDocUrl)) : null }
+        : {}),
+      ...(rawAadhaarUpdate !== undefined && !isMaskedPlaceholder(rawAadhaarUpdate)
+        ? { aadhaarNumber: rawAadhaarUpdate ? encryptField(rawAadhaarUpdate) : null }
+        : {}),
+      ...(aadhaarDocName !== undefined ? { aadhaarDocName } : {}),
+      ...(aadhaarDocUrl !== undefined
+        ? { aadhaarDocUrl: aadhaarDocUrl ? encryptField(String(aadhaarDocUrl)) : null }
+        : {}),
       ...(badgeTag !== undefined && String(badgeTag).trim() ? { badgeTag: String(badgeTag).trim() } : {}),
       ...(kind !== undefined ? { kind, typeLabel } : {}),
       ...(hours !== undefined ? { hours } : {}),
@@ -671,6 +722,28 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
       ...(coverImage !== undefined && String(coverImage).trim() ? { coverImage: String(coverImage).trim() } : {}),
       ...(Array.isArray(photos) ? { photosJson: JSON.stringify(photos.filter(Boolean)) } : {}),
       ...(isCallOrderEnabled !== undefined ? { isCallOrderEnabled: Boolean(isCallOrderEnabled) } : {}),
+      ...(isAdminActor &&
+      ['PENDING_REVIEW', 'APPROVED_FEE_PENDING', 'LIVE', 'NOT_APPROVED', 'SUSPENDED'].includes(status)
+        ? { status }
+        : {}),
+      ...(isAdminActor && ['UNPAID', 'PAID_CONFIRMED'].includes(feeStatus) ? { feeStatus } : {}),
+      ...(isAdminActor && feeAmount !== undefined && feeAmount !== '' && Number.isFinite(Number(feeAmount))
+        ? { feeAmount: Math.max(0, Math.round(Number(feeAmount))) }
+        : {}),
+      ...(isAdminActor && ['FIRST_6M', 'SECOND_6M'].includes(onboardingTier)
+        ? { onboardingTier }
+        : {}),
+      ...(isAdminActor && ['FIRST_6M', 'SECOND_6M'].includes(planBillingCycle)
+        ? { planBillingCycle }
+        : {}),
+      ...(isAdminActor && renewalDate !== undefined
+        ? { renewalDate: renewalDate ? new Date(renewalDate) : null }
+        : {}),
+      ...(isAdminActor && rejectionReason !== undefined ? { rejectionReason: rejectionReason || null } : {}),
+      ...(isAdminActor && recommendations !== undefined ? { recommendations: recommendations || null } : {}),
+      ...(isAdminActor && Array.isArray(adminTags)
+        ? { adminTagsJson: JSON.stringify(adminTags.map((t) => String(t).trim()).filter(Boolean)) }
+        : {}),
     });
 
     const updated = await prisma.orm.public.Khanawal
@@ -681,7 +754,7 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
 
     await logAudit({
       actorId: req.user.id,
-      actorRole: 'VENDOR',
+      actorRole: req.user.role,
       action: 'LISTING_UPDATED',
       entityType: 'KHANAWAL',
       entityId: updated.id,
@@ -689,7 +762,7 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
     });
 
     res.json({
-      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }),
+      khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: !isAdminActor }),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -794,15 +867,15 @@ router.post('/menu/:khanawalId', requireRole('VENDOR', 'ADMIN'), async (req, res
   }
 });
 
-// POST /api/vendor/orders/:orderId/decision -> Accept, Reject (with reason), or Timeout (owner only)
-router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res) => {
+// POST /api/vendor/orders/:orderId/decision -> Accept, Reject (with reason), or Timeout (owner or Admin)
+router.post('/orders/:orderId/decision', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
     const { decision, rejectionReason = '' } = req.body; // ACCEPT | REJECT | EXPIRE
     const order = await prisma.orm.public.Order
       .include('khanawal')
       .first({ id: req.params.orderId });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (order.khanawal.ownerId !== req.user.id) {
+    if (req.user.role !== 'ADMIN' && order.khanawal.ownerId !== req.user.id) {
       return res.status(403).json({ error: 'Access denied.' });
     }
     if (order.status !== 'PENDING_VENDOR') {
@@ -830,7 +903,7 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
 
     await logAudit({
       actorId: req.user.id,
-      actorRole: 'VENDOR',
+      actorRole: req.user.role,
       action: `ORDER_${nextStatus}`,
       entityType: 'ORDER',
       entityId: order.id,
@@ -850,8 +923,8 @@ router.post('/orders/:orderId/decision', requireRole('VENDOR'), async (req, res)
   }
 });
 
-// POST /api/vendor/orders/:orderId/stage -> Update paid order: PREPARING | READY | SERVED (owner only)
-router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) => {
+// POST /api/vendor/orders/:orderId/stage -> Update paid order: PREPARING | READY | SERVED (owner or Admin)
+router.post('/orders/:orderId/stage', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
     const { stage } = req.body;
     const allowed = ['PREPARING', 'READY', 'SERVED'];
@@ -862,7 +935,7 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
       .include('khanawal')
       .first({ id: req.params.orderId });
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (order.khanawal.ownerId !== req.user.id) {
+    if (req.user.role !== 'ADMIN' && order.khanawal.ownerId !== req.user.id) {
       return res.status(403).json({ error: 'Access denied.' });
     }
     if (order.paymentStatus !== 'PAID') {
@@ -888,7 +961,7 @@ router.post('/orders/:orderId/stage', requireRole('VENDOR'), async (req, res) =>
 
     await logAudit({
       actorId: req.user.id,
-      actorRole: 'VENDOR',
+      actorRole: req.user.role,
       action: `ORDER_STAGE_${stage}`,
       entityType: 'ORDER',
       entityId: order.id,
@@ -935,14 +1008,15 @@ router.patch('/notification-preferences/:id', requireRole('VENDOR', 'ADMIN'), as
   }
 });
 
-// POST /api/vendor/fee/:khanawalId -> Pay platform fee after approval (owner only)
-router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
+// POST /api/vendor/fee/:khanawalId -> Pay/activate platform fee (owner or Admin)
+router.post('/fee/:khanawalId', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
-    const check = await assertOwner(req.params.khanawalId, req.user.id);
+    const check = await assertOwnerOrAdmin(req.params.khanawalId, req.user);
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
     const {
       billingCycle,
+      promoCode = '',
       razorpay_payment_id,
       razorpay_order_id,
       razorpay_signature,
@@ -953,8 +1027,16 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
       existingShop: check.shop,
     });
 
+    let redeemedPromo = null;
     let verifiedPayment = null;
-    if (isRazorpayEnabled()) {
+    if (promoCode && String(promoCode).trim()) {
+      redeemedPromo = await redeemPromoForShop({
+        code: promoCode,
+        user: req.user,
+        shop: check.shop,
+        requestedPlan: plan,
+      });
+    } else if (isRazorpayEnabled()) {
       verifiedPayment = await verifyRazorpayPayment({
         razorpay_order_id,
         razorpay_payment_id,
@@ -974,9 +1056,14 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
       status: 'LIVE',
       onboardingTier: plan,
       planBillingCycle: plan,
-      feeAmount: verifiedPayment ? verifiedPayment.amountInr : amountInr,
+      feeAmount: redeemedPromo ? 0 : verifiedPayment ? verifiedPayment.amountInr : amountInr,
+      ...(redeemedPromo ? { promoCodeUsed: redeemedPromo.code } : {}),
       renewalDate,
-      ...(verifiedPayment
+      ...(redeemedPromo
+        ? {
+            aiCheckNotes: `${check.shop.aiCheckNotes ? `${check.shop.aiCheckNotes} · ` : ''}Free via Admin Promo (${redeemedPromo.code} -> ₹0)`,
+          }
+        : verifiedPayment
         ? {
             aiCheckNotes: `${check.shop.aiCheckNotes ? `${check.shop.aiCheckNotes} · ` : ''}Razorpay ${plan} Paid (${verifiedPayment.paymentId})`,
           }
@@ -984,19 +1071,27 @@ router.post('/fee/:khanawalId', requireRole('VENDOR'), async (req, res) => {
     });
     await logAudit({
       actorId: req.user.id,
-      actorRole: 'VENDOR',
-      action: plan === 'SECOND_6M' ? 'SECOND_6M_RENEWAL_PAID' : 'PLATFORM_FEE_PAID',
+      actorRole: req.user.role,
+      action: redeemedPromo
+        ? 'PROMO_CODE_REDEEMED'
+        : plan === 'SECOND_6M'
+        ? 'SECOND_6M_RENEWAL_PAID'
+        : 'PLATFORM_FEE_PAID',
       entityType: 'KHANAWAL',
       entityId: khanawal.id,
       details: {
         feeAmount: khanawal.feeAmount,
         billingCycle: plan,
         renewalDate,
+        ...(redeemedPromo ? { promoCode: redeemedPromo.code } : {}),
         ...(verifiedPayment ? { razorpayPaymentId: verifiedPayment.paymentId } : {}),
       },
     });
     res.json({
-      khanawal: decryptKhanawalFields(khanawal, { includeKyc: true, maskSensitiveIds: true }),
+      khanawal: decryptKhanawalFields(khanawal, {
+        includeKyc: true,
+        maskSensitiveIds: req.user.role !== 'ADMIN',
+      }),
     });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });

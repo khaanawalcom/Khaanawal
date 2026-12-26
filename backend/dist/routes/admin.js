@@ -10,6 +10,12 @@ const {
   TIER_FEE,
   resolveVendorPlan,
 } = require('../lib/razorpay');
+const {
+  normalizePromoCode,
+  generatePromoCode,
+  formatPromoForAdmin,
+  encryptOptionalAssignedPhone,
+} = require('../lib/promo');
 
 const router = express.Router();
 router.use(requireRole('ADMIN'));
@@ -145,7 +151,7 @@ router.post('/applications/:id/review', async (req, res) => {
             feeStatus: 'PAID_CONFIRMED',
             onboardingTier: normalizedCycle,
             planBillingCycle: normalizedCycle,
-            feeAmount: TIER_FEE[normalizedCycle],
+            feeAmount: existing.promoCodeUsed && normalizedCycle === 'FIRST_6M' ? 0 : TIER_FEE[normalizedCycle],
           }
         : {}),
     };
@@ -243,6 +249,69 @@ router.post('/khanawals/:id/status', async (req, res) => {
     });
 
     res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/khanawals/:id -> Permanently delete a vendor (Khanaval) and dependent records
+router.delete('/khanawals/:id', async (req, res) => {
+  try {
+    const shop = await prisma.orm.public.Khanawal.where({ id: req.params.id }).first();
+    if (!shop) {
+      return res.status(404).json({ error: 'Vendor / Khanaval not found.' });
+    }
+
+    const deleteOwner = String(req.query?.deleteOwner || '').toLowerCase() === 'true';
+
+    // 1. Clean up notifications & reviews before removing orders/menu items
+    await prisma.orm.public.NotificationJob.where({ khanawalId: shop.id }).deleteAll();
+    await prisma.orm.public.Review.where({ khanawalId: shop.id }).deleteAll();
+
+    // 2. Delete all orders referencing this Khanaval (OrderItem cascades / cleared explicitly)
+    const shopOrders = await prisma.orm.public.Order.where({ khanawalId: shop.id }).all();
+    for (const ord of shopOrders) {
+      await prisma.orm.public.NotificationJob.where({ orderId: ord.id }).deleteAll();
+      await prisma.orm.public.Review.where({ orderId: ord.id }).deleteAll();
+      await prisma.orm.public.OrderItem.where({ orderId: ord.id }).deleteAll();
+      await prisma.orm.public.Order.where({ id: ord.id }).deleteAll();
+    }
+
+    // 3. Remove menu items & carousel ads then delete the Khanaval row
+    await prisma.orm.public.MenuItem.where({ khanawalId: shop.id }).deleteAll();
+    await prisma.orm.public.AdCampaign.where({ khanawalId: shop.id }).deleteAll();
+    await prisma.orm.public.Khanawal.where({ id: shop.id }).deleteAll();
+
+    let ownerDeleted = false;
+    if (deleteOwner && shop.ownerId) {
+      const owner = await prisma.orm.public.User.where({ id: shop.ownerId }).first();
+      if (owner && owner.role === 'VENDOR') {
+        const [remainingShops, customerOrders, userReviews] = await Promise.all([
+          prisma.orm.public.Khanawal.where({ ownerId: owner.id }).all(),
+          prisma.orm.public.Order.where({ customerId: owner.id }).all(),
+          prisma.orm.public.Review.where({ customerId: owner.id }).all(),
+        ]);
+        if (remainingShops.length === 0 && customerOrders.length === 0 && userReviews.length === 0) {
+          await prisma.orm.public.User.where({ id: owner.id }).deleteAll();
+          ownerDeleted = true;
+        }
+      }
+    }
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'KHANAWAL_DELETED',
+      entityType: 'KHANAWAL',
+      entityId: shop.id,
+      details: {
+        name: shop.name,
+        city: shop.city,
+        ordersRemoved: shopOrders.length,
+        ownerDeleted,
+      },
+    });
+
+    res.json({ ok: true, deletedId: shop.id, ownerDeleted });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -635,6 +704,143 @@ router.delete('/ads/:id', async (req, res) => {
       entityType: 'AD_CAMPAIGN',
       entityId: existing.id,
       details: { headline: existing.headline },
+    });
+
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/admin/promos -> List admin-issued First 6 Months free promo codes
+router.get('/promos', async (_req, res) => {
+  try {
+    const promos = await prisma.orm.public.PromoCode
+      .orderBy((p) => p.createdAt.desc())
+      .all();
+    res.json({ promoCodes: promos.map(formatPromoForAdmin) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/admin/promos -> Generate a targeted First 6 Months FREE promo code for specific recipient(s)
+router.post('/promos', async (req, res) => {
+  try {
+    const {
+      code = '',
+      assignedToLabel = '',
+      assignedPhone = '',
+      maxUses = 1,
+      expiresInDays = null,
+    } = req.body || {};
+
+    let finalCode = normalizePromoCode(code);
+    if (finalCode && finalCode.length < 4) {
+      return res.status(400).json({ error: 'Custom promo code must be at least 4 characters (A-Z, 0-9).' });
+    }
+    if (!finalCode) {
+      for (let i = 0; i < 6; i += 1) {
+        const candidate = generatePromoCode('KHW');
+        const exists = await prisma.orm.public.PromoCode.where({ code: candidate }).first();
+        if (!exists) {
+          finalCode = candidate;
+          break;
+        }
+      }
+      if (!finalCode) finalCode = generatePromoCode('KHW');
+    } else {
+      const duplicate = await prisma.orm.public.PromoCode.where({ code: finalCode }).first();
+      if (duplicate) {
+        return res.status(409).json({ error: `Promo code "${finalCode}" already exists.` });
+      }
+    }
+
+    const parsedMaxUses = Math.max(1, Math.min(100, parseInt(maxUses, 10) || 1));
+    const parsedDays =
+      expiresInDays !== null && expiresInDays !== '' && Number(expiresInDays) > 0
+        ? Math.min(365, Math.round(Number(expiresInDays)))
+        : null;
+    const expiresAt = parsedDays ? new Date(Date.now() + parsedDays * 24 * 60 * 60 * 1000) : null;
+
+    const encryptedPhone = assignedPhone ? encryptOptionalAssignedPhone(assignedPhone) : null;
+    if (assignedPhone && String(assignedPhone).trim() && !encryptedPhone) {
+      return res.status(400).json({ error: 'Invalid recipient phone number format.' });
+    }
+
+    const created = await prisma.orm.public.PromoCode.create({
+      code: finalCode,
+      planType: 'FIRST_6M',
+      assignedToLabel: String(assignedToLabel || '').trim() || null,
+      assignedPhone: encryptedPhone,
+      maxUses: parsedMaxUses,
+      usedCount: 0,
+      isActive: true,
+      expiresAt,
+      redemptionsJson: '[]',
+    });
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'PROMO_CODE_CREATED',
+      entityType: 'PROMO_CODE',
+      entityId: created.id,
+      details: {
+        code: created.code,
+        assignedToLabel: created.assignedToLabel,
+        hasPhoneLock: Boolean(encryptedPhone),
+        maxUses: parsedMaxUses,
+        expiresAt,
+      },
+    });
+
+    res.status(201).json({ promoCode: formatPromoForAdmin(created) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/promos/:id -> Toggle promo code active state
+router.patch('/promos/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.PromoCode.where({ id: req.params.id }).first();
+    if (!existing) return res.status(404).json({ error: 'Promo code not found.' });
+
+    const { isActive } = req.body || {};
+    const updated = await prisma.orm.public.PromoCode
+      .where({ id: existing.id })
+      .update({
+        ...(typeof isActive === 'boolean' ? { isActive } : { isActive: !existing.isActive }),
+      });
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'PROMO_CODE_UPDATED',
+      entityType: 'PROMO_CODE',
+      entityId: updated.id,
+      details: { code: updated.code, isActive: updated.isActive },
+    });
+
+    res.json({ promoCode: formatPromoForAdmin(updated) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/promos/:id -> Delete a promo code
+router.delete('/promos/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.PromoCode.where({ id: req.params.id }).first();
+    if (!existing) return res.status(404).json({ error: 'Promo code not found.' });
+
+    await prisma.orm.public.PromoCode.where({ id: existing.id }).deleteAll();
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'PROMO_CODE_DELETED',
+      entityType: 'PROMO_CODE',
+      entityId: existing.id,
+      details: { code: existing.code },
     });
 
     res.json({ ok: true });

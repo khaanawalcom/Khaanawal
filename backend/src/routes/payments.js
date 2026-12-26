@@ -12,6 +12,7 @@ const {
   isRazorpayEnabled,
   createRazorpayOrder,
 } = require('../lib/razorpay');
+const { validatePromoForShop } = require('../lib/promo');
 
 const router = express.Router();
 
@@ -20,16 +21,55 @@ router.get('/razorpay/status', (_req, res) => {
   res.json({ configured: isRazorpayEnabled() });
 });
 
+// POST /api/payments/promo/validate -> Validate an admin-issued First 6 Months free promo code
+router.post('/promo/validate', optionalAuth, async (req, res) => {
+  try {
+    const { promoCode, khanawalId, onboardingTier } = req.body || {};
+    let shop = null;
+    if (khanawalId) {
+      shop = await prisma.orm.public.Khanawal
+        .where((k) => or(k.id.eq(String(khanawalId)), k.slug.eq(String(khanawalId))))
+        .first();
+      if (!shop) {
+        return res.status(404).json({ error: 'Khanaval not found.' });
+      }
+      if (req.user && req.user.role === 'VENDOR' && shop.ownerId !== req.user.id) {
+        return res.status(403).json({ error: 'Access denied for this shop.' });
+      }
+    }
+
+    const result = await validatePromoForShop({
+      code: promoCode,
+      user: req.user || null,
+      shop,
+      requestedPlan: onboardingTier || 'FIRST_6M',
+    });
+
+    res.json({
+      valid: true,
+      code: result.code,
+      plan: result.plan,
+      standardAmountInr: result.standardAmountInr,
+      originalAmountInr: result.originalAmountInr,
+      finalAmountInr: 0,
+      assignedToLabel: result.promo.assignedToLabel || null,
+      message: `Promo ${result.code} applied — First 6 Months plan is FREE (₹0 instead of ₹${result.originalAmountInr})!`,
+    });
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
 // POST /api/payments/razorpay/vendor-order -> Validate vendor application first, then create Razorpay order
 router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
   try {
     const { flow = 'SIGNUP' } = req.body || {};
 
     if (flow === 'PLATFORM_FEE') {
-      if (!req.user || req.user.role !== 'VENDOR') {
-        return res.status(401).json({ error: 'Please log in as vendor first.' });
+      if (!req.user || !['VENDOR', 'ADMIN'].includes(req.user.role)) {
+        return res.status(401).json({ error: 'Please log in as vendor or admin first.' });
       }
-      const { khanawalId, onboardingTier } = req.body || {};
+      const { khanawalId, onboardingTier, promoCode } = req.body || {};
       if (!khanawalId) {
         return res.status(400).json({ error: 'khanawalId is required for platform fee payment.' });
       }
@@ -39,8 +79,23 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       if (!shop) {
         return res.status(404).json({ error: 'Khanaval not found.' });
       }
-      if (shop.ownerId !== req.user.id) {
+      if (req.user.role !== 'ADMIN' && shop.ownerId !== req.user.id) {
         return res.status(403).json({ error: 'Access denied. You can only pay for your own shop.' });
+      }
+      if (promoCode && String(promoCode).trim()) {
+        const promoResult = await validatePromoForShop({
+          code: promoCode,
+          user: req.user,
+          shop,
+          requestedPlan: onboardingTier || 'FIRST_6M',
+        });
+        return res.json({
+          paymentSkipped: true,
+          freeViaPromo: true,
+          promoCode: promoResult.code,
+          amountInr: 0,
+          plan: promoResult.plan,
+        });
       }
       const { plan, amountInr } = resolveVendorPlan({
         requestedPlan: onboardingTier,
@@ -68,6 +123,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         panDocUrl = '',
         aadhaarNumber = '',
         aadhaarDocUrl = '',
+        promoCode = '',
       } = req.body || {};
 
       if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
@@ -83,6 +139,25 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       if (!aadhaarDocUrl && !aadhaarNumber) {
         return res.status(400).json({
           error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
+        });
+      }
+
+      if (promoCode && String(promoCode).trim()) {
+        const ownedShop = await prisma.orm.public.Khanawal
+          .where({ ownerId: req.user.id })
+          .first();
+        const promoResult = await validatePromoForShop({
+          code: promoCode,
+          user: req.user,
+          shop: ownedShop || null,
+          requestedPlan: 'FIRST_6M',
+        });
+        return res.json({
+          paymentSkipped: true,
+          freeViaPromo: true,
+          promoCode: promoResult.code,
+          amountInr: 0,
+          plan: promoResult.plan,
         });
       }
 

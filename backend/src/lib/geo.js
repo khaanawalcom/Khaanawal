@@ -44,6 +44,63 @@ const AREA_CENTERS = [
 const geocodeCache = new Map();
 const reverseGeocodeCache = new Map();
 
+function getGoogleMapsApiKey() {
+  return String(
+    process.env.GOOGLE_MAPS_API_KEY || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''
+  ).trim();
+}
+
+function pickGoogleAddressParts(result) {
+  const comps = Array.isArray(result?.address_components) ? result.address_components : [];
+  const findComp = (types) =>
+    comps.find((c) => Array.isArray(c.types) && types.some((t) => c.types.includes(t)))?.long_name || '';
+
+  const area =
+    findComp(['sublocality_level_1', 'sublocality', 'neighborhood']) ||
+    findComp(['locality', 'administrative_area_level_3']);
+  const city =
+    findComp(['locality']) || findComp(['administrative_area_level_2', 'administrative_area_level_3']);
+  const uniqueParts = [...new Set([area, city].filter(Boolean).map((s) => s.trim()))];
+  const label =
+    uniqueParts.join(', ') ||
+    (result?.formatted_address
+      ? String(result.formatted_address).split(',').slice(0, 2).join(', ').trim()
+      : '');
+  return { label, area: area || label, city: city || '' };
+}
+
+function decodeEncodedPolyline(encoded) {
+  const points = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let b;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = result & 1 ? ~(result >> 1) : result >> 1;
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = result & 1 ? ~(result >> 1) : result >> 1;
+    lng += dlng;
+
+    points.push([lat / 1e5, lng / 1e5]);
+  }
+  return points;
+}
+
 function findSearchedLocality(query) {
   const q = String(query || '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!q) return null;
@@ -66,7 +123,7 @@ function findSearchedLocality(query) {
   return best;
 }
 
-/** Resolve locality coordinates using built-in index first, then Nominatim OSM geocoding (no forced city bias on cross-city searches). */
+/** Resolve locality coordinates using built-in index first, then Google Geocoding API (no forced city bias on cross-city searches). */
 async function resolveLocalityCoords(query, cityHint = '') {
   const clean = String(query || '').trim();
   if (clean.length < 3) return null;
@@ -77,30 +134,31 @@ async function resolveLocalityCoords(query, cityHint = '') {
   const cacheKey = `${clean.toLowerCase()}::${String(cityHint || '').toLowerCase()}`;
   if (geocodeCache.has(cacheKey)) return geocodeCache.get(cacheKey);
 
-  const tryNominatim = async (searchText) => {
-    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(
-      searchText
-    )}`;
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'KhanawalApp/1.0' },
-      signal: AbortSignal.timeout(2500),
-    });
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) return null;
+
+  const tryGoogleGeocode = async (addressText) => {
+    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+      addressText
+    )}&region=in&components=country:IN&key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
     if (!res.ok) return null;
-    const rows = await res.json();
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const first = rows[0];
-    const lat = Number(first.lat);
-    const lng = Number(first.lon);
+    const data = await res.json();
+    if (data?.status !== 'OK' || !Array.isArray(data.results) || data.results.length === 0) {
+      return null;
+    }
+    const first = data.results[0];
+    const lat = Number(first?.geometry?.location?.lat);
+    const lng = Number(first?.geometry?.location?.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const shortName = String(first.display_name || clean).split(',').slice(0, 2).join(', ').trim();
-    return { label: shortName || clean, lat, lng };
+    const parts = pickGoogleAddressParts(first);
+    return { label: parts.label || clean, lat, lng };
   };
 
   try {
-    // Try query in India directly first so searching "Karad" or "Gadhinglaj" works regardless of active city pill
-    let result = await tryNominatim(`${clean}, India`);
+    let result = await tryGoogleGeocode(`${clean}, India`);
     if (!result && cityHint && !clean.toLowerCase().includes(cityHint.toLowerCase())) {
-      result = await tryNominatim(`${clean}, ${cityHint}, India`);
+      result = await tryGoogleGeocode(`${clean}, ${cityHint}, India`);
     }
     geocodeCache.set(cacheKey, result || null);
     return result || null;
@@ -149,7 +207,7 @@ function computeRelativeMapPin(refLat, refLng, shopLat, shopLng) {
   return { mapX, mapY };
 }
 
-/** Reverse-geocode coordinates into a clean locality + city label (Nominatim + built-in area fallback). */
+/** Reverse-geocode coordinates into a clean locality + city label (Google Geocoding API + built-in area fallback). */
 async function reverseGeocodeCoords(lat, lng) {
   const cleanLat = Number(lat);
   const cleanLng = Number(lng);
@@ -169,39 +227,26 @@ async function reverseGeocodeCoords(lat, lng) {
     }
   }
 
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
-      cleanLat
-    )}&lon=${encodeURIComponent(cleanLng)}&zoom=16&addressdetails=1`;
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'KhanawalApp/1.0' },
-      signal: AbortSignal.timeout(2500),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const addr = data?.address || {};
-      const locality =
-        addr.suburb ||
-        addr.neighbourhood ||
-        addr.city_district ||
-        addr.town ||
-        addr.village ||
-        addr.county ||
-        '';
-      const cityName = addr.city || addr.town || addr.state_district || addr.state || '';
-      const parts = [locality, cityName].filter(Boolean);
-      const uniqueParts = [...new Set(parts.map((p) => p.trim()))];
-      const label =
-        uniqueParts.join(', ') ||
-        (data?.display_name ? String(data.display_name).split(',').slice(0, 2).join(', ').trim() : '');
-      if (label) {
-        const result = { label, area: locality || label, city: cityName || '' };
-        reverseGeocodeCache.set(cacheKey, result);
-        return result;
+  const apiKey = getGoogleMapsApiKey();
+  if (apiKey) {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${encodeURIComponent(
+        `${cleanLat},${cleanLng}`
+      )}&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.status === 'OK' && Array.isArray(data.results) && data.results.length > 0) {
+          const parsed = pickGoogleAddressParts(data.results[0]);
+          if (parsed.label) {
+            reverseGeocodeCache.set(cacheKey, parsed);
+            return parsed;
+          }
+        }
       }
+    } catch {
+      // Fall back to nearest built-in area below
     }
-  } catch {
-    // Fall back to nearest built-in area below
   }
 
   if (nearestArea && nearestDist <= 25) {
@@ -223,12 +268,57 @@ async function reverseGeocodeCoords(lat, lng) {
   return fallback;
 }
 
+/**
+ * Compute live road/walking route via Google Routes API v2 (traffic-aware for DRIVE).
+ */
+async function computeGoogleRoute({ originLat, originLng, destLat, destLng, mode = 'driving' }) {
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) return null;
+
+  const isWalk = mode === 'foot' || mode === 'WALK';
+  const body = {
+    origin: { location: { latLng: { latitude: Number(originLat), longitude: Number(originLng) } } },
+    destination: { location: { latLng: { latitude: Number(destLat), longitude: Number(destLng) } } },
+    travelMode: isWalk ? 'WALK' : 'DRIVE',
+    ...(isWalk ? {} : { routingPreference: 'TRAFFIC_AWARE' }),
+    computeAlternativeRoutes: false,
+    languageCode: 'en-IN',
+    units: 'METRIC',
+  };
+
+  try {
+    const res = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const route = Array.isArray(data?.routes) ? data.routes[0] : null;
+    if (!route?.polyline?.encodedPolyline) return null;
+
+    const durationSec = parseInt(String(route.duration || '0').replace(/\D/g, ''), 10) || 0;
+    const distanceKm = Math.max(0.1, Math.round((Number(route.distanceMeters || 0) / 1000) * 10) / 10);
+    const durationMin = Math.max(1, Math.round(durationSec / 60));
+    const path = decodeEncodedPolyline(route.polyline.encodedPolyline);
+    return { distanceKm, durationMin, path, mode: isWalk ? 'foot' : 'driving' };
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   CITY_CENTERS,
   AREA_CENTERS,
   findSearchedLocality,
   resolveLocalityCoords,
   reverseGeocodeCoords,
+  computeGoogleRoute,
   clamp,
   haversineKm,
   extractCoordsFromGoogleMapsUrl,

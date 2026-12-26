@@ -1,0 +1,159 @@
+[
+  {
+    "id": "table.PromoCode",
+    "label": "Create table \"PromoCode\"",
+    "summary": "Creates table \"PromoCode\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PromoCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PromoCode\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PromoCode\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PromoCode\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PromoCode\"",
+        "sql": "CREATE TABLE \"public\".\"PromoCode\" (\n  \"assignedPhone\" text,\n  \"assignedToLabel\" text,\n  \"code\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"expiresAt\" timestamp(3),\n  \"id\" text NOT NULL,\n  \"isActive\" bool DEFAULT true NOT NULL,\n  \"maxUses\" int4 DEFAULT 1 NOT NULL,\n  \"planType\" text DEFAULT 'FIRST_6M' NOT NULL,\n  \"redemptionsJson\" text DEFAULT '[]' NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  \"usedCount\" int4 DEFAULT 0 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PromoCode\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PromoCode\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PromoCode\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Khanawal.promoCodeUsed",
+    "label": "Add column \"promoCodeUsed\" to \"Khanawal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "promoCodeUsed",
+        "table": "Khanawal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"promoCodeUsed\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "promoCodeUsed"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"promoCodeUsed\" on \"Khanawal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"promoCodeUsed\"",
+        "sql": "ALTER TABLE \"public\".\"Khanawal\" ADD COLUMN \"promoCodeUsed\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"promoCodeUsed\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "promoCodeUsed"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"promoCodeUsed\" on \"Khanawal\""
+        }
+      },
+      {
+        "description": "verify column \"promoCodeUsed\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Khanawal",
+          "promoCodeUsed",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PromoCode.PromoCode_code_key",
+    "label": "Create index \"PromoCode_code_key\" on \"PromoCode\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PromoCode_code_key",
+        "table": "PromoCode"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PromoCode_code_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PromoCode_code_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PromoCode_code_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PromoCode_code_key\"",
+        "sql": "CREATE UNIQUE INDEX \"PromoCode_code_key\" ON \"public\".\"PromoCode\" (\"code\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PromoCode_code_key\" exists on \"PromoCode\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PromoCode_code_key\"",
+          "i",
+          "I",
+          "\"public\".\"PromoCode\"",
+          "btree",
+          "[\"code\"]"
+        ]
+      }
+    ]
+  }
+]

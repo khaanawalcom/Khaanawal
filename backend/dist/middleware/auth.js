@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const { or } = require('@prisma/orm-postgres/orm-client');
 const { loadLocalEnv } = require('../lib/localEnv');
 const prisma = require('../lib/prisma');
+const { isTwilioVerifyConfigured } = require('../lib/twilio');
 const {
   decryptUserFields,
   phoneEncryptedCandidates,
@@ -213,7 +214,7 @@ function requireRole(...roles) {
 
 function requireVerifiedMobile(req, res, next) {
   requireAuth(req, res, () => {
-    if (!req.user.phoneVerified) {
+    if (isTwilioVerifyConfigured() && !req.user.phoneVerified) {
       return res.status(403).json({
         error: 'Please verify your mobile number via OTP before placing an order.',
         code: 'PHONE_VERIFICATION_REQUIRED',

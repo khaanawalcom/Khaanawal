@@ -9,6 +9,7 @@ const {
   CITY_CENTERS,
   resolveLocalityCoords,
   reverseGeocodeCoords,
+  computeGoogleRoute,
 } = require('../lib/geo');
 
 const router = express.Router();
@@ -225,6 +226,31 @@ router.get('/reverse-geocode', async (req, res) => {
     }
     const geo = await reverseGeocodeCoords(lat, lng);
     res.json(geo || { label: `GPS (${lat.toFixed(3)}, ${lng.toFixed(3)})`, area: '', city: '' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/khanawals/route -> Google Routes API v2 (traffic-aware DRIVE or WALK route)
+router.post('/route', async (req, res) => {
+  try {
+    const { originLat, originLng, destLat, destLng, mode = 'driving' } = req.body || {};
+    if (
+      ![originLat, originLng, destLat, destLng].every((v) => v !== undefined && Number.isFinite(Number(v)))
+    ) {
+      return res.status(400).json({ error: 'Valid origin and destination coordinates are required.' });
+    }
+    const route = await computeGoogleRoute({
+      originLat: Number(originLat),
+      originLng: Number(originLng),
+      destLat: Number(destLat),
+      destLng: Number(destLng),
+      mode,
+    });
+    if (!route) {
+      return res.json({ fallback: true });
+    }
+    res.json(route);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

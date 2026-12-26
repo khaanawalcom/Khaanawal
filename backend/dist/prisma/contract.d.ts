@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'4588ed36bdcdd361947ae82e488ddb1e1a270a17327d05ede27a691dcf97fc0f'>;
+  StorageHashBase<'2fa65df3a1467c4fb8b91131f652ddb5c64e496e5b29d974cdd5038ebe2bfa48'>;
 export type ExecutionHash =
-  ExecutionHashBase<'7ac762dbd2995e4daa95d3bb8803ae126d29fdf724f2a7d4c1627491fe987608'>;
+  ExecutionHashBase<'12b9c7f6dc388b09326c4d726bc4432e3ed46343e720356b55f40f6bfa9641f6'>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
 
@@ -391,6 +391,7 @@ export namespace Models {
     photosJson: FieldOutputTypes['public']['Khanawal']['photosJson'];
     planBillingCycle: FieldOutputTypes['public']['Khanawal']['planBillingCycle'];
     priceRange: FieldOutputTypes['public']['Khanawal']['priceRange'];
+    promoCodeUsed: FieldOutputTypes['public']['Khanawal']['promoCodeUsed'];
     rating: FieldOutputTypes['public']['Khanawal']['rating'];
     recommendations: FieldOutputTypes['public']['Khanawal']['recommendations'];
     rejectionReason: FieldOutputTypes['public']['Khanawal']['rejectionReason'];
@@ -532,6 +533,21 @@ export namespace Models {
     verified: FieldOutputTypes['public']['OtpRecord']['verified'];
     readonly [RelationKeys]?: never;
   };
+  export type public_PromoCode = {
+    assignedPhone: FieldOutputTypes['public']['PromoCode']['assignedPhone'];
+    assignedToLabel: FieldOutputTypes['public']['PromoCode']['assignedToLabel'];
+    code: FieldOutputTypes['public']['PromoCode']['code'];
+    createdAt: FieldOutputTypes['public']['PromoCode']['createdAt'];
+    expiresAt: FieldOutputTypes['public']['PromoCode']['expiresAt'];
+    id: FieldOutputTypes['public']['PromoCode']['id'];
+    isActive: FieldOutputTypes['public']['PromoCode']['isActive'];
+    maxUses: FieldOutputTypes['public']['PromoCode']['maxUses'];
+    planType: FieldOutputTypes['public']['PromoCode']['planType'];
+    redemptionsJson: FieldOutputTypes['public']['PromoCode']['redemptionsJson'];
+    updatedAt: FieldOutputTypes['public']['PromoCode']['updatedAt'];
+    usedCount: FieldOutputTypes['public']['PromoCode']['usedCount'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Review = {
     authorName: FieldOutputTypes['public']['Review']['authorName'];
     comment: FieldOutputTypes['public']['Review']['comment'];
@@ -588,6 +604,7 @@ export declare const models: {
     Order: Models.public_Order;
     OrderItem: Models.public_OrderItem;
     OtpRecord: Models.public_OtpRecord;
+    PromoCode: Models.public_PromoCode;
     Review: Models.public_Review;
     User: Models.public_User;
   };
@@ -1288,6 +1305,12 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/text@1', '₹90–₹160'>;
                   };
+                  readonly many: false;
+                };
+                readonly promoCodeUsed: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                   readonly many: false;
                 };
                 readonly rating: {
@@ -2229,6 +2252,116 @@ type ContractBase = Omit<
               indexes: readonly [];
               foreignKeys: readonly [];
             };
+            readonly PromoCode: {
+              columns: {
+                readonly assignedPhone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly assignedToLabel: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly expiresAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly maxUses: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly planType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'FIRST_6M'>;
+                  };
+                  readonly many: false;
+                };
+                readonly redemptionsJson: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', '[]'>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly usedCount: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'PromoCode_code_key';
+                  readonly columns: readonly ['code'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
             readonly Review: {
               columns: {
                 readonly authorName: {
@@ -2559,6 +2692,7 @@ type ContractBase = Omit<
     readonly Order: { readonly namespace: 'public' & NamespaceId; readonly model: 'Order' };
     readonly OrderItem: { readonly namespace: 'public' & NamespaceId; readonly model: 'OrderItem' };
     readonly OtpRecord: { readonly namespace: 'public' & NamespaceId; readonly model: 'OtpRecord' };
+    readonly PromoCode: { readonly namespace: 'public' & NamespaceId; readonly model: 'PromoCode' };
     readonly Review: { readonly namespace: 'public' & NamespaceId; readonly model: 'Review' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -2967,6 +3101,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly promoCodeUsed: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly rating: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
@@ -3130,6 +3268,7 @@ type ContractBase = Omit<
                 readonly photosJson: { readonly column: 'photosJson' };
                 readonly planBillingCycle: { readonly column: 'planBillingCycle' };
                 readonly priceRange: { readonly column: 'priceRange' };
+                readonly promoCodeUsed: { readonly column: 'promoCodeUsed' };
                 readonly rating: { readonly column: 'rating' };
                 readonly recommendations: { readonly column: 'recommendations' };
                 readonly rejectionReason: { readonly column: 'rejectionReason' };
@@ -3864,6 +4003,89 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly PromoCode: {
+            readonly fields: {
+              readonly assignedPhone: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly assignedToLabel: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly code: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly expiresAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly maxUses: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly planType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly redemptionsJson: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly usedCount: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'PromoCode';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly assignedPhone: { readonly column: 'assignedPhone' };
+                readonly assignedToLabel: { readonly column: 'assignedToLabel' };
+                readonly code: { readonly column: 'code' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly expiresAt: { readonly column: 'expiresAt' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly maxUses: { readonly column: 'maxUses' };
+                readonly planType: { readonly column: 'planType' };
+                readonly redemptionsJson: { readonly column: 'redemptionsJson' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+                readonly usedCount: { readonly column: 'usedCount' };
+              };
+            };
+          };
           readonly Review: {
             readonly fields: {
               readonly authorName: {
@@ -4433,6 +4655,43 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'OtpRecord';
             readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'PromoCode';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'cuid2'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'PromoCode';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'PromoCode';
+            readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
         },
