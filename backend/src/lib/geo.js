@@ -51,20 +51,31 @@ function getGoogleMapsApiKey() {
 }
 
 function pickGoogleAddressParts(result) {
-  const comps = Array.isArray(result?.address_components) ? result.address_components : [];
-  const findComp = (types) =>
-    comps.find((c) => Array.isArray(c.types) && types.some((t) => c.types.includes(t)))?.long_name || '';
+  const comps = Array.isArray(result?.address_components)
+    ? result.address_components
+    : Array.isArray(result?.addressComponents)
+    ? result.addressComponents
+    : [];
+  const findComp = (types) => {
+    const match = comps.find(
+      (c) => Array.isArray(c.types) && types.some((t) => c.types.includes(t))
+    );
+    return match?.longText || match?.long_name || '';
+  };
 
   const area =
-    findComp(['sublocality_level_1', 'sublocality', 'neighborhood']) ||
+    findComp(['sublocality_level_1', 'sublocality_level_2', 'sublocality', 'neighborhood']) ||
+    findComp(['route']) ||
+    String(result?.displayName?.text || '').trim() ||
     findComp(['locality', 'administrative_area_level_3']);
   const city =
     findComp(['locality']) || findComp(['administrative_area_level_2', 'administrative_area_level_3']);
   const uniqueParts = [...new Set([area, city].filter(Boolean).map((s) => s.trim()))];
+  const fallbackFormatted = result?.formattedAddress || result?.formatted_address || '';
   const label =
     uniqueParts.join(', ') ||
-    (result?.formatted_address
-      ? String(result.formatted_address).split(',').slice(0, 2).join(', ').trim()
+    (fallbackFormatted
+      ? String(fallbackFormatted).split(',').slice(0, 2).join(', ').trim()
       : '');
   return { label, area: area || label, city: city || '' };
 }
@@ -138,21 +149,55 @@ async function resolveLocalityCoords(query, cityHint = '') {
   if (!apiKey) return null;
 
   const tryGoogleGeocode = async (addressText) => {
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-      addressText
-    )}&region=in&components=country:IN&key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (data?.status !== 'OK' || !Array.isArray(data.results) || data.results.length === 0) {
+    try {
+      const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
+        addressText
+      )}&region=in&components=country:IN&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(3500) });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.status === 'OK' && Array.isArray(data.results) && data.results.length > 0) {
+          const first = data.results[0];
+          const lat = Number(first?.geometry?.location?.lat);
+          const lng = Number(first?.geometry?.location?.lng);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            const parts = pickGoogleAddressParts(first);
+            return { label: parts.label || clean, lat, lng };
+          }
+        }
+      }
+    } catch {
+      // Fall through to Places API (New)
+    }
+
+    // Places API (New) text search fallback (works on projects using new Places API without legacy Geocoding)
+    try {
+      const pRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask':
+            'places.displayName,places.formattedAddress,places.addressComponents,places.location',
+        },
+        body: JSON.stringify({
+          textQuery: addressText,
+          regionCode: 'IN',
+          maxResultCount: 1,
+        }),
+        signal: AbortSignal.timeout(3500),
+      });
+      if (!pRes.ok) return null;
+      const pData = await pRes.json();
+      const firstPlace = Array.isArray(pData?.places) ? pData.places[0] : null;
+      const lat = Number(firstPlace?.location?.latitude);
+      const lng = Number(firstPlace?.location?.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      const parts = pickGoogleAddressParts(firstPlace);
+      return { label: parts.label || firstPlace?.displayName?.text || clean, lat, lng };
+    } catch {
       return null;
     }
-    const first = data.results[0];
-    const lat = Number(first?.geometry?.location?.lat);
-    const lng = Number(first?.geometry?.location?.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const parts = pickGoogleAddressParts(first);
-    return { label: parts.label || clean, lat, lng };
   };
 
   try {
@@ -238,6 +283,41 @@ async function reverseGeocodeCoords(lat, lng) {
         const data = await res.json();
         if (data?.status === 'OK' && Array.isArray(data.results) && data.results.length > 0) {
           const parsed = pickGoogleAddressParts(data.results[0]);
+          if (parsed.label) {
+            reverseGeocodeCache.set(cacheKey, parsed);
+            return parsed;
+          }
+        }
+      }
+    } catch {
+      // Fall through to Places API (New)
+    }
+
+    // Places API (New) nearby lookup fallback for clean area + city label
+    try {
+      const pRes = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.addressComponents',
+        },
+        body: JSON.stringify({
+          locationRestriction: {
+            circle: {
+              center: { latitude: cleanLat, longitude: cleanLng },
+              radius: 1000,
+            },
+          },
+          maxResultCount: 1,
+        }),
+        signal: AbortSignal.timeout(3500),
+      });
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        const firstPlace = Array.isArray(pData?.places) ? pData.places[0] : null;
+        if (firstPlace) {
+          const parsed = pickGoogleAddressParts(firstPlace);
           if (parsed.label) {
             reverseGeocodeCache.set(cacheKey, parsed);
             return parsed;
