@@ -54,7 +54,6 @@ export default function HomePage() {
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
   const shouldScrollOnGpsRef = useRef(false);
   const fetchSeqRef = useRef(0);
-  const autoGpsRequestedRef = useRef(false);
   const manualLocationLockRef = useRef(false);
   const citiesRef = useRef(cities);
   useEffect(() => {
@@ -406,47 +405,6 @@ export default function HomePage() {
     },
     [scrollToMapAndResults]
   );
-
-  // Auto-detect user's live GPS coordinates strictly ONCE on initial mount if permission was already granted
-  useEffect(() => {
-    if (autoGpsRequestedRef.current) return;
-    autoGpsRequestedRef.current = true;
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.geolocation ||
-      !navigator.permissions?.query
-    ) {
-      return;
-    }
-    let cancelled = false;
-    navigator.permissions
-      .query({ name: "geolocation" as PermissionName })
-      .then((status) => {
-        if (cancelled || status.state !== "granted" || manualLocationLockRef.current) return;
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            if (!cancelled && !manualLocationLockRef.current) {
-              applyResolvedCoordinates(
-                pos.coords.latitude,
-                pos.coords.longitude,
-                false,
-                pos.coords.accuracy
-              );
-            }
-          },
-          () => {
-            // Keep selected city default if passive check fails
-          },
-          { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
-        );
-      })
-      .catch(() => {
-        // Permissions API unsupported
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [applyResolvedCoordinates]);
 
   function handleUseLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
