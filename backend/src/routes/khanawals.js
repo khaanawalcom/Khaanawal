@@ -105,16 +105,13 @@ router.get('/', optionalAuth, async (req, res) => {
         : allLive;
 
     const withDistances = scopedBase.map((k) => {
-      const dist = refCoords
-        ? haversineKm(refCoords.lat, refCoords.lng, k.lat, k.lng)
+      const hasValidCoords =
+        Number.isFinite(Number(k.lat)) && Number.isFinite(Number(k.lng));
+      const realDistFromCenter = hasValidCoords
+        ? haversineKm(effectiveDistanceBase.lat, effectiveDistanceBase.lng, k.lat, k.lng)
         : k.distanceKm;
-      const realDistFromCenter = haversineKm(
-        effectiveDistanceBase.lat,
-        effectiveDistanceBase.lng,
-        k.lat,
-        k.lng
-      );
-      const travel = refCoords ? Math.max(2, Math.round(dist * 4)) : k.travelTimeMin;
+      const dist = refCoords ? realDistFromCenter : hasValidCoords ? realDistFromCenter : k.distanceKm;
+      const travel = hasValidCoords ? Math.max(2, Math.round(dist * 4)) : k.travelTimeMin;
       const pin = refCoords
         ? computeRelativeMapPin(refCoords.lat, refCoords.lng, k.lat, k.lng)
         : { mapX: k.mapX, mapY: k.mapY };

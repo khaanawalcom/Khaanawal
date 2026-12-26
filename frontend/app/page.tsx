@@ -50,6 +50,7 @@ export default function HomePage() {
   const watchIdRef = useRef<number | null>(null);
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
   const shouldScrollOnGpsRef = useRef(false);
+  const fetchSeqRef = useRef(0);
 
   const [khanawals, setKhanawals] = useState<Khanawal[]>([]);
   const [nearestFallback, setNearestFallback] = useState<Khanawal[]>([]);
@@ -106,13 +107,15 @@ export default function HomePage() {
   }, [searchQuery, gpsDisplayLabel]);
 
   const loadKhanawals = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoadingList(true);
     setLoadError(null);
     try {
+      const isGpsOrPin = (locationMode === "gps" || locationMode === "pin") && Boolean(userCoords);
       const params = new URLSearchParams({
         city,
         type: mealFilter,
-        q: gpsDisplayLabel ? "" : debouncedQuery,
+        q: gpsDisplayLabel || isGpsOrPin ? "" : debouncedQuery,
         maxDistance: String(radiusKm),
         sort: sortBy,
       });
@@ -120,7 +123,7 @@ export default function HomePage() {
         params.set("lat", String(userCoords.lat));
         params.set("lng", String(userCoords.lng));
       }
-      if (locationMode === "gps" && userCoords && gpsDisplayLabel) {
+      if (locationMode === "gps" && userCoords) {
         params.set("gpsActive", "1");
       }
       const res = await apiFetch<{
@@ -132,6 +135,7 @@ export default function HomePage() {
         cities?: CityItem[];
         ads: AdCampaign[];
       }>(`/api/khanawals?${params.toString()}`);
+      if (seq !== fetchSeqRef.current) return;
       setKhanawals(res.khanawals);
       setNearestFallback(res.nearestFallback || []);
       setFallbackApplied(Boolean(res.fallbackApplied));
@@ -144,6 +148,7 @@ export default function HomePage() {
       }
       setAds(res.ads);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       setKhanawals([]);
       setNearestFallback([]);
       setFallbackApplied(false);
@@ -154,9 +159,11 @@ export default function HomePage() {
           : "Unable to connect to the Khanaval API server."
       );
     } finally {
-      setLoadingList(false);
+      if (seq === fetchSeqRef.current) {
+        setLoadingList(false);
+      }
     }
-  }, [city, mealFilter, debouncedQuery, radiusKm, sortBy, userCoords, locationMode, gpsDisplayLabel]);
+  }, [city, mealFilter, debouncedQuery, radiusKm, sortBy, userCoords, locationMode, gpsDisplayLabel, setCities]);
 
   useEffect(() => {
     if (getStoredToken()) {
@@ -231,82 +238,124 @@ export default function HomePage() {
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }
 
-  async function applyResolvedCoordinates(lat: number, lng: number, shouldScroll: boolean) {
-    const next = {
-      lat: Number(lat.toFixed(6)),
-      lng: Number(lng.toFixed(6)),
-    };
-    lastGpsRef.current = next;
-    setUserCoords(next);
-    setMapCenter(next);
-    setLocatingGps(false);
+  const applyResolvedCoordinates = useCallback(
+    async (lat: number, lng: number, shouldScroll: boolean) => {
+      const next = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+      };
+      lastGpsRef.current = next;
+      setLocationMode("gps");
+      setUserCoords(next);
+      setMapCenter(next);
+      setLocatingGps(false);
 
-    if (shouldScroll) {
-      shouldScrollOnGpsRef.current = false;
-      scrollToMapAndResults();
-    }
-
-    let readable = "";
-    let resolvedCity = "";
-
-    try {
-      const geo = await apiFetch<{ label: string; area: string; city: string }>(
-        `/api/khanawals/reverse-geocode?lat=${next.lat}&lng=${next.lng}`
-      );
-      if (geo?.label) readable = geo.label;
-      if (geo?.city) resolvedCity = geo.city;
-    } catch {
-      // Fallback directly to OpenStreetMap Nominatim in browser
-    }
-
-    if (!readable) {
-      try {
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
-            next.lat
-          )}&lon=${encodeURIComponent(next.lng)}&zoom=16&addressdetails=1`
-        );
-        if (res.ok) {
-          const data = await res.json();
-          const addr = data?.address || {};
-          const locality =
-            addr.suburb ||
-            addr.neighbourhood ||
-            addr.city_district ||
-            addr.town ||
-            addr.village ||
-            addr.county ||
-            "";
-          const cityName = addr.city || addr.town || addr.state_district || "";
-          const parts = [...new Set([locality, cityName].filter(Boolean).map((s: string) => s.trim()))];
-          readable =
-            parts.join(", ") ||
-            (data?.display_name ? String(data.display_name).split(",").slice(0, 2).join(", ").trim() : "");
-          if (cityName) resolvedCity = cityName;
-        }
-      } catch {
-        // Ignore network errors
+      if (shouldScroll) {
+        shouldScrollOnGpsRef.current = false;
+        scrollToMapAndResults();
       }
-    }
 
-    if (!readable) {
-      readable = `GPS (${next.lat.toFixed(3)}, ${next.lng.toFixed(3)})`;
-    }
+      let readable = "";
+      let resolvedCity = "";
 
-    setLocationLabel(readable);
-    setGpsDisplayLabel(readable);
-    setSearchQuery(readable);
-    setDebouncedQuery("");
+      try {
+        const geo = await apiFetch<{ label: string; area: string; city: string }>(
+          `/api/khanawals/reverse-geocode?lat=${next.lat}&lng=${next.lng}`
+        );
+        if (geo?.label) readable = geo.label;
+        if (geo?.city) resolvedCity = geo.city;
+      } catch {
+        // Fallback directly to OpenStreetMap Nominatim in browser
+      }
 
-    if (resolvedCity) {
-      const matched = cities.find(
-        (c) =>
-          c.name.toLowerCase() === resolvedCity.toLowerCase() ||
-          resolvedCity.toLowerCase().includes(c.name.toLowerCase())
-      );
-      if (matched) setCity(matched.name);
+      if (!readable) {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
+              next.lat
+            )}&lon=${encodeURIComponent(next.lng)}&zoom=16&addressdetails=1`
+          );
+          if (res.ok) {
+            const data = await res.json();
+            const addr = data?.address || {};
+            const locality =
+              addr.suburb ||
+              addr.neighbourhood ||
+              addr.city_district ||
+              addr.town ||
+              addr.village ||
+              addr.county ||
+              "";
+            const cityName = addr.city || addr.town || addr.state_district || "";
+            const parts = [
+              ...new Set([locality, cityName].filter(Boolean).map((s: string) => s.trim())),
+            ];
+            readable =
+              parts.join(", ") ||
+              (data?.display_name
+                ? String(data.display_name).split(",").slice(0, 2).join(", ").trim()
+                : "");
+            if (cityName) resolvedCity = cityName;
+          }
+        } catch {
+          // Ignore network errors
+        }
+      }
+
+      if (!readable) {
+        readable = `GPS (${next.lat.toFixed(3)}, ${next.lng.toFixed(3)})`;
+      }
+
+      setLocationLabel(readable);
+      setGpsDisplayLabel(readable);
+      setSearchQuery(readable);
+      setDebouncedQuery("");
+
+      if (resolvedCity) {
+        const matched = cities.find(
+          (c) =>
+            c.name.toLowerCase() === resolvedCity.toLowerCase() ||
+            resolvedCity.toLowerCase().includes(c.name.toLowerCase())
+        );
+        if (matched) setCity(matched.name);
+      }
+    },
+    [cities]
+  );
+
+  // Auto-detect user's live GPS coordinates silently on load if geolocation permission was already granted
+  useEffect(() => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.geolocation ||
+      !navigator.permissions?.query
+    ) {
+      return;
     }
-  }
+    let cancelled = false;
+    navigator.permissions
+      .query({ name: "geolocation" as PermissionName })
+      .then((status) => {
+        if (cancelled || status.state !== "granted") return;
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (!cancelled) {
+              applyResolvedCoordinates(pos.coords.latitude, pos.coords.longitude, false);
+            }
+          },
+          () => {
+            // Keep selected city default if passive check fails
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+        );
+      })
+      .catch(() => {
+        // Permissions API unsupported
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyResolvedCoordinates]);
 
   function handleUseLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -328,7 +377,25 @@ export default function HomePage() {
     setDebouncedQuery("");
     setSortBy("nearest");
 
-    // Fast initial fix (works reliably on both mobile GPS and desktop Wi-Fi location)
+    const startWatch = () => {
+      watchIdRef.current = navigator.geolocation.watchPosition(
+        (watchPos) => {
+          const next = {
+            lat: Number(watchPos.coords.latitude.toFixed(6)),
+            lng: Number(watchPos.coords.longitude.toFixed(6)),
+          };
+          if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
+            applyResolvedCoordinates(watchPos.coords.latitude, watchPos.coords.longitude, false);
+          }
+        },
+        () => {
+          // Keep current fix if background watch times out
+        },
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+      );
+    };
+
+    // High accuracy first so desktop/mobile don't jump to coarse ISP tower cities (like Nashik)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         applyResolvedCoordinates(
@@ -336,55 +403,42 @@ export default function HomePage() {
           pos.coords.longitude,
           shouldScrollOnGpsRef.current
         );
-
-        // Start passive background watch for movement updates (>= 80m)
-        watchIdRef.current = navigator.geolocation.watchPosition(
-          (watchPos) => {
-            const next = {
-              lat: Number(watchPos.coords.latitude.toFixed(6)),
-              lng: Number(watchPos.coords.longitude.toFixed(6)),
-            };
-            if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
-              applyResolvedCoordinates(watchPos.coords.latitude, watchPos.coords.longitude, false);
-            }
-          },
-          () => {
-            // Keep first fix if passive high-accuracy watch times out later
-          },
-          { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
-        );
+        startWatch();
       },
-      async (err) => {
+      (err) => {
         if (err?.code === 1) {
           setLocatingGps(false);
           shouldScrollOnGpsRef.current = false;
           setSearchQuery("");
           stopLiveLocation(city);
-          alert("Location permission was denied. Allow location access in browser settings or type your area.");
+          alert(
+            "Location permission was denied. Allow location access in browser settings or click directly on the map to drop a pin."
+          );
           return;
         }
-        // Fallback to IP location when browser GPS hardware/timeout is unavailable
-        try {
-          const ipRes = await fetch("https://ipapi.co/json/");
-          if (ipRes.ok) {
-            const ipData = await ipRes.json();
-            const ipLat = Number(ipData?.latitude);
-            const ipLng = Number(ipData?.longitude);
-            if (Number.isFinite(ipLat) && Number.isFinite(ipLng)) {
-              await applyResolvedCoordinates(ipLat, ipLng, true);
-              return;
-            }
-          }
-        } catch {
-          // Ignore IP fallback error
-        }
-        setLocatingGps(false);
-        shouldScrollOnGpsRef.current = false;
-        setSearchQuery("");
-        stopLiveLocation(city);
-        alert("Unable to detect live location automatically. Please type your area or city.");
+        // Retry once without high-accuracy timeout; avoid unreliable IP geolocation hubs
+        navigator.geolocation.getCurrentPosition(
+          (fallbackPos) => {
+            applyResolvedCoordinates(
+              fallbackPos.coords.latitude,
+              fallbackPos.coords.longitude,
+              shouldScrollOnGpsRef.current
+            );
+            startWatch();
+          },
+          () => {
+            setLocatingGps(false);
+            shouldScrollOnGpsRef.current = false;
+            setSearchQuery("");
+            stopLiveLocation(city);
+            alert(
+              "Unable to read device GPS automatically. Please allow location access or click anywhere on the map to pin your exact spot."
+            );
+          },
+          { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 }
+        );
       },
-      { enableHighAccuracy: false, maximumAge: 60000, timeout: 8000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
     );
   }
 
@@ -908,6 +962,13 @@ export default function HomePage() {
             <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+            <a
+              href="tel:+918793159153"
+              className="text-[#536058] font-semibold hover:text-[#617947] inline-flex items-center gap-1"
+            >
+              📞 87931 59153
+            </a>
+            <span>·</span>
             <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#617947]">
               {t.vendorDashboard}
             </Link>

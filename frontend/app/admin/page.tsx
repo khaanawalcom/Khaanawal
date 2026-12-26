@@ -228,6 +228,12 @@ export default function AdminDashboardPage() {
     await loadOverview();
   }
 
+  async function deleteReview(id: string) {
+    await apiFetch(`/api/admin/reviews/${id}`, { method: "DELETE" });
+    setToast("Customer review deleted.");
+    await loadOverview();
+  }
+
   async function addCity(e: React.FormEvent) {
     e.preventDefault();
     if (!newCityName.trim()) return;
@@ -1928,20 +1934,29 @@ export default function AdminDashboardPage() {
                           🎥 Attached Review Video: {rev.videoUrl}
                         </div>
                       )}
-                      <div className="flex gap-2 pt-1">
-                        {(["APPROVED", "FLAGGED", "HIDDEN"] as const).map((st) => (
-                          <button
-                            key={st}
-                            type="button"
-                            onClick={() => moderateReview(rev.id, st)}
-                            className={`px-2.5 py-1 rounded-[7px] text-[11px] font-bold border cursor-pointer ${rev.moderationStatus === st
-                              ? "bg-[#617947] text-white border-[#617947]"
-                              : "bg-white border-[#e7e9e2] text-[#536058]"
-                              }`}
-                          >
-                            {st}
-                          </button>
-                        ))}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex gap-2">
+                          {(["APPROVED", "FLAGGED", "HIDDEN"] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => moderateReview(rev.id, st)}
+                              className={`px-2.5 py-1 rounded-[7px] text-[11px] font-bold border cursor-pointer ${rev.moderationStatus === st
+                                ? "bg-[#617947] text-white border-[#617947]"
+                                : "bg-white border-[#e7e9e2] text-[#536058]"
+                                }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteReview(rev.id)}
+                          className="px-3 py-1 rounded-[7px] text-[11px] font-bold border border-[#e7b9b2] bg-[#fdf2f0] text-[#b9493f] hover:bg-[#fbe5e1] cursor-pointer"
+                        >
+                          Delete Review
+                        </button>
                       </div>
                     </div>
                   ))}

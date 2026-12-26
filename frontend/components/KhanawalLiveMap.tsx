@@ -612,7 +612,11 @@ export default function KhanawalLiveMap({
         {isLiveGps ? (
           <>
             <span className="w-2 h-2 rounded-full bg-[#3282db] animate-pulse shrink-0" />
-            <span className="truncate">Live GPS · {radiusKm} km</span>
+            <span className="truncate">
+              {locationLabel && locationLabel !== "Live GPS tracking"
+                ? `${locationLabel} · ${radiusKm} km`
+                : `Live GPS · ${radiusKm} km`}
+            </span>
           </>
         ) : isPinnedLocation ? (
           <>

@@ -943,4 +943,45 @@ router.delete('/ads/:adId', requireRole('VENDOR', 'ADMIN'), async (req, res) => 
   }
 });
 
+// DELETE /api/vendor/reviews/:reviewId -> Delete customer review (owner or Admin)
+router.delete('/reviews/:reviewId', requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.Review
+      .include('khanawal')
+      .first({ id: req.params.reviewId });
+    if (!existing) return res.status(404).json({ error: 'Review not found.' });
+    if (req.user.role !== 'ADMIN' && existing.khanawal.ownerId !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied. You can only delete reviews for your own shop.' });
+    }
+
+    await prisma.orm.public.Review.where({ id: existing.id }).delete();
+
+    const approvedReviews = await prisma.orm.public.Review
+      .select('rating')
+      .where({ khanawalId: existing.khanawalId, moderationStatus: 'APPROVED' })
+      .all();
+    const reviewCount = approvedReviews.length;
+    const rating =
+      reviewCount > 0
+        ? Math.round((approvedReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+        : 4.8;
+    await prisma.orm.public.Khanawal
+      .where({ id: existing.khanawalId })
+      .update({ rating, reviewCount });
+
+    await logAudit({
+      actorId: req.user.id,
+      actorRole: req.user.role,
+      action: 'VENDOR_REVIEW_DELETED',
+      entityType: 'REVIEW',
+      entityId: existing.id,
+      details: { khanawalId: existing.khanawalId, authorName: existing.authorName },
+    });
+
+    res.json({ success: true, rating, reviewCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

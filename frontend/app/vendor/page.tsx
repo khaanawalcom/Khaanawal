@@ -541,6 +541,12 @@ export default function VendorDashboardPage() {
     await loadDashboard(false);
   }
 
+  async function handleDeleteReview(reviewId: string) {
+    await apiFetch(`/api/vendor/reviews/${reviewId}`, { method: "DELETE" });
+    setToast(v.toastReviewDeleted);
+    await loadDashboard(false);
+  }
+
   async function handlePayPlatformFee() {
     if (!activeKhanawal) return;
     setErrorMsg("");
@@ -1951,10 +1957,19 @@ export default function VendorDashboardPage() {
                                       </span>
                                     )}
                                   </div>
-                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[11.5px] font-bold">
-                                    {"★".repeat(stars)}
-                                    {"☆".repeat(5 - stars)} ({rev.rating}/5)
-                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#fef7e6] border border-[#f3d99b] text-[#9b6a09] text-[11.5px] font-bold">
+                                      {"★".repeat(stars)}
+                                      {"☆".repeat(5 - stars)} ({rev.rating}/5)
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteReview(rev.id)}
+                                      className="px-2.5 py-0.5 rounded-full bg-[#fdf2f0] border border-[#e7b9b2] text-[#b9493f] hover:bg-[#fbe5e1] text-[11px] font-bold cursor-pointer"
+                                    >
+                                      {v.deleteBtn}
+                                    </button>
+                                  </div>
                                 </div>
                                 <p className="text-[13px] text-[#35423a] m-0 leading-[1.5]">
                                   {rev.comment}

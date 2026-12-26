@@ -78,7 +78,7 @@ export default function KitchenMediaCarousel({
     if (items.length <= 1 || paused || current?.type === "video") return;
     const timer = setInterval(() => {
       setIndex((prev) => (prev + 1) % items.length);
-    }, 3500);
+    }, 2000);
     return () => clearInterval(timer);
   }, [items.length, paused, current?.type]);
 

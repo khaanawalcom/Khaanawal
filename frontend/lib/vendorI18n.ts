@@ -145,6 +145,7 @@ export interface VendorTranslationStrings {
   toastAdUpdated: string;
   toastAdRemoved: string;
   toastFeePaid: string;
+  toastReviewDeleted: string;
   tabOrders: string;
   tabShopProfile: string;
   tabMenu: string;
@@ -301,6 +302,7 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "Carousel advertisement updated!",
     toastAdRemoved: "Advertisement removed.",
     toastFeePaid: "Platform fee paid! Your shop listing is now LIVE.",
+    toastReviewDeleted: "Customer review deleted.",
     tabOrders: "Orders & Queue",
     tabShopProfile: "Shop Profile & Photos",
     tabMenu: "Menu & Dishes",
@@ -456,6 +458,7 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "कॅरोसेल जाहिरात अद्यतनित झाली!",
     toastAdRemoved: "जाहिरात काढली.",
     toastFeePaid: "प्लॅटफॉर्म शुल्क भरले! तुमचे दुकान आता LIVE आहे.",
+    toastReviewDeleted: "ग्राहकाचा रिव्ह्यू हटवला.",
     tabOrders: "ऑर्डर्स व रांग",
     tabShopProfile: "दुकान माहिती व फोटो",
     tabMenu: "मेनू व पदार्थ",
@@ -611,6 +614,7 @@ export const VENDOR_TRANSLATIONS: Record<LangCode, VendorTranslationStrings> = {
     toastAdUpdated: "कैरोसेल विज्ञापन अपडेट हो गया!",
     toastAdRemoved: "विज्ञापन हटाया गया।",
     toastFeePaid: "प्लेटफॉर्म शुल्क भरा गया! आपकी दुकान अब LIVE है।",
+    toastReviewDeleted: "ग्राहक समीक्षा हटाई गई।",
     tabOrders: "ऑर्डर और कतार",
     tabShopProfile: "दुकान प्रोफ़ाइल और फ़ोटो",
     tabMenu: "मेन्यू और डिश",

@@ -205,6 +205,20 @@ router.post('/khanawals/:id/status', async (req, res) => {
   }
 });
 
+async function recalculateKhanawalRating(khanawalId) {
+  const approvedReviews = await prisma.orm.public.Review
+    .select('rating')
+    .where({ khanawalId, moderationStatus: 'APPROVED' })
+    .all();
+  const reviewCount = approvedReviews.length;
+  const rating =
+    reviewCount > 0
+      ? Math.round((approvedReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount) * 10) / 10
+      : 4.8;
+  await prisma.orm.public.Khanawal.where({ id: khanawalId }).update({ rating, reviewCount });
+  return { rating, reviewCount };
+}
+
 // PATCH /api/admin/reviews/:id -> Moderate review (APPROVED | FLAGGED | HIDDEN)
 router.patch('/reviews/:id', async (req, res) => {
   try {
@@ -212,6 +226,8 @@ router.patch('/reviews/:id', async (req, res) => {
     const review = await prisma.orm.public.Review
       .where({ id: req.params.id })
       .update({ moderationStatus });
+
+    await recalculateKhanawalRating(review.khanawalId);
 
     await logAudit({
       actorRole: 'ADMIN',
@@ -222,6 +238,29 @@ router.patch('/reviews/:id', async (req, res) => {
     });
 
     res.json({ review });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/admin/reviews/:id -> Permanently delete customer review and recalculate rating
+router.delete('/reviews/:id', async (req, res) => {
+  try {
+    const existing = await prisma.orm.public.Review.first({ id: req.params.id });
+    if (!existing) return res.status(404).json({ error: 'Review not found.' });
+
+    await prisma.orm.public.Review.where({ id: existing.id }).delete();
+    const summary = await recalculateKhanawalRating(existing.khanawalId);
+
+    await logAudit({
+      actorRole: 'ADMIN',
+      action: 'REVIEW_DELETED',
+      entityType: 'REVIEW',
+      entityId: existing.id,
+      details: { khanawalId: existing.khanawalId, authorName: existing.authorName },
+    });
+
+    res.json({ success: true, ...summary });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

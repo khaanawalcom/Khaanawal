@@ -152,7 +152,7 @@ export default function AdCarousel({
 
   useEffect(() => {
     if (slides.length <= 1 || paused) return;
-    const timer = setInterval(goNext, 3500);
+    const timer = setInterval(goNext, 2000);
     return () => clearInterval(timer);
   }, [slides.length, paused, goNext]);
 
