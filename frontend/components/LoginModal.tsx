@@ -22,13 +22,6 @@ interface AuthPanelProps {
   onVerified: (user: User) => void;
 }
 
-const DEMO_VENDORS = [
-  { label: "Aai’s Kitchen", id: "aai@khanawal.in", pass: "khanawal123" },
-  { label: "Mauli Khanawal", id: "mauli@khanawal.in", pass: "khanawal123" },
-  { label: "Gharacha Swaad", id: "swaad@khanawal.in", pass: "khanawal123" },
-  { label: "Annapurna Mess", id: "annapurna@khanawal.in", pass: "khanawal123" },
-];
-
 function PasswordEyeToggle({
   visible,
   onToggle,
@@ -93,10 +86,7 @@ export function AuthPanel({
   const router = useRouter();
   const { cities } = useCities();
   const a = AUTH_I18N[lang];
-  const tr = useAutoTranslate(lang, [
-    ...cities.map((c) => c.name),
-    ...DEMO_VENDORS.map((v) => v.label),
-  ]);
+  const tr = useAutoTranslate(lang, [...cities.map((c) => c.name)]);
   const [role, setRole] = useState<AuthRole>(defaultRole);
   const [mode, setMode] = useState<AuthMode>(defaultMode);
 
@@ -411,48 +401,6 @@ export function AuthPanel({
               ? a.openAdminPanelBtn
               : a.loginAsClientBtn}
           </button>
-
-          {role === "CUSTOMER" && (
-            <div className="bg-[#f4f7ef] rounded-[12px] p-3 flex items-center justify-between gap-2 text-[12px] text-[#536058]">
-              <span>
-                {a.demoClientPrefix} <b>client@khanawal.in</b> / <b>client123</b>
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIdentifier("client@khanawal.in");
-                  setPassword("client123");
-                }}
-                className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer"
-              >
-                {a.fillClientBtn}
-              </button>
-            </div>
-          )}
-
-          {role === "VENDOR" && (
-            <div className="bg-[#f4f7ef] rounded-[12px] p-3 space-y-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-[#617947]">
-                {a.demoVendorHeading}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {DEMO_VENDORS.map((v) => (
-                  <button
-                    key={v.id}
-                    type="button"
-                    onClick={() => {
-                      setIdentifier(v.id);
-                      setPassword(v.pass);
-                    }}
-                    className="px-2.5 py-1 rounded-full bg-white border border-[#c6d3b6] text-[11px] font-semibold text-[#617947] cursor-pointer hover:bg-[#edf1e6]"
-                  >
-                    {tr(v.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
         </form>
       ) : (
         <form onSubmit={handleSignup} className="space-y-3">

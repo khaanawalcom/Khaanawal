@@ -106,8 +106,6 @@ async function verifyMigration() {
   const admin = await findUserByIdentifier('admin@khaanawal.com', 'ADMIN');
   const adminPasswordOk = admin ? verifyPassword('Lisha@291122', admin.passwordHash) : false;
   const adminEmailDecryptedOk = admin ? decryptField(admin.email) === 'admin@khaanawal.com' : false;
-  const mauli = await findUserByIdentifier('mauli@khanawal.in');
-  const mauliEmailDecryptedOk = mauli ? decryptField(mauli.email) === 'mauli@khanawal.in' : false;
 
   console.log(
     JSON.stringify(
@@ -117,8 +115,6 @@ async function verifyMigration() {
         adminLookupOk: Boolean(admin),
         adminPasswordOk,
         adminEmailDecryptedOk,
-        mauliLookupOk: Boolean(mauli),
-        mauliEmailDecryptedOk,
       },
       null,
       2,
