@@ -157,7 +157,41 @@ router.get('/', optionalAuth, async (req, res) => {
       (k) => type === 'all' || k.kind === type || k.kind === 'both'
     );
 
-    let items = mealFiltered.filter((k) => {
+    // Candidate set for road-distance enrichment (top nearby kitchens by straight-line distance)
+    const roadCandidates = [...mealFiltered]
+      .sort((a, b) => a._geoSortDist - b._geoSortDist)
+      .slice(0, 12);
+
+    const roadMetricsById = new Map();
+    await Promise.all(
+      roadCandidates.map(async (k) => {
+        if (!Number.isFinite(Number(k.lat)) || !Number.isFinite(Number(k.lng))) return;
+        const route = await computeGoogleRoute({
+          originLat: effectiveDistanceBase.lat,
+          originLng: effectiveDistanceBase.lng,
+          destLat: k.lat,
+          destLng: k.lng,
+          mode: 'driving',
+          includePolyline: false,
+        });
+        if (route) {
+          roadMetricsById.set(k.id, route);
+        }
+      })
+    );
+
+    const enrichedMealFiltered = mealFiltered.map((k) => {
+      const road = roadMetricsById.get(k.id);
+      if (!road) return k;
+      return {
+        ...k,
+        distanceKm: road.distanceKm,
+        travelTimeMin: road.durationMin,
+        _geoSortDist: road.distanceKm,
+      };
+    });
+
+    let items = enrichedMealFiltered.filter((k) => {
       if (queryLower) {
         // Match direct text (kitchen/dish/city) OR nearby within radius when query resolves to a locality!
         return matchesText(k) || (Boolean(searchedLocality) && k.distanceKm <= maxDist);
@@ -168,15 +202,15 @@ router.get('/', optionalAuth, async (req, res) => {
     let fallbackApplied = false;
     let nearestFallback = [];
 
-    if (items.length === 0 && mealFiltered.length > 0) {
+    if (items.length === 0 && enrichedMealFiltered.length > 0) {
       fallbackApplied = true;
-      nearestFallback = [...mealFiltered]
+      nearestFallback = [...enrichedMealFiltered]
         .sort((a, b) => a._geoSortDist - b._geoSortDist || b.rating - a.rating)
         .slice(0, 6)
         .map(({ _geoSortDist, ...rest }) => ({
           ...rest,
           distanceKm: _geoSortDist,
-          travelTimeMin: Math.max(2, Math.round(_geoSortDist * 4)),
+          travelTimeMin: rest.travelTimeMin || Math.max(2, Math.round(_geoSortDist * 4)),
         }));
     }
 

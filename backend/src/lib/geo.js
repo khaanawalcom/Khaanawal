@@ -348,14 +348,35 @@ async function reverseGeocodeCoords(lat, lng) {
   return fallback;
 }
 
+const routeMetricsCache = new Map();
+const ROUTE_CACHE_TTL_MS = 10 * 60 * 1000;
+
 /**
  * Compute live road/walking route via Google Routes API v2 (traffic-aware for DRIVE).
  */
-async function computeGoogleRoute({ originLat, originLng, destLat, destLng, mode = 'driving' }) {
+async function computeGoogleRoute({
+  originLat,
+  originLng,
+  destLat,
+  destLng,
+  mode = 'driving',
+  includePolyline = true,
+}) {
   const apiKey = getGoogleMapsApiKey();
   if (!apiKey) return null;
 
   const isWalk = mode === 'foot' || mode === 'WALK';
+  const cacheKey = `${Number(originLat).toFixed(3)},${Number(originLng).toFixed(3)}->${Number(
+    destLat
+  ).toFixed(4)},${Number(destLng).toFixed(4)}:${isWalk ? 'foot' : 'drive'}`;
+
+  if (!includePolyline) {
+    const cached = routeMetricsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+  }
+
   const body = {
     origin: { location: { latLng: { latitude: Number(originLat), longitude: Number(originLng) } } },
     destination: { location: { latLng: { latitude: Number(destLat), longitude: Number(destLng) } } },
@@ -372,20 +393,29 @@ async function computeGoogleRoute({ originLat, originLng, destLat, destLng, mode
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+        'X-Goog-FieldMask': includePolyline
+          ? 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline'
+          : 'routes.duration,routes.distanceMeters',
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(4500),
     });
     if (!res.ok) return null;
     const data = await res.json();
     const route = Array.isArray(data?.routes) ? data.routes[0] : null;
-    if (!route?.polyline?.encodedPolyline) return null;
+    if (!route || (includePolyline && !route?.polyline?.encodedPolyline)) return null;
 
     const durationSec = parseInt(String(route.duration || '0').replace(/\D/g, ''), 10) || 0;
     const distanceKm = Math.max(0.1, Math.round((Number(route.distanceMeters || 0) / 1000) * 10) / 10);
     const durationMin = Math.max(1, Math.round(durationSec / 60));
-    const path = decodeEncodedPolyline(route.polyline.encodedPolyline);
+    const path = includePolyline ? decodeEncodedPolyline(route.polyline.encodedPolyline) : [];
+
+    if (routeMetricsCache.size > 500) routeMetricsCache.clear();
+    routeMetricsCache.set(cacheKey, {
+      expiresAt: Date.now() + ROUTE_CACHE_TTL_MS,
+      value: { distanceKm, durationMin, mode: isWalk ? 'foot' : 'driving' },
+    });
+
     return { distanceKm, durationMin, path, mode: isWalk ? 'foot' : 'driving' };
   } catch {
     return null;

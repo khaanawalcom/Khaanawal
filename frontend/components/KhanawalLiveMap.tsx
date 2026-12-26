@@ -185,7 +185,39 @@ export default function KhanawalLiveMap({
       const destination = { lat: k.lat, lng: k.lng };
 
       try {
-        // 1. Try Google Maps JS DirectionsService (live traffic ETA when DRIVING)
+        // 1. Primary: Backend Google Routes API v2 proxy (traffic-aware DRIVE & WALK routes)
+        const backendRoute = await apiFetch<{
+          fallback?: boolean;
+          distanceKm?: number;
+          durationMin?: number;
+          path?: [number, number][];
+          mode?: "driving" | "foot";
+        }>("/api/khanawals/route", {
+          method: "POST",
+          body: JSON.stringify({
+            originLat: centerLat,
+            originLng: centerLng,
+            destLat: k.lat,
+            destLng: k.lng,
+            mode,
+          }),
+        }).catch(() => null);
+
+        if (backendRoute && !backendRoute.fallback && Array.isArray(backendRoute.path) && backendRoute.path.length > 1) {
+          const path = backendRoute.path.map(([plat, plng]) => ({ lat: plat, lng: plng }));
+          drawPolyline(path, false);
+          setRouteStats({
+            distanceKm: Number(backendRoute.distanceKm) || k.distanceKm,
+            durationMin: Number(backendRoute.durationMin) || Math.max(3, Math.round(k.distanceKm * (mode === "foot" ? 12 : 3))),
+            mode,
+            isFallbackLine: false,
+            trafficAware: mode === "driving",
+          });
+          setRouteLoading(false);
+          return;
+        }
+
+        // 2. Fallback: Google Maps JS DirectionsService if enabled on project
         const dsResult: any = await new Promise((resolve) => {
           if (!gmaps.DirectionsService) {
             resolve(null);
@@ -231,38 +263,6 @@ export default function KhanawalLiveMap({
             mode,
             isFallbackLine: false,
             trafficAware: Boolean(leg?.duration_in_traffic),
-          });
-          setRouteLoading(false);
-          return;
-        }
-
-        // 2. Fallback to backend Google Routes API v2 proxy
-        const backendRoute = await apiFetch<{
-          fallback?: boolean;
-          distanceKm?: number;
-          durationMin?: number;
-          path?: [number, number][];
-          mode?: "driving" | "foot";
-        }>("/api/khanawals/route", {
-          method: "POST",
-          body: JSON.stringify({
-            originLat: centerLat,
-            originLng: centerLng,
-            destLat: k.lat,
-            destLng: k.lng,
-            mode,
-          }),
-        }).catch(() => null);
-
-        if (backendRoute && !backendRoute.fallback && Array.isArray(backendRoute.path) && backendRoute.path.length > 1) {
-          const path = backendRoute.path.map(([plat, plng]) => ({ lat: plat, lng: plng }));
-          drawPolyline(path, false);
-          setRouteStats({
-            distanceKm: Number(backendRoute.distanceKm) || k.distanceKm,
-            durationMin: Number(backendRoute.durationMin) || Math.max(3, Math.round(k.distanceKm * (mode === "foot" ? 12 : 3))),
-            mode,
-            isFallbackLine: false,
-            trafficAware: mode === "driving",
           });
           setRouteLoading(false);
           return;
