@@ -1,7 +1,8 @@
 "use client";
+/* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { useEffect, useRef } from "react";
-import type LType from "leaflet";
+import { useEffect, useRef, useState } from "react";
+import { createHtmlMapOverlay, HtmlOverlayHandle, loadGoogleMaps } from "@/lib/googleMaps";
 
 interface VendorMapPickerProps {
   lat: number;
@@ -27,10 +28,12 @@ export default function VendorMapPicker({
   onPickCoords,
 }: VendorMapPickerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<LType.Map | null>(null);
-  const markerRef = useRef<LType.Marker | null>(null);
-  const leafletRef = useRef<typeof LType | null>(null);
+  const placeInputRef = useRef<HTMLInputElement | null>(null);
+  const gmapsRef = useRef<any>(null);
+  const mapRef = useRef<any>(null);
+  const markerRef = useRef<HtmlOverlayHandle | null>(null);
   const onPickRef = useRef(onPickCoords);
+  const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {
     onPickRef.current = onPickCoords;
@@ -38,74 +41,123 @@ export default function VendorMapPicker({
 
   useEffect(() => {
     let active = true;
-    if (!containerRef.current) return;
+    let autocompleteListener: any = null;
+    let clickListener: any = null;
 
     (async () => {
-      const L = (await import("leaflet")).default;
-      if (!active || !containerRef.current || mapRef.current) return;
+      try {
+        const gmaps = await loadGoogleMaps();
+        if (!active || !containerRef.current || mapRef.current) return;
 
-      leafletRef.current = L;
-      const map = L.map(containerRef.current, {
-        center: [lat, lng],
-        zoom: 14,
-      });
+        gmapsRef.current = gmaps;
+        const center = { lat: Number(lat) || 18.5074, lng: Number(lng) || 73.8077 };
+        const map = new gmaps.Map(containerRef.current, {
+          center,
+          zoom: 15,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          gestureHandling: "greedy",
+        });
 
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap",
-        maxZoom: 19,
-      }).addTo(map);
+        const overlay = createHtmlMapOverlay(
+          gmaps,
+          map,
+          center,
+          createVendorPinElement(shopName),
+          { zIndex: 20 }
+        );
 
-      const icon = L.divIcon({
-        className: "khanawal-leaflet-pin",
-        html: createVendorPinElement(shopName),
-        iconSize: [0, 0],
-        iconAnchor: [30, 12],
-      });
+        clickListener = map.addListener("click", (e: any) => {
+          const pickedLat = Number(e?.latLng?.lat?.().toFixed(6));
+          const pickedLng = Number(e?.latLng?.lng?.().toFixed(6));
+          if (Number.isFinite(pickedLat) && Number.isFinite(pickedLng)) {
+            onPickRef.current(pickedLat, pickedLng);
+          }
+        });
 
-      const marker = L.marker([lat, lng], { icon }).addTo(map);
-      markerRef.current = marker;
-      mapRef.current = map;
+        if (placeInputRef.current && gmaps.places?.Autocomplete) {
+          const ac = new gmaps.places.Autocomplete(placeInputRef.current, {
+            componentRestrictions: { country: "in" },
+            fields: ["geometry", "name", "formatted_address"],
+          });
+          autocompleteListener = ac.addListener("place_changed", () => {
+            const place = ac.getPlace();
+            const loc = place?.geometry?.location;
+            if (!loc) return;
+            const pLat = Number(loc.lat().toFixed(6));
+            const pLng = Number(loc.lng().toFixed(6));
+            map.panTo({ lat: pLat, lng: pLng });
+            map.setZoom(16);
+            onPickRef.current(pLat, pLng);
+          });
+        }
 
-      map.on("click", (e: LType.LeafletMouseEvent) => {
-        const pickedLat = Number(e.latlng.lat.toFixed(6));
-        const pickedLng = Number(e.latlng.lng.toFixed(6));
-        onPickRef.current(pickedLat, pickedLng);
-      });
+        mapRef.current = map;
+        markerRef.current = overlay;
+        setMapError(null);
+      } catch (err: unknown) {
+        if (!active) return;
+        setMapError(
+          err instanceof Error
+            ? err.message
+            : "Google Maps could not be loaded. Check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY."
+        );
+      }
     })();
 
     return () => {
       active = false;
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
+      if (autocompleteListener && gmapsRef.current?.event) {
+        gmapsRef.current.event.removeListener(autocompleteListener);
+      }
+      if (clickListener && gmapsRef.current?.event) {
+        gmapsRef.current.event.removeListener(clickListener);
+      }
+      if (markerRef.current) {
+        markerRef.current.remove();
         markerRef.current = null;
       }
+      mapRef.current = null;
     };
   }, []);
 
   useEffect(() => {
     const map = mapRef.current;
     const marker = markerRef.current;
-    const L = leafletRef.current;
-    if (!map || !marker || !L) return;
-
-    marker.setLatLng([lat, lng]);
-    marker.setIcon(
-      L.divIcon({
-        className: "khanawal-leaflet-pin",
-        html: createVendorPinElement(shopName),
-        iconSize: [0, 0],
-        iconAnchor: [30, 12],
-      })
-    );
-    map.panTo([lat, lng], { animate: true });
+    if (!map || !marker) return;
+    const nextPos = { lat: Number(lat) || 18.5074, lng: Number(lng) || 73.8077 };
+    marker.setPosition(nextPos);
+    marker.setContent(createVendorPinElement(shopName));
+    map.panTo(nextPos);
   }, [lat, lng, shopName]);
 
   return (
-    <div
-      ref={containerRef}
-      title={hint}
-      className="h-[190px] w-full rounded-[12px] border border-[#dfe5d9] overflow-hidden cursor-crosshair bg-[#edf0e8]"
-    />
+    <div className="space-y-2">
+      <input
+        ref={placeInputRef}
+        type="text"
+        placeholder="Search shop area, street or landmark (Google Places)..."
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        className="w-full p-2 border border-[#dfe5d9] rounded-[9px] text-[12px] bg-white outline-none focus:border-[#617947]"
+      />
+      {mapError ? (
+        <div className="h-[190px] w-full rounded-[12px] border border-[#e7d9b8] bg-[#fffaf0] p-4 flex flex-col items-center justify-center text-center gap-1.5 text-[12px] text-[#7a5418]">
+          <b>Google Maps Pin Picker Ready</b>
+          <span>{mapError}</span>
+          <span className="text-[11px] text-[#9b7433]">
+            Current coordinates: {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
+          </span>
+        </div>
+      ) : (
+        <div
+          ref={containerRef}
+          title={hint}
+          className="h-[190px] w-full rounded-[12px] border border-[#dfe5d9] overflow-hidden cursor-crosshair bg-[#edf0e8]"
+        />
+      )}
+    </div>
   );
 }

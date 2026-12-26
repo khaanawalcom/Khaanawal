@@ -84,6 +84,7 @@ export interface Khanawal {
   feeAmount: number;
   feeStatus: string;
   planBillingCycle: string;
+  promoCodeUsed?: string | null;
   renewalDate?: string | null;
   adminTagsJson: string;
   isCallOrderEnabled: boolean;
@@ -182,4 +183,23 @@ export interface CityItem {
   lng: number;
   sortOrder: number;
   isActive: boolean;
+}
+
+export interface PromoCodeItem {
+  id: string;
+  code: string;
+  planType: string;
+  assignedToLabel?: string | null;
+  assignedPhone?: string | null;
+  maxUses: number;
+  usedCount: number;
+  isActive: boolean;
+  expiresAt?: string | null;
+  redemptions?: {
+    khanawalId?: string | null;
+    shopName?: string | null;
+    userId?: string | null;
+    redeemedAt?: string;
+  }[];
+  createdAt: string;
 }

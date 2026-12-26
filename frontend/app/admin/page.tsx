@@ -7,7 +7,7 @@ import { AuthPanel } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { usePersistedLang } from "@/lib/i18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
-import { AdCampaign, CityItem, Khanawal, Order, Review, User } from "@/lib/types";
+import { AdCampaign, CityItem, Khanawal, Order, PromoCodeItem, Review, User } from "@/lib/types";
 
 const CAROUSEL_PRESET_IMAGES = [
   { label: "Marathi Thali", url: "/images/carousel-marathi-thali.jpg" },
@@ -153,10 +153,20 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [previewDoc, setPreviewDoc] = useState<{ title: string; name: string; url: string } | null>(null);
+  const [deleteVendorTarget, setDeleteVendorTarget] = useState<Khanawal | null>(null);
+  const [deleteVendorOwner, setDeleteVendorOwner] = useState(false);
+  const [deletingVendor, setDeletingVendor] = useState(false);
   const [toast, setToast] = useState("");
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
-  const [adminTab, setAdminTab] = useState<"applications" | "orders" | "cities" | "carousel" | "reviews" | "notifications" | "audit">("applications");
+  const [adminTab, setAdminTab] = useState<"applications" | "orders" | "promos" | "cities" | "carousel" | "reviews" | "notifications" | "audit">("applications");
+  const [promoCodes, setPromoCodes] = useState<PromoCodeItem[]>([]);
+  const [promoCodeInput, setPromoCodeInput] = useState("");
+  const [promoRecipientLabel, setPromoRecipientLabel] = useState("");
+  const [promoRecipientPhone, setPromoRecipientPhone] = useState("");
+  const [promoMaxUses, setPromoMaxUses] = useState("1");
+  const [promoExpiryDays, setPromoExpiryDays] = useState("30");
+  const [savingPromo, setSavingPromo] = useState(false);
   const [notifyData, setNotifyData] = useState<AdminNotificationsPayload | null>(null);
   const [configDrafts, setConfigDrafts] = useState<Record<string, NotificationConfigItem>>({});
   const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
@@ -202,11 +212,16 @@ export default function AdminDashboardPage() {
     if (!user || user.role !== "ADMIN") return;
     setLoadError("");
     try {
-      const [res, notifyRes] = await Promise.all([
+      const enableOtpAdmin = process.env.NEXT_PUBLIC_ENABLE_OTP === "true";
+      const [res, notifyRes, promoRes] = await Promise.all([
         apiFetch<AdminOverview>("/api/admin/overview"),
-        apiFetch<AdminNotificationsPayload>("/api/notifications/admin").catch(() => null),
+        enableOtpAdmin
+          ? apiFetch<AdminNotificationsPayload>("/api/notifications/admin").catch(() => null)
+          : Promise.resolve(null),
+        apiFetch<{ promoCodes: PromoCodeItem[] }>("/api/admin/promos").catch(() => null),
       ]);
       setData(res);
+      if (promoRes) setPromoCodes(promoRes.promoCodes || []);
       if (notifyRes) {
         setNotifyData(notifyRes);
         const draftMap: Record<string, NotificationConfigItem> = {};
@@ -251,6 +266,71 @@ export default function AdminDashboardPage() {
     });
     setToast(`Processed ${res.processed} queued notification job(s).`);
     await loadOverview();
+  }
+
+  async function handleCreatePromo(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPromo(true);
+    try {
+      const res = await apiFetch<{ promoCode: PromoCodeItem }>("/api/admin/promos", {
+        method: "POST",
+        body: JSON.stringify({
+          code: promoCodeInput.trim(),
+          assignedToLabel: promoRecipientLabel.trim(),
+          assignedPhone: promoRecipientPhone.trim(),
+          maxUses: parseInt(promoMaxUses, 10) || 1,
+          expiresInDays: promoExpiryDays ? parseInt(promoExpiryDays, 10) : null,
+        }),
+      });
+      setPromoCodeInput("");
+      setPromoRecipientLabel("");
+      setPromoRecipientPhone("");
+      setToast(`Promo code ${res.promoCode.code} generated for First 6 Months FREE (₹0)!`);
+      await loadOverview();
+    } catch (err: unknown) {
+      setToast(err instanceof Error ? err.message : "Failed to generate promo code.");
+    } finally {
+      setSavingPromo(false);
+    }
+  }
+
+  async function handleTogglePromo(promo: PromoCodeItem) {
+    await apiFetch(`/api/admin/promos/${promo.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ isActive: !promo.isActive }),
+    });
+    setToast(`Promo ${promo.code} ${!promo.isActive ? "enabled" : "disabled"}.`);
+    await loadOverview();
+  }
+
+  async function handleDeletePromo(promo: PromoCodeItem) {
+    if (!window.confirm(`Delete promo code "${promo.code}"?`)) return;
+    await apiFetch(`/api/admin/promos/${promo.id}`, { method: "DELETE" });
+    setToast(`Promo code ${promo.code} deleted.`);
+    await loadOverview();
+  }
+
+  async function handleConfirmDeleteVendor() {
+    if (!deleteVendorTarget) return;
+    setDeletingVendor(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; ownerDeleted?: boolean }>(
+        `/api/admin/khanawals/${deleteVendorTarget.id}?deleteOwner=${deleteVendorOwner ? "true" : "false"}`,
+        { method: "DELETE" }
+      );
+      setToast(
+        res.ownerDeleted
+          ? `Deleted vendor "${deleteVendorTarget.name}" and its seller login account.`
+          : `Deleted vendor "${deleteVendorTarget.name}".`
+      );
+      setDeleteVendorTarget(null);
+      setDeleteVendorOwner(false);
+      await loadOverview();
+    } catch (err: unknown) {
+      setToast(err instanceof Error ? err.message : "Failed to delete vendor.");
+    } finally {
+      setDeletingVendor(false);
+    }
   }
 
   useEffect(() => {
@@ -997,6 +1077,13 @@ export default function AdminDashboardPage() {
                           alertCount: 0,
                         },
                         {
+                          id: "promos",
+                          icon: "🎟️",
+                          label: "Promo Codes",
+                          count: promoCodes.length,
+                          alertCount: promoCodes.filter((p) => p.isActive && p.usedCount < p.maxUses).length,
+                        },
+                        {
                           id: "cities",
                           icon: "📍",
                           label: "Popular Cities",
@@ -1017,15 +1104,19 @@ export default function AdminDashboardPage() {
                           count: data.reviews.length,
                           alertCount: 0,
                         },
-                        {
-                          id: "notifications",
-                          icon: "🔔",
-                          label: "Notifications & OTP",
-                          count: notifyData ? notifyData.logs.length : 0,
-                          alertCount: notifyData
-                            ? notifyData.metrics.logsFailed + notifyData.metrics.jobsFailed
-                            : 0,
-                        },
+                        ...(process.env.NEXT_PUBLIC_ENABLE_OTP === "true"
+                          ? [
+                              {
+                                id: "notifications" as const,
+                                icon: "🔔",
+                                label: "Notifications & OTP",
+                                count: notifyData ? notifyData.logs.length : 0,
+                                alertCount: notifyData
+                                  ? notifyData.metrics.logsFailed + notifyData.metrics.jobsFailed
+                                  : 0,
+                              },
+                            ]
+                          : []),
                         {
                           id: "audit",
                           icon: "🛡️",
@@ -1564,27 +1655,40 @@ export default function AdminDashboardPage() {
                             </div>
                           </div>
 
-                          <Link
-                            href={`/vendor?khanawalId=${k.id}`}
-                            title={`Open Seller Dashboard for ${k.name}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
-                          >
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.1"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              className="w-3.5 h-3.5"
-                              aria-hidden="true"
+                          <div className="flex items-center gap-2 shrink-0">
+                            <Link
+                              href={`/vendor?khanawalId=${k.id}`}
+                              title={`Open Seller Dashboard for ${k.name}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
                             >
-                              <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                            <span>View Dashboard</span>
-                          </Link>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              >
+                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                                <circle cx="12" cy="12" r="3" />
+                              </svg>
+                              <span>View Dashboard</span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteVendorOwner(false);
+                                setDeleteVendorTarget(k);
+                              }}
+                              title={`Delete ${k.name}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#e7b9b2] bg-[#fdf2f0] hover:bg-[#fae3df] text-[#b9493f] text-[12px] font-bold cursor-pointer transition"
+                            >
+                              <span>Delete</span>
+                            </button>
+                          </div>
                         </div>
 
                         {/* Top Payment Bar with Primary Payment & Approval Action Buttons */}
@@ -1592,6 +1696,11 @@ export default function AdminDashboardPage() {
                           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
                             <span className="font-bold text-[#202b24]">💳 Fee: ₹{k.feeAmount}</span>
                             <span className="text-[11px] line-through text-[#738078]">₹1,200</span>
+                            {k.promoCodeUsed && (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439]">
+                                🎟️ Promo: {k.promoCodeUsed} (Free ₹0)
+                              </span>
+                            )}
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                                 k.feeStatus === "PAID_CONFIRMED"
@@ -2111,7 +2220,244 @@ export default function AdminDashboardPage() {
                 </section>
               )}
 
-              {adminTab === "notifications" && (
+              {/* SECTION: PROMO CODES (FIRST 6 MONTHS FREE) */}
+              {adminTab === "promos" && (
+                <section className="space-y-4">
+                  <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
+                    <div>
+                      <h2 className="font-playfair font-bold text-[24px] m-0">
+                        Promo Codes · Free First 6 Months Plan
+                      </h2>
+                      <p className="text-[13px] text-[#536058] mt-1 mb-0">
+                        Generate exclusive promo codes for selected Khanaval owners. Applying a valid code makes their First 6 Months registration fee <b>FREE (₹0 instead of ₹200)</b> — single-use by default or locked to a specific phone number so only the person you share it with can redeem it.
+                      </p>
+                    </div>
+
+                    <form
+                      onSubmit={handleCreatePromo}
+                      className="p-4 rounded-[16px] bg-[#f8faf4] border border-[#dce4d0] space-y-3"
+                    >
+                      <div className="text-[13px] font-bold text-[#202b24]">
+                        Generate New First-6-Months Free Promo Code
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-[12.5px]">
+                        <div>
+                          <label className="block font-semibold mb-1 text-[#35423a]">
+                            Custom Code (optional)
+                          </label>
+                          <div className="flex gap-1.5">
+                            <input
+                              value={promoCodeInput}
+                              onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                              placeholder="Leave blank to auto-generate"
+                              className="flex-1 min-w-0 p-2 border border-[#c6d3b6] rounded-[9px] bg-white font-mono uppercase"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+                                const seg = () =>
+                                  Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+                                setPromoCodeInput(`KHW-${seg()}-${seg()}`);
+                              }}
+                              className="px-2.5 py-1.5 rounded-[9px] bg-white border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer hover:bg-[#edf1e6]"
+                            >
+                              Random
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold mb-1 text-[#35423a]">
+                            Recipient Name / Shop Note
+                          </label>
+                          <input
+                            value={promoRecipientLabel}
+                            onChange={(e) => setPromoRecipientLabel(e.target.value)}
+                            placeholder="e.g. Samarth Khanawal / Ramesh"
+                            className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold mb-1 text-[#35423a]">
+                            Lock to Phone Number (optional)
+                          </label>
+                          <input
+                            value={promoRecipientPhone}
+                            onChange={(e) => setPromoRecipientPhone(e.target.value)}
+                            placeholder="+9198XXXXXXXX (only this number can apply)"
+                            className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold mb-1 text-[#35423a]">
+                            Max Redemptions
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            value={promoMaxUses}
+                            onChange={(e) => setPromoMaxUses(e.target.value)}
+                            className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold mb-1 text-[#35423a]">
+                            Valid For (Days, blank = never expires)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            value={promoExpiryDays}
+                            onChange={(e) => setPromoExpiryDays(e.target.value)}
+                            placeholder="30"
+                            className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                          />
+                        </div>
+
+                        <div className="flex items-end">
+                          <button
+                            type="submit"
+                            disabled={savingPromo}
+                            className="w-full py-2.5 px-4 rounded-[10px] bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[13px] cursor-pointer disabled:opacity-60"
+                          >
+                            {savingPromo ? "Generating..." : "Generate Free Promo Code"}
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+
+                  <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
+                    <h3 className="font-playfair font-bold text-[20px] m-0">
+                      Issued Promo Codes ({promoCodes.length})
+                    </h3>
+                    {promoCodes.length === 0 ? (
+                      <p className="text-[13px] text-[#738078]">
+                        No promo codes created yet. Generate one above to share a free First 6 Months plan with a selected Khanaval owner.
+                      </p>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {promoCodes.map((p) => {
+                          const expired = Boolean(p.expiresAt && new Date(p.expiresAt).getTime() <= Date.now());
+                          const exhausted = p.usedCount >= p.maxUses;
+                          const statusLabel = !p.isActive
+                            ? "DISABLED"
+                            : expired
+                            ? "EXPIRED"
+                            : exhausted
+                            ? "REDEEMED"
+                            : "ACTIVE";
+                          const waText = encodeURIComponent(
+                            `Namaskar${p.assignedToLabel ? ` ${p.assignedToLabel}` : ""}! Here is your exclusive Khaanawal First 6 Months FREE promo code: *${p.code}*. Apply this code during Khanaval registration/plan payment to get your First 6 Months plan FREE (₹0 instead of ₹200).`
+                          );
+                          return (
+                            <div
+                              key={p.id}
+                              className="p-3.5 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] flex flex-wrap items-center justify-between gap-3"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono font-extrabold text-[14.5px] px-2.5 py-0.5 rounded-[8px] bg-[#edf1e6] border border-[#c6d3b6] text-[#202b24]">
+                                    {p.code}
+                                  </span>
+                                  <span
+                                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                      statusLabel === "ACTIVE"
+                                        ? "bg-[#edf1e6] text-[#4f6439]"
+                                        : statusLabel === "REDEEMED"
+                                        ? "bg-[#eef4ff] text-[#3264b8]"
+                                        : "bg-[#fdf2f0] text-[#b9493f]"
+                                    }`}
+                                  >
+                                    {statusLabel}
+                                  </span>
+                                  <span className="text-[12px] font-semibold text-[#536058]">
+                                    Uses: {p.usedCount} / {p.maxUses}
+                                  </span>
+                                  {p.assignedToLabel && (
+                                    <span className="text-[12px] text-[#35423a]">
+                                      · For: <b>{p.assignedToLabel}</b>
+                                    </span>
+                                  )}
+                                  {p.assignedPhone && (
+                                    <span className="text-[11.5px] px-2 py-0.5 rounded-full bg-white border border-[#e7e9e2] text-[#536058]">
+                                      Locked: {p.assignedPhone}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11.5px] text-[#738078]">
+                                  Created {new Date(p.createdAt).toLocaleString()}
+                                  {p.expiresAt
+                                    ? ` · Expires ${new Date(p.expiresAt).toLocaleDateString()}`
+                                    : " · No expiry"}
+                                  {p.redemptions && p.redemptions.length > 0 && (
+                                    <>
+                                      {" "}
+                                      · Redeemed by:{" "}
+                                      <b className="text-[#4f6439]">
+                                        {p.redemptions
+                                          .map((r) => r.shopName || r.khanawalId || "Vendor")
+                                          .join(", ")}
+                                      </b>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(p.code);
+                                    setToast(`Copied promo code ${p.code}`);
+                                  }}
+                                  className="px-3 py-1.5 rounded-[9px] bg-white border border-[#c6d3b6] text-[#4f6439] text-[12px] font-bold cursor-pointer hover:bg-[#edf1e6]"
+                                >
+                                  Copy
+                                </button>
+                                <a
+                                  href={
+                                    p.assignedPhone
+                                      ? `https://wa.me/${p.assignedPhone.replace(/\D/g, "")}?text=${waText}`
+                                      : `https://wa.me/?text=${waText}`
+                                  }
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="px-3 py-1.5 rounded-[9px] bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439] text-[12px] font-bold hover:bg-[#e1e8d5]"
+                                >
+                                  WhatsApp Share
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => handleTogglePromo(p)}
+                                  className="px-3 py-1.5 rounded-[9px] bg-white border border-[#e7e9e2] text-[#35423a] text-[12px] font-semibold cursor-pointer hover:bg-[#f4f7ef]"
+                                >
+                                  {p.isActive ? "Disable" : "Enable"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePromo(p)}
+                                  className="px-3 py-1.5 rounded-[9px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#b9493f] text-[12px] font-bold cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
+              {process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && adminTab === "notifications" && (
                 <section className="space-y-5">
                   {/* Metrics & Provider Status (Zero OTP exposure) */}
                   <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
@@ -2394,6 +2740,72 @@ export default function AdminDashboardPage() {
                 </a>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {deleteVendorTarget && (
+        <div
+          className="fixed inset-0 bg-[#17221db0] flex items-center justify-center p-4 z-30"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingVendor) setDeleteVendorTarget(null);
+          }}
+        >
+          <div className="bg-white rounded-[22px] w-[min(480px,100%)] p-6 space-y-4 shadow-2xl border border-[#e7e9e2]">
+            <div className="flex justify-between items-start gap-2">
+              <div>
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#b9493f]">
+                  Permanent Action
+                </div>
+                <h3 className="font-playfair font-bold text-[22px] m-0 text-[#202b24]">
+                  Delete Vendor &ldquo;{deleteVendorTarget.name}&rdquo;?
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={deletingVendor}
+                onClick={() => setDeleteVendorTarget(null)}
+                className="bg-[#f1f3ed] rounded-[9px] w-8 h-8 text-[18px] text-[#536058] cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+
+            <p className="text-[13px] text-[#536058] m-0 leading-[1.55]">
+              This will permanently remove <b>{deleteVendorTarget.name}</b> ({deleteVendorTarget.area},{" "}
+              {deleteVendorTarget.city}) along with all its menu items, reviews, carousel ads, and
+              order records. This cannot be undone.
+            </p>
+
+            <label className="flex items-start gap-2.5 p-3 rounded-[12px] bg-[#fdf2f0] border border-[#e7b9b2] text-[12.5px] text-[#7c2e26] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteVendorOwner}
+                onChange={(e) => setDeleteVendorOwner(e.target.checked)}
+                className="mt-0.5 accent-[#b9493f]"
+              />
+              <span>
+                Also delete this vendor&apos;s user login account ({deleteVendorTarget.phone}) if it has no customer orders or other shops.
+              </span>
+            </label>
+
+            <div className="flex flex-wrap justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingVendor}
+                onClick={() => setDeleteVendorTarget(null)}
+                className="px-4 py-2 rounded-full border border-[#e7e9e2] bg-white text-[#35423a] text-[13px] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingVendor}
+                onClick={handleConfirmDeleteVendor}
+                className="px-5 py-2 rounded-full bg-[#b9493f] hover:bg-[#9c3a31] text-white text-[13px] font-bold cursor-pointer disabled:opacity-60"
+              >
+                {deletingVendor ? "Deleting..." : "Permanently Delete Vendor"}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -78,6 +78,9 @@ export default function VendorDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
   const [enrollOpen, setEnrollOpen] = useState(false);
+  const [sidebarPromoInput, setSidebarPromoInput] = useState("");
+  const [appliedSidebarPromo, setAppliedSidebarPromo] = useState("");
+  const [checkingSidebarPromo, setCheckingSidebarPromo] = useState(false);
 
   // Alert preferences
   const [buzzerOn, setBuzzerOn] = useState(true);
@@ -113,6 +116,21 @@ export default function VendorDashboardPage() {
   const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
   const [newGalleryUrl, setNewGalleryUrl] = useState("");
   const [isCallEnabled, setIsCallEnabled] = useState(true);
+  const [panNumber, setPanNumber] = useState("");
+  const [panDocName, setPanDocName] = useState("");
+  const [panDocUrl, setPanDocUrl] = useState("");
+  const [aadhaarNumber, setAadhaarNumber] = useState("");
+  const [aadhaarDocName, setAadhaarDocName] = useState("");
+  const [aadhaarDocUrl, setAadhaarDocUrl] = useState("");
+
+  // Admin full control fields inside vendor dashboard
+  const [adminShopStatus, setAdminShopStatus] = useState("LIVE");
+  const [adminFeeStatus, setAdminFeeStatus] = useState("UNPAID");
+  const [adminFeeAmount, setAdminFeeAmount] = useState("200");
+  const [adminPlanCycle, setAdminPlanCycle] = useState("FIRST_6M");
+  const [adminRenewalDate, setAdminRenewalDate] = useState("");
+  const [adminRecommendations, setAdminRecommendations] = useState("");
+  const [adminTagsText, setAdminTagsText] = useState("");
 
   // Menu add/edit state (with image upload & URL!)
   const [newDishName, setNewDishName] = useState("");
@@ -185,6 +203,30 @@ export default function VendorDashboardPage() {
     setMapY(shop.mapY ?? 35);
     setCoverImage(shop.coverImage);
     setIsCallEnabled(shop.isCallOrderEnabled);
+    setPanNumber(shop.panNumber || "");
+    setPanDocName(shop.panDocName || "");
+    setPanDocUrl(shop.panDocUrl || "");
+    setAadhaarNumber(shop.aadhaarNumber || "");
+    setAadhaarDocName(shop.aadhaarDocName || "");
+    setAadhaarDocUrl(shop.aadhaarDocUrl || "");
+    setAdminShopStatus(shop.status || "PENDING_REVIEW");
+    setAdminFeeStatus(shop.feeStatus || "UNPAID");
+    setAdminFeeAmount(String(shop.feeAmount ?? 200));
+    setAdminPlanCycle(
+      shop.onboardingTier === "SECOND_6M" || shop.planBillingCycle === "SECOND_6M"
+        ? "SECOND_6M"
+        : "FIRST_6M"
+    );
+    setAdminRenewalDate(
+      shop.renewalDate ? new Date(shop.renewalDate).toISOString().slice(0, 10) : ""
+    );
+    setAdminRecommendations(shop.recommendations || "");
+    try {
+      const parsedTags = JSON.parse(shop.adminTagsJson || "[]");
+      setAdminTagsText(Array.isArray(parsedTags) ? parsedTags.join(", ") : "");
+    } catch {
+      setAdminTagsText("");
+    }
     try {
       const parsed = JSON.parse(shop.photosJson || "[]");
       setGalleryPhotos(Array.isArray(parsed) ? parsed : []);
@@ -438,7 +480,28 @@ export default function VendorDashboardPage() {
         mapY,
         coverImage,
         photos: galleryPhotos,
+        panNumber,
+        panDocName,
+        panDocUrl,
+        aadhaarNumber,
+        aadhaarDocName,
+        aadhaarDocUrl,
         isCallOrderEnabled: isCallEnabled,
+        ...(isAdminPreview
+          ? {
+              status: adminShopStatus,
+              feeStatus: adminFeeStatus,
+              feeAmount: Number(adminFeeAmount) || 0,
+              onboardingTier: adminPlanCycle,
+              planBillingCycle: adminPlanCycle,
+              renewalDate: adminRenewalDate ? new Date(adminRenewalDate).toISOString() : null,
+              recommendations: adminRecommendations,
+              adminTags: adminTagsText
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+            }
+          : {}),
       }),
     });
     setToast(v.toastShopSaved);
@@ -578,7 +641,39 @@ export default function VendorDashboardPage() {
     await loadDashboard(false);
   }
 
-  async function handlePayPlatformFee(requestedPlan?: "FIRST_6M" | "SECOND_6M") {
+  async function handleApplySidebarPromo() {
+    if (!activeKhanawal) return;
+    const clean = sidebarPromoInput.trim().toUpperCase();
+    setErrorMsg("");
+    if (!clean) {
+      setErrorMsg("Please enter a promo code.");
+      return;
+    }
+    setCheckingSidebarPromo(true);
+    try {
+      const res = await apiFetch<{ valid: boolean; code: string; message: string }>(
+        "/api/payments/promo/validate",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            promoCode: clean,
+            khanawalId: activeKhanawal.id,
+            onboardingTier: "FIRST_6M",
+          }),
+        }
+      );
+      setAppliedSidebarPromo(res.code);
+      setSidebarPromoInput(res.code);
+      setToast(res.message);
+    } catch (err: unknown) {
+      setAppliedSidebarPromo("");
+      setErrorMsg(err instanceof Error ? err.message : "Invalid promo code.");
+    } finally {
+      setCheckingSidebarPromo(false);
+    }
+  }
+
+  async function handlePayPlatformFee(requestedPlan?: "FIRST_6M" | "SECOND_6M", promoCodeArg?: string) {
     if (!activeKhanawal) return;
     const planChoice =
       requestedPlan === "FIRST_6M" || requestedPlan === "SECOND_6M"
@@ -588,10 +683,13 @@ export default function VendorDashboardPage() {
           activeKhanawal.onboardingTier === "SECOND_6M"
         ? "SECOND_6M"
         : "FIRST_6M";
+    const effectivePromo =
+      planChoice === "FIRST_6M" ? (promoCodeArg || appliedSidebarPromo || "").trim() : "";
     setErrorMsg("");
     try {
       const orderRes = await apiFetch<{
         paymentSkipped?: boolean;
+        freeViaPromo?: boolean;
         keyId?: string;
         orderId?: string;
         amount?: number;
@@ -604,6 +702,7 @@ export default function VendorDashboardPage() {
           flow: "PLATFORM_FEE",
           khanawalId: activeKhanawal.id,
           onboardingTier: planChoice,
+          ...(effectivePromo ? { promoCode: effectivePromo } : {}),
         }),
       });
 
@@ -642,10 +741,18 @@ export default function VendorDashboardPage() {
 
       await apiFetch(`/api/vendor/fee/${activeKhanawal.id}`, {
         method: "POST",
-        body: JSON.stringify({ billingCycle: planChoice, ...paymentProof }),
+        body: JSON.stringify({
+          billingCycle: planChoice,
+          ...(effectivePromo ? { promoCode: effectivePromo } : {}),
+          ...paymentProof,
+        }),
       });
+      setAppliedSidebarPromo("");
+      setSidebarPromoInput("");
       setToast(
-        planChoice === "SECOND_6M"
+        effectivePromo
+          ? `Promo code ${effectivePromo} applied — First 6 Months plan activated FREE (₹0)!`
+          : planChoice === "SECOND_6M"
           ? "Second 6 Months renewal (₹1,000) confirmed for 6 months!"
           : v.toastFeePaid
       );
@@ -730,13 +837,13 @@ export default function VendorDashboardPage() {
             <div className="p-4 rounded-[16px] bg-[#edf1e6] border border-[#c6d3b6] text-[#202b24] text-[13px] flex flex-wrap justify-between items-center gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 flex-wrap font-bold text-[#617947]">
-                  <span>👁 Admin Dashboard Editor</span>
+                  <span>🛡️ Admin Full Vendor Manager</span>
                   <span className="px-2 py-0.5 rounded-full bg-white border border-[#c6d3b6] text-[11px]">
                     {activeKhanawal.status} · ₹{activeKhanawal.feeAmount} ({activeKhanawal.feeStatus})
                   </span>
                 </div>
                 <div className="text-[12px] text-[#536058]">
-                  Fill or update <b>{activeKhanawal.name}</b>’s shop profile, photos, shifts, and menu below, then approve dashboard access for the seller.
+                  Full edit mode active for <b>{activeKhanawal.name}</b> — edit shop profile, KYC documents, billing/status, menu, orders, reviews, ads &amp; notifications below.
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1026,90 +1133,138 @@ export default function VendorDashboardPage() {
                             : "First 6 Months"}
                         </span>
                         <span className="font-extrabold text-[#617947]">
-                          ₹{activeKhanawal.onboardingTier === "SECOND_6M" ? 1000 : 200}
+                          {appliedSidebarPromo &&
+                          activeKhanawal.feeStatus !== "PAID_CONFIRMED" &&
+                          activeKhanawal.onboardingTier !== "SECOND_6M"
+                            ? "₹0 FREE"
+                            : activeKhanawal.promoCodeUsed &&
+                              activeKhanawal.onboardingTier !== "SECOND_6M"
+                            ? "₹0 FREE"
+                            : `₹${activeKhanawal.onboardingTier === "SECOND_6M" ? 1000 : 200}`}
                         </span>
                       </div>
                       <div className="text-[11px] text-[#536058]">
                         Reg. <span className="line-through">₹1,200</span> ·{" "}
                         {activeKhanawal.feeStatus === "PAID_CONFIRMED" ? "Paid ✓" : "Fee Pending"}
+                        {activeKhanawal.promoCodeUsed
+                          ? ` · Promo ${activeKhanawal.promoCodeUsed}`
+                          : ""}
                         {activeKhanawal.renewalDate
                           ? ` · Valid till ${new Date(activeKhanawal.renewalDate).toLocaleDateString()}`
                           : ""}
                       </div>
-                      {!isAdminPreview && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handlePayPlatformFee(
-                              activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
-                                Boolean(activeKhanawal.renewalDate)
-                                ? "SECOND_6M"
-                                : "FIRST_6M"
-                            ).catch(() => {})
-                          }
-                          className="w-full py-2 px-3 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer transition"
-                        >
-                          {activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
-                          Boolean(activeKhanawal.renewalDate)
-                            ? "Renew 2nd 6 Months · ₹1,000"
-                            : "Pay 1st 6 Months · ₹200"}
-                        </button>
-                      )}
+                      {activeKhanawal.feeStatus !== "PAID_CONFIRMED" &&
+                        !activeKhanawal.renewalDate &&
+                        activeKhanawal.onboardingTier !== "SECOND_6M" && (
+                          <div className="space-y-1.5 pt-0.5">
+                            <div className="flex gap-1">
+                              <input
+                                value={sidebarPromoInput}
+                                onChange={(e) => setSidebarPromoInput(e.target.value.toUpperCase())}
+                                placeholder="Promo code"
+                                disabled={Boolean(appliedSidebarPromo) || checkingSidebarPromo}
+                                className="flex-1 min-w-0 px-2 py-1 border border-[#c6d3b6] rounded-[8px] text-[11px] font-mono uppercase bg-white"
+                              />
+                              {appliedSidebarPromo ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAppliedSidebarPromo("");
+                                    setSidebarPromoInput("");
+                                  }}
+                                  className="px-2 py-1 rounded-[8px] border border-[#e7b9b2] bg-[#fdf2f0] text-[#a73c31] text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={checkingSidebarPromo}
+                                  onClick={handleApplySidebarPromo}
+                                  className="px-2.5 py-1 rounded-[8px] bg-white border border-[#c6d3b6] text-[#4f6439] text-[10.5px] font-bold cursor-pointer"
+                                >
+                                  {checkingSidebarPromo ? "..." : "Apply"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handlePayPlatformFee(
+                            activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
+                              Boolean(activeKhanawal.renewalDate)
+                              ? "SECOND_6M"
+                              : "FIRST_6M"
+                          ).catch(() => {})
+                        }
+                        className="w-full py-2 px-3 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer transition"
+                      >
+                        {activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
+                        Boolean(activeKhanawal.renewalDate)
+                          ? "Renew 2nd 6 Months · ₹1,000"
+                          : appliedSidebarPromo
+                          ? "Activate 1st 6 Months · FREE (₹0)"
+                          : "Pay 1st 6 Months · ₹200"}
+                      </button>
                     </div>
                     {/* Vendor WhatsApp / SMS Notification Preferences */}
-                    <div className="p-3 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-2 text-[11.5px]">
-                      <div className="font-bold text-[#4f6439] uppercase text-[10.5px] tracking-wider">
-                        Order Notifications
+                    {process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && (
+                      <div className="p-3 rounded-[14px] bg-[#fbfcf9] border border-[#e7e9e2] space-y-2 text-[11.5px]">
+                        <div className="font-bold text-[#4f6439] uppercase text-[10.5px] tracking-wider">
+                          Order Notifications
+                        </div>
+                        <label className="flex items-center justify-between gap-2 cursor-pointer">
+                          <span>New order alert</span>
+                          <input
+                            type="checkbox"
+                            disabled={savingNotifyPrefs}
+                            checked={activeKhanawal.notifyOnNewOrder !== false}
+                            onChange={(e) =>
+                              updateVendorNotifyPrefs({ notifyOnNewOrder: e.target.checked })
+                            }
+                            className="accent-[#617947]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between gap-2 cursor-pointer">
+                          <span>Payment confirmed</span>
+                          <input
+                            type="checkbox"
+                            disabled={savingNotifyPrefs}
+                            checked={activeKhanawal.notifyOnPayment !== false}
+                            onChange={(e) =>
+                              updateVendorNotifyPrefs({ notifyOnPayment: e.target.checked })
+                            }
+                            className="accent-[#617947]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between gap-2 cursor-pointer">
+                          <span>WhatsApp active</span>
+                          <input
+                            type="checkbox"
+                            disabled={savingNotifyPrefs}
+                            checked={activeKhanawal.whatsappOptIn !== false}
+                            onChange={(e) =>
+                              updateVendorNotifyPrefs({ whatsappOptIn: e.target.checked })
+                            }
+                            className="accent-[#617947]"
+                          />
+                        </label>
+                        <select
+                          disabled={savingNotifyPrefs}
+                          value={activeKhanawal.notifyChannel || "WHATSAPP"}
+                          onChange={(e) =>
+                            updateVendorNotifyPrefs({ notifyChannel: e.target.value })
+                          }
+                          className="w-full p-1.5 rounded-[8px] border border-[#dce4d0] bg-white text-[11.5px] font-semibold"
+                        >
+                          <option value="WHATSAPP">WhatsApp (+ SMS fallback)</option>
+                          <option value="SMS">SMS Only</option>
+                          <option value="BOTH">WhatsApp &amp; SMS</option>
+                        </select>
                       </div>
-                      <label className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span>New order alert</span>
-                        <input
-                          type="checkbox"
-                          disabled={savingNotifyPrefs || isAdminPreview}
-                          checked={activeKhanawal.notifyOnNewOrder !== false}
-                          onChange={(e) =>
-                            updateVendorNotifyPrefs({ notifyOnNewOrder: e.target.checked })
-                          }
-                          className="accent-[#617947]"
-                        />
-                      </label>
-                      <label className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span>Payment confirmed</span>
-                        <input
-                          type="checkbox"
-                          disabled={savingNotifyPrefs || isAdminPreview}
-                          checked={activeKhanawal.notifyOnPayment !== false}
-                          onChange={(e) =>
-                            updateVendorNotifyPrefs({ notifyOnPayment: e.target.checked })
-                          }
-                          className="accent-[#617947]"
-                        />
-                      </label>
-                      <label className="flex items-center justify-between gap-2 cursor-pointer">
-                        <span>WhatsApp active</span>
-                        <input
-                          type="checkbox"
-                          disabled={savingNotifyPrefs || isAdminPreview}
-                          checked={activeKhanawal.whatsappOptIn !== false}
-                          onChange={(e) =>
-                            updateVendorNotifyPrefs({ whatsappOptIn: e.target.checked })
-                          }
-                          className="accent-[#617947]"
-                        />
-                      </label>
-                      <select
-                        disabled={savingNotifyPrefs || isAdminPreview}
-                        value={activeKhanawal.notifyChannel || "WHATSAPP"}
-                        onChange={(e) =>
-                          updateVendorNotifyPrefs({ notifyChannel: e.target.value })
-                        }
-                        className="w-full p-1.5 rounded-[8px] border border-[#dce4d0] bg-white text-[11.5px] font-semibold"
-                      >
-                        <option value="WHATSAPP">WhatsApp (+ SMS fallback)</option>
-                        <option value="SMS">SMS Only</option>
-                        <option value="BOTH">WhatsApp &amp; SMS</option>
-                      </select>
-                    </div>
+                    )}
                   </aside>
 
                   <div className="min-w-0 space-y-6 lg:h-[calc(100vh-180px)] lg:min-h-[520px] lg:overflow-y-auto lg:pr-1.5">
@@ -1182,43 +1337,41 @@ export default function VendorDashboardPage() {
                               </div>
                             </div>
 
-                            {!isAdminPreview && (
-                              <div className="space-y-2">
-                                <input
-                                  value={orderRejectReasons[order.id] || ""}
-                                  onChange={(e) =>
-                                    setOrderRejectReasons((prev) => ({
-                                      ...prev,
-                                      [order.id]: e.target.value,
-                                    }))
+                            <div className="space-y-2">
+                              <input
+                                value={orderRejectReasons[order.id] || ""}
+                                onChange={(e) =>
+                                  setOrderRejectReasons((prev) => ({
+                                    ...prev,
+                                    [order.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional reason if rejecting"
+                                className="w-full p-2 border border-[#dce4d0] rounded-[9px] text-[12px] bg-white"
+                              />
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOrderDecision(order.id, "ACCEPT")}
+                                  className="flex-1 bg-[#617947] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                >
+                                  {v.acceptRequest}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOrderDecision(
+                                      order.id,
+                                      "REJECT",
+                                      orderRejectReasons[order.id]
+                                    )
                                   }
-                                  placeholder="Optional reason if rejecting (sent via WhatsApp/SMS)"
-                                  className="w-full p-2 border border-[#dce4d0] rounded-[9px] text-[12px] bg-white"
-                                />
-                                <div className="flex gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOrderDecision(order.id, "ACCEPT")}
-                                    className="flex-1 bg-[#617947] text-white py-2.5 rounded-[10px] font-bold text-[13px] cursor-pointer"
-                                  >
-                                    {v.acceptRequest}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOrderDecision(
-                                        order.id,
-                                        "REJECT",
-                                        orderRejectReasons[order.id]
-                                      )
-                                    }
-                                    className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
-                                  >
-                                    {v.reject}
-                                  </button>
-                                </div>
+                                  className="px-4 py-2.5 bg-white border border-[#e7b9b2] text-[#b9493f] rounded-[10px] font-bold text-[13px] cursor-pointer"
+                                >
+                                  {v.reject}
+                                </button>
                               </div>
-                            )}
+                            </div>
                           </div>
                         );
                       })}
@@ -1230,7 +1383,7 @@ export default function VendorDashboardPage() {
                 <VendorOrderDetailsSection
                   orders={orders}
                   v={v}
-                  readOnly={isAdminPreview}
+                  readOnly={false}
                   orderFilter={orderFilter}
                   onChangeFilter={setOrderFilter}
                   onOrderDecision={handleOrderDecision}
@@ -1667,6 +1820,180 @@ export default function VendorDashboardPage() {
                           />
                         </label>
                       </div>
+
+                      {/* KYC Identity Fields (PAN + Aadhaar) */}
+                      <div className="p-3.5 rounded-[14px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3">
+                        <div className="text-[12px] font-bold text-[#202b24]">
+                          KYC Documents (PAN &amp; Aadhaar)
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <label className="block text-[11.5px] font-semibold">PAN Number</label>
+                            <input
+                              value={panNumber}
+                              onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                              placeholder="ABCDE1234F"
+                              className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
+                            />
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#617947] truncate">
+                                {panDocName || (panDocUrl ? "PAN Uploaded" : "No PAN file")}
+                              </span>
+                              <label className="px-2.5 py-1 rounded-full bg-[#edf1e6] text-[#617947] font-bold cursor-pointer shrink-0">
+                                Upload PAN
+                                <input
+                                  type="file"
+                                  accept="image/*,.pdf"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const url = file.type.startsWith("image/")
+                                        ? await compressImageToDataUrl(file, 1200, 0.85)
+                                        : await new Promise<string>((resolve, reject) => {
+                                            const r = new FileReader();
+                                            r.onload = () => resolve(String(r.result || ""));
+                                            r.onerror = () => reject(new Error("Read error"));
+                                            r.readAsDataURL(file);
+                                          });
+                                      setPanDocName(file.name);
+                                      setPanDocUrl(url);
+                                    } catch {
+                                      setErrorMsg("Could not read PAN file.");
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="block text-[11.5px] font-semibold">Aadhaar Number</label>
+                            <input
+                              value={aadhaarNumber}
+                              onChange={(e) => setAadhaarNumber(e.target.value)}
+                              placeholder="12-digit Aadhaar"
+                              className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
+                            />
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#617947] truncate">
+                                {aadhaarDocName || (aadhaarDocUrl ? "Aadhaar Uploaded" : "No Aadhaar file")}
+                              </span>
+                              <label className="px-2.5 py-1 rounded-full bg-[#edf1e6] text-[#617947] font-bold cursor-pointer shrink-0">
+                                Upload Aadhaar
+                                <input
+                                  type="file"
+                                  accept="image/*,.pdf"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    try {
+                                      const url = file.type.startsWith("image/")
+                                        ? await compressImageToDataUrl(file, 1200, 0.85)
+                                        : await new Promise<string>((resolve, reject) => {
+                                            const r = new FileReader();
+                                            r.onload = () => resolve(String(r.result || ""));
+                                            r.onerror = () => reject(new Error("Read error"));
+                                            r.readAsDataURL(file);
+                                          });
+                                      setAadhaarDocName(file.name);
+                                      setAadhaarDocUrl(url);
+                                    } catch {
+                                      setErrorMsg("Could not read Aadhaar file.");
+                                    }
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {isAdminPreview && (
+                        <div className="p-4 rounded-[14px] border border-[#c6d3b6] bg-[#f4f7ef] space-y-3">
+                          <div className="text-[12px] font-bold uppercase tracking-wider text-[#4f6439]">
+                            Admin Verification, Plan &amp; Billing Controls
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-[12px]">
+                            <div>
+                              <label className="block font-semibold mb-1">Shop Status</label>
+                              <select
+                                value={adminShopStatus}
+                                onChange={(e) => setAdminShopStatus(e.target.value)}
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              >
+                                <option value="LIVE">LIVE</option>
+                                <option value="PENDING_REVIEW">PENDING_REVIEW</option>
+                                <option value="APPROVED_FEE_PENDING">APPROVED_FEE_PENDING</option>
+                                <option value="SUSPENDED">SUSPENDED</option>
+                                <option value="NOT_APPROVED">NOT_APPROVED</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block font-semibold mb-1">Fee Status</label>
+                              <select
+                                value={adminFeeStatus}
+                                onChange={(e) => setAdminFeeStatus(e.target.value)}
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              >
+                                <option value="PAID_CONFIRMED">PAID_CONFIRMED</option>
+                                <option value="UNPAID">UNPAID</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block font-semibold mb-1">Fee Amount (₹)</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={adminFeeAmount}
+                                onChange={(e) => setAdminFeeAmount(e.target.value)}
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-semibold mb-1">6-Month Plan Stage</label>
+                              <select
+                                value={adminPlanCycle}
+                                onChange={(e) => setAdminPlanCycle(e.target.value)}
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              >
+                                <option value="FIRST_6M">First 6 Months (₹200 / ₹0 Promo)</option>
+                                <option value="SECOND_6M">Second 6 Months Renewal (₹1,000)</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block font-semibold mb-1">Valid Until Date</label>
+                              <input
+                                type="date"
+                                value={adminRenewalDate}
+                                onChange={(e) => setAdminRenewalDate(e.target.value)}
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-semibold mb-1">Admin Tags (comma sep)</label>
+                              <input
+                                value={adminTagsText}
+                                onChange={(e) => setAdminTagsText(e.target.value)}
+                                placeholder="verified, top_hygiene"
+                                className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-[12px] font-semibold mb-1">
+                              Admin Notes / Recommendations
+                            </label>
+                            <input
+                              value={adminRecommendations}
+                              onChange={(e) => setAdminRecommendations(e.target.value)}
+                              className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white text-[12.5px]"
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <label className="flex items-center gap-2 text-[13px] cursor-pointer pt-1">
                         <input

@@ -26,8 +26,57 @@ interface VendorOnboardingGateProps {
   shop: Khanawal;
   lang: LangCode;
   onSubmitted: () => Promise<void>;
-  onPayFeeApproved?: () => Promise<void>;
+  onPayFeeApproved?: (requestedPlan?: "FIRST_6M" | "SECOND_6M", promoCode?: string) => Promise<void>;
 }
+
+const PROMO_COPY: Record<
+  LangCode,
+  {
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    applyBtn: string;
+    applyingBtn: string;
+    removeBtn: string;
+    appliedMsg: (code: string) => string;
+    freeSubmitBtn: string;
+    freeUnlockBtn: string;
+  }
+> = {
+  en: {
+    title: "Have an Admin Promo Code?",
+    subtitle: "If Admin shared a special promo code with you, apply it here to get the First 6 Months plan FREE (₹0 instead of ₹200).",
+    placeholder: "Enter promo code (e.g. KHW-XXXX-XXXX)",
+    applyBtn: "Apply Code",
+    applyingBtn: "Checking...",
+    removeBtn: "Remove",
+    appliedMsg: (code) => `Promo ${code} applied — First 6 Months Plan is FREE (₹0)!`,
+    freeSubmitBtn: "Apply Promo & Submit Free (₹0) for Verification →",
+    freeUnlockBtn: "Apply Promo & Unlock Dashboard Free (₹0) →",
+  },
+  mr: {
+    title: "अ‍ॅडमिन प्रोमो कोड आहे का?",
+    subtitle: "अ‍ॅडमिनने दिलेला विशेष प्रोमो कोड येथे टाकल्यास पहिले ६ महिने प्लॅन पूर्णपणे मोफत (₹0, ₹200 ऐवजी) मिळेल.",
+    placeholder: "प्रोमो कोड टाका (उदा. KHW-XXXX-XXXX)",
+    applyBtn: "कोड लावा",
+    applyingBtn: "तपासत आहे...",
+    removeBtn: "काढा",
+    appliedMsg: (code) => `प्रोमो ${code} लागू — पहिले ६ महिने प्लॅन मोफत (₹0)!`,
+    freeSubmitBtn: "प्रोमो लागू करा व मोफत (₹0) पडताळणीसाठी सबमिट करा →",
+    freeUnlockBtn: "प्रोमो लागू करा व डॅशबोर्ड मोफत (₹0) उघडा →",
+  },
+  hi: {
+    title: "क्या आपके पास एडमिन प्रोमो कोड है?",
+    subtitle: "यदि एडमिन ने आपको विशेष प्रोमो कोड दिया है, तो यहाँ लागू करें और पहले 6 महीने का प्लान मुफ़्त (₹200 के बजाय ₹0) पाएं।",
+    placeholder: "प्रोमो कोड दर्ज करें (जैसे KHW-XXXX-XXXX)",
+    applyBtn: "कोड लागू करें",
+    applyingBtn: "जाँच हो रही है...",
+    removeBtn: "हटाएं",
+    appliedMsg: (code) => `प्रोमो ${code} लागू — पहले 6 महीने का प्लान मुफ़्त (₹0)!`,
+    freeSubmitBtn: "प्रोमो लागू करें और मुफ़्त (₹0) सत्यापन के लिए सबमिट करें →",
+    freeUnlockBtn: "प्रोमो लागू करें और डैशबोर्ड मुफ़्त (₹0) खोलें →",
+  },
+};
 
 const ONBOARD_I18N: Record<
   LangCode,
@@ -421,6 +470,54 @@ export default function VendorOnboardingGate({
 
   const [editingAgain, setEditingAgain] = useState(false);
 
+  // Admin-issued First 6 Months FREE promo code state
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromoCode, setAppliedPromoCode] = useState("");
+  const [promoFeedback, setPromoFeedback] = useState("");
+  const [promoError, setPromoError] = useState("");
+  const [checkingPromo, setCheckingPromo] = useState(false);
+  const promoText = PROMO_COPY[lang] || PROMO_COPY.en;
+
+  async function handleApplyPromoCode() {
+    const clean = promoInput.trim().toUpperCase();
+    setPromoError("");
+    setPromoFeedback("");
+    if (!clean) {
+      setPromoError("Please enter a promo code first.");
+      return;
+    }
+    setCheckingPromo(true);
+    try {
+      const res = await apiFetch<{
+        valid: boolean;
+        code: string;
+        message: string;
+      }>("/api/payments/promo/validate", {
+        method: "POST",
+        body: JSON.stringify({
+          promoCode: clean,
+          khanawalId: shop.id,
+          onboardingTier: "FIRST_6M",
+        }),
+      });
+      setAppliedPromoCode(res.code);
+      setPromoInput(res.code);
+      setPromoFeedback(promoText.appliedMsg(res.code));
+    } catch (err: unknown) {
+      setAppliedPromoCode("");
+      setPromoError(err instanceof Error ? err.message : "Invalid promo code.");
+    } finally {
+      setCheckingPromo(false);
+    }
+  }
+
+  function handleClearPromoCode() {
+    setAppliedPromoCode("");
+    setPromoInput("");
+    setPromoFeedback("");
+    setPromoError("");
+  }
+
   const [kyc, setKyc] = useState<VendorKycTierValues>({
     licenseNumber: shop.licenseNumber || "",
     foodSafetyDocName: shop.foodSafetyDocName || "",
@@ -592,6 +689,7 @@ export default function VendorOnboardingGate({
     try {
       const orderRes = await apiFetch<{
         paymentSkipped?: boolean;
+        freeViaPromo?: boolean;
         keyId?: string;
         orderId?: string;
         amount?: number;
@@ -602,6 +700,7 @@ export default function VendorOnboardingGate({
         body: JSON.stringify({
           flow: "ONBOARDING",
           onboardingTier: "FIRST_6M",
+          promoCode: appliedPromoCode || undefined,
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocUrl: kyc.foodSafetyDocUrl,
           panNumber: kyc.panNumber,
@@ -647,6 +746,7 @@ export default function VendorOnboardingGate({
         method: "POST",
         body: JSON.stringify({
           onboardingTier: "FIRST_6M",
+          promoCode: appliedPromoCode || undefined,
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocName: kyc.foodSafetyDocName,
           foodSafetyDocUrl: kyc.foodSafetyDocUrl,
@@ -697,6 +797,7 @@ export default function VendorOnboardingGate({
 
   // Case A: Approved by Admin, waiting only for final fee confirmation
   if (shop.status === "APPROVED_FEE_PENDING" && onPayFeeApproved) {
+    const isFirstPlan = shop.onboardingTier !== "SECOND_6M";
     return (
       <section className="bg-white border border-[#c6d3b6] rounded-[22px] p-6 sm:p-8 max-w-3xl mx-auto space-y-4 shadow-[0_14px_38px_rgba(97,121,71,0.1)]">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[11.5px] font-bold uppercase tracking-wider">
@@ -712,9 +813,56 @@ export default function VendorOnboardingGate({
               : "First 6 Months Offer (₹200 · reg. ₹1,200)"}
           </span>
           <span className="font-bold text-[#617947]">
-            ₹{shop.onboardingTier === "SECOND_6M" ? 1000 : 200}
+            {appliedPromoCode && isFirstPlan ? (
+              <>
+                <span className="line-through text-[#738078] mr-1.5">₹200</span> ₹0 FREE
+              </>
+            ) : (
+              `₹${shop.onboardingTier === "SECOND_6M" ? 1000 : 200}`
+            )}
           </span>
         </div>
+
+        {isFirstPlan && (
+          <div className="p-4 rounded-[14px] border border-[#dce4d0] bg-[#fbfcf9] space-y-2.5">
+            <div className="text-[13px] font-bold text-[#202b24]">{promoText.title}</div>
+            <p className="text-[12px] text-[#536058] m-0">{promoText.subtitle}</p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={promoInput}
+                onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                placeholder={promoText.placeholder}
+                disabled={Boolean(appliedPromoCode) || checkingPromo}
+                className="flex-1 min-w-[200px] p-2.5 border border-[#c6d3b6] rounded-[10px] text-[13px] font-mono uppercase bg-white"
+              />
+              {appliedPromoCode ? (
+                <button
+                  type="button"
+                  onClick={handleClearPromoCode}
+                  className="px-4 py-2 rounded-[10px] border border-[#e7b9b2] bg-[#fdf2f0] text-[#a73c31] text-[12.5px] font-bold cursor-pointer"
+                >
+                  {promoText.removeBtn}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={checkingPromo}
+                  onClick={handleApplyPromoCode}
+                  className="px-4 py-2 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] text-[12.5px] font-bold cursor-pointer disabled:opacity-60"
+                >
+                  {checkingPromo ? promoText.applyingBtn : promoText.applyBtn}
+                </button>
+              )}
+            </div>
+            {promoFeedback && (
+              <div className="text-[12.5px] font-bold text-[#4f6439]">✓ {promoFeedback}</div>
+            )}
+            {promoError && (
+              <div className="text-[12.5px] font-semibold text-[#a73c31]">{promoError}</div>
+            )}
+          </div>
+        )}
+
         {error && (
           <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
             {error}
@@ -727,7 +875,10 @@ export default function VendorOnboardingGate({
             setError("");
             setSubmitting(true);
             try {
-              await onPayFeeApproved();
+              await onPayFeeApproved(
+                isFirstPlan ? "FIRST_6M" : "SECOND_6M",
+                isFirstPlan && appliedPromoCode ? appliedPromoCode : undefined
+              );
             } catch (err: unknown) {
               setError(err instanceof Error ? err.message : "Payment failed.");
             } finally {
@@ -736,7 +887,11 @@ export default function VendorOnboardingGate({
           }}
           className="px-6 py-3 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14px] cursor-pointer disabled:opacity-60"
         >
-          {submitting ? o.submittingBtn : o.payAndUnlockBtn}
+          {submitting
+            ? o.submittingBtn
+            : appliedPromoCode && isFirstPlan
+            ? promoText.freeUnlockBtn
+            : o.payAndUnlockBtn}
         </button>
       </section>
     );
@@ -1446,6 +1601,54 @@ export default function VendorOnboardingGate({
             </div>
           </>
 
+        {/* Admin-Issued Promo Code for First 6 Months Free (₹0) */}
+        <div className="p-4 sm:p-5 rounded-[16px] border border-[#c6d3b6] bg-[#f8faf4] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[13.5px] font-bold text-[#202b24]">{promoText.title}</div>
+              <p className="text-[12.5px] text-[#536058] m-0 mt-0.5">{promoText.subtitle}</p>
+            </div>
+            {appliedPromoCode && (
+              <span className="px-3 py-1 rounded-full bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439] text-[12px] font-extrabold">
+                ₹0 FREE · {appliedPromoCode}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={promoInput}
+              onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+              placeholder={promoText.placeholder}
+              disabled={Boolean(appliedPromoCode) || checkingPromo}
+              className="flex-1 min-w-[210px] p-2.5 border border-[#c6d3b6] rounded-[10px] text-[13px] font-mono uppercase bg-white"
+            />
+            {appliedPromoCode ? (
+              <button
+                type="button"
+                onClick={handleClearPromoCode}
+                className="px-4 py-2 rounded-[10px] border border-[#e7b9b2] bg-[#fdf2f0] text-[#a73c31] text-[12.5px] font-bold cursor-pointer"
+              >
+                {promoText.removeBtn}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={checkingPromo}
+                onClick={handleApplyPromoCode}
+                className="px-4 py-2 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] text-[12.5px] font-bold cursor-pointer disabled:opacity-60"
+              >
+                {checkingPromo ? promoText.applyingBtn : promoText.applyBtn}
+              </button>
+            )}
+          </div>
+          {promoFeedback && (
+            <div className="text-[12.5px] font-bold text-[#4f6439]">✓ {promoFeedback}</div>
+          )}
+          {promoError && (
+            <div className="text-[12.5px] font-semibold text-[#a73c31]">{promoError}</div>
+          )}
+        </div>
+
         {error && (
           <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
             {error}
@@ -1457,7 +1660,11 @@ export default function VendorOnboardingGate({
           disabled={submitting}
           className="w-full py-3.5 px-6 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14.5px] cursor-pointer disabled:opacity-60 transition shadow-[0_10px_24px_rgba(97,121,71,0.24)]"
         >
-          {submitting ? o.submittingBtn : o.submitFirstPlanBtn}
+          {submitting
+            ? o.submittingBtn
+            : appliedPromoCode
+            ? promoText.freeSubmitBtn
+            : o.submitFirstPlanBtn}
         </button>
       </form>
     </section>

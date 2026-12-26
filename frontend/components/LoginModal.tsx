@@ -107,6 +107,7 @@ export function AuthPanel({
   onClose,
   onVerified,
 }: AuthPanelProps) {
+  const enableOtpUi = process.env.NEXT_PUBLIC_ENABLE_OTP === "true";
   const router = useRouter();
   const { cities } = useCities();
   const a = AUTH_I18N[lang];
@@ -114,7 +115,7 @@ export function AuthPanel({
   const [role, setRole] = useState<AuthRole>(defaultRole);
   const [mode, setMode] = useState<AuthMode>(defaultMode);
   const [authMethod, setAuthMethod] = useState<"OTP" | "PASSWORD">(
-    defaultRole === "ADMIN" ? "PASSWORD" : "OTP"
+    enableOtpUi && defaultRole !== "ADMIN" ? "OTP" : "PASSWORD"
   );
 
   // OTP state
@@ -156,10 +157,10 @@ export function AuthPanel({
   useEffect(() => {
     setRole(defaultRole);
     setMode(defaultRole === "ADMIN" ? "LOGIN" : defaultMode);
-    setAuthMethod(defaultRole === "ADMIN" ? "PASSWORD" : "OTP");
+    setAuthMethod(enableOtpUi && defaultRole !== "ADMIN" ? "OTP" : "PASSWORD");
     setPendingSuccessMsg("");
     setError("");
-  }, [defaultRole, defaultMode]);
+  }, [defaultRole, defaultMode, enableOtpUi]);
 
   useEffect(() => {
     if (initialPhone) {
@@ -181,7 +182,7 @@ export function AuthPanel({
       setMode("LOGIN");
       setAuthMethod("PASSWORD");
     } else {
-      setAuthMethod("OTP");
+      setAuthMethod(enableOtpUi ? "OTP" : "PASSWORD");
     }
     setOtpStep("INPUT_PHONE");
     setOtpCode("");
@@ -506,7 +507,7 @@ export function AuthPanel({
         </div>
       )}
 
-      {role !== "ADMIN" && !pendingSuccessMsg && (
+      {enableOtpUi && role !== "ADMIN" && !pendingSuccessMsg && (
         <div className="space-y-2.5 mb-3">
           {forceVerifyMobile && (
             <div className="px-3 py-2 rounded-[10px] bg-[#fff7ed] border border-[#f2cca8] text-[#9a4d17] text-[12px] font-semibold">
@@ -624,7 +625,7 @@ export function AuthPanel({
             )}
           </div>
         </div>
-      ) : role !== "ADMIN" && authMethod === "OTP" ? (
+      ) : enableOtpUi && role !== "ADMIN" && authMethod === "OTP" ? (
         otpStep === "INPUT_PHONE" ? (
           <div className="space-y-3">
             {mode === "SIGNUP" && (

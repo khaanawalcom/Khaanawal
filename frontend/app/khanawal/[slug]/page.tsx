@@ -326,7 +326,7 @@ function KhanawalProfileContent() {
       openAuth("CUSTOMER", "LOGIN");
       return;
     }
-    if (!activeUser.phoneVerified) {
+    if (process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && !activeUser.phoneVerified) {
       setPendingCheckoutAutoSubmit(true);
       setForceVerifyMobileModal(true);
       openAuth("CUSTOMER", "LOGIN");
@@ -1198,7 +1198,11 @@ function KhanawalProfileContent() {
           setUser(verifiedUser);
           setLoginOpen(false);
           setForceVerifyMobileModal(false);
-          if (pendingCheckoutAutoSubmit && verifiedUser.phoneVerified && totalItems > 0) {
+          if (
+            pendingCheckoutAutoSubmit &&
+            (process.env.NEXT_PUBLIC_ENABLE_OTP !== "true" || verifiedUser.phoneVerified) &&
+            totalItems > 0
+          ) {
             setPendingCheckoutAutoSubmit(false);
             setTimeout(() => {
               submitAdvanceOrder(verifiedUser);

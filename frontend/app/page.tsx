@@ -9,6 +9,7 @@ import HowItWorksRoad from "@/components/HowItWorksRoad";
 import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
+import { loadGoogleMaps } from "@/lib/googleMaps";
 import { TRANSLATIONS, usePersistedLang } from "@/lib/i18n";
 import { HOME_EXTRA_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
 import { getLocalizedOpenStatusText, getShopOpenStatus } from "@/lib/shifts";
@@ -29,7 +30,7 @@ export default function HomePage() {
   const [mealFilter, setMealFilter] = useState<"all" | "veg" | "nonveg">("all");
   const [city, setCity] = useState("Pune");
   const [searchQuery, setSearchQuery] = useState("");
-  const [radiusKm, setRadiusKm] = useState(10);
+  const [radiusKm, setRadiusKm] = useState(5);
   const [sortBy, setSortBy] = useState("recommended");
   const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -47,6 +48,7 @@ export default function HomePage() {
   const [focusRequest, setFocusRequest] = useState<{ id: string; seq: number } | null>(null);
   const mapWorkspaceRef = useRef<HTMLElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const focusSeqRef = useRef(0);
   const watchIdRef = useRef<number | null>(null);
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
@@ -244,6 +246,61 @@ export default function HomePage() {
     setLocationLabel(`Dropped pin (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
   }
 
+  // Attach Google Places Autocomplete to the hero search input when SDK key is available
+  useEffect(() => {
+    let active = true;
+    let listener: unknown = null;
+    let gmapsInstance: { event?: { removeListener: (l: unknown) => void } } | null = null;
+
+    loadGoogleMaps()
+      .then((gmaps) => {
+        if (!active || !searchInputRef.current || !gmaps?.places?.Autocomplete) return;
+        gmapsInstance = gmaps;
+        const ac = new gmaps.places.Autocomplete(searchInputRef.current, {
+          componentRestrictions: { country: "in" },
+          fields: ["geometry", "name", "formatted_address", "address_components"],
+        });
+        listener = ac.addListener("place_changed", () => {
+          const place = ac.getPlace();
+          const loc = place?.geometry?.location;
+          if (!loc) return;
+          const pLat = Number(loc.lat().toFixed(6));
+          const pLng = Number(loc.lng().toFixed(6));
+          const label =
+            String(place?.name || "").trim() ||
+            String(place?.formatted_address || "").split(",").slice(0, 2).join(", ").trim() ||
+            `Selected Place (${pLat.toFixed(3)}, ${pLng.toFixed(3)})`;
+
+          if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
+            navigator.geolocation.clearWatch(watchIdRef.current);
+            watchIdRef.current = null;
+          }
+          manualLocationLockRef.current = true;
+          lastGpsRef.current = { lat: pLat, lng: pLng };
+          setLocatingGps(false);
+          setGpsDisplayLabel(null);
+          setGpsAccuracyNote(null);
+          setLocationMode("pin");
+          setUserCoords({ lat: pLat, lng: pLng });
+          setMapCenter({ lat: pLat, lng: pLng });
+          setLocationLabel(label);
+          setSearchQuery(label);
+          setDebouncedQuery("");
+          scrollToMapAndResults();
+        });
+      })
+      .catch(() => {
+        // If browser Google Maps key isn't set yet, normal search still works via backend
+      });
+
+    return () => {
+      active = false;
+      if (listener && gmapsInstance?.event) {
+        gmapsInstance.event.removeListener(listener);
+      }
+    };
+  }, []);
+
   function scrollToMapAndResults() {
     const target = resultsSectionRef.current || mapWorkspaceRef.current;
     if (!target) return;
@@ -287,42 +344,39 @@ export default function HomePage() {
         if (geo?.label) readable = geo.label;
         if (geo?.city) resolvedCity = geo.city;
       } catch {
-        // Fallback directly to OpenStreetMap Nominatim in browser
+        // Fallback to browser Google Geocoder if configured
       }
 
       if (manualLocationLockRef.current) return;
 
       if (!readable) {
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(
-              next.lat
-            )}&lon=${encodeURIComponent(next.lng)}&zoom=16&addressdetails=1`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            const addr = data?.address || {};
-            const locality =
-              addr.suburb ||
-              addr.neighbourhood ||
-              addr.city_district ||
-              addr.town ||
-              addr.village ||
-              addr.county ||
-              "";
-            const cityName = addr.city || addr.town || addr.state_district || "";
-            const parts = [
-              ...new Set([locality, cityName].filter(Boolean).map((s: string) => s.trim())),
-            ];
-            readable =
-              parts.join(", ") ||
-              (data?.display_name
-                ? String(data.display_name).split(",").slice(0, 2).join(", ").trim()
-                : "");
-            if (cityName) resolvedCity = cityName;
+          const gmaps = await loadGoogleMaps();
+          if (gmaps?.Geocoder) {
+            const geocoder = new gmaps.Geocoder();
+            const gRes = await geocoder.geocode({ location: { lat: next.lat, lng: next.lng } });
+            const first = gRes?.results?.[0];
+            if (first) {
+              const comps = Array.isArray(first.address_components) ? first.address_components : [];
+              const findComp = (types: string[]) =>
+                comps.find((c: { types?: string[]; long_name?: string }) =>
+                  Array.isArray(c.types) && types.some((t) => c.types?.includes(t))
+                )?.long_name || "";
+              const areaPart = findComp(["sublocality_level_1", "sublocality", "neighborhood"]);
+              const cityPart = findComp(["locality", "administrative_area_level_2"]);
+              const parts = [
+                ...new Set([areaPart, cityPart].filter(Boolean).map((s: string) => s.trim())),
+              ];
+              readable =
+                parts.join(", ") ||
+                (first.formatted_address
+                  ? String(first.formatted_address).split(",").slice(0, 2).join(", ").trim()
+                  : "");
+              if (cityPart) resolvedCity = cityPart;
+            }
           }
         } catch {
-          // Ignore network errors
+          // Google Maps browser key optional — fallback label handled below
         }
       }
 
@@ -608,10 +662,16 @@ export default function HomePage() {
                 </svg>
               </span>
               <input
+                ref={searchInputRef}
                 value={searchQuery}
                 onChange={(e) => {
                   const val = e.target.value;
-                  if (locationMode === "gps" || watchIdRef.current !== null || gpsDisplayLabel) {
+                  if (
+                    locationMode === "gps" ||
+                    locationMode === "pin" ||
+                    watchIdRef.current !== null ||
+                    gpsDisplayLabel
+                  ) {
                     if (
                       watchIdRef.current !== null &&
                       typeof navigator !== "undefined" &&
@@ -697,7 +757,7 @@ export default function HomePage() {
                   <span className="sm:hidden">{h.radiusShort}</span>
                   <span className="hidden sm:inline">{h.searchRadiusPrefix} {tr(city)}:</span>
                 </span>
-                {[3, 5, 10, 25].map((r) => (
+                {[3, 5, 8].map((r) => (
                   <button
                     key={r}
                     type="button"
@@ -800,7 +860,7 @@ export default function HomePage() {
           ref={mapWorkspaceRef}
           className="grid grid-cols-1 min-[851px]:grid-cols-2 min-[851px]:h-[660px] border border-[#dfe5d9] rounded-[24px] max-[520px]:rounded-[18px] overflow-hidden shadow-[0_20px_55px_-16px_rgba(32,43,36,0.12)] mb-[56px]"
         >
-          {/* Live Interactive Street Map (OpenStreetMap + Leaflet) */}
+          {/* Live Interactive Street Map (Google Maps JS API + Live Traffic) */}
           <KhanawalLiveMap
             khanawals={khanawals.length > 0 ? khanawals : nearestFallback}
             centerLat={mapCenter.lat}
@@ -841,13 +901,13 @@ export default function HomePage() {
                   <b>{searchedAreaLabel || (locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel))}</b> — showing {nearestFallback.length} nearest kitchens
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
-                  {radiusKm < 25 && (
+                  {radiusKm < 8 && (
                     <button
                       type="button"
-                      onClick={() => setRadiusKm(25)}
+                      onClick={() => setRadiusKm(8)}
                       className="px-2.5 py-1 rounded-full bg-white border border-[#dcc89c] font-bold text-[11px] cursor-pointer"
                     >
-                      Expand 25 {h.kmUnit}
+                      Expand 8 {h.kmUnit}
                     </button>
                   )}
                   {userCoords && (

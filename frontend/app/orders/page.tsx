@@ -155,7 +155,7 @@ export default function CustomerOrdersPage() {
               My Advance Orders &amp; Updates
             </h1>
           </div>
-          {user && (
+          {process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && user && (
             <span
               className={`px-3 py-1 rounded-full text-[12px] font-bold border ${
                 user.phoneVerified
@@ -186,54 +186,59 @@ export default function CustomerOrdersPage() {
         ) : !user ? (
           <div className="p-8 bg-white border border-[#e7e9e2] rounded-[20px] text-center space-y-3">
             <h2 className="font-playfair font-bold text-[24px] m-0">
-              Sign in with Mobile OTP to view your orders
+              {process.env.NEXT_PUBLIC_ENABLE_OTP === "true"
+                ? "Sign in with Mobile OTP to view your orders"
+                : "Sign in to view your orders"}
             </h2>
             <p className="text-[14px] text-[#738078] m-0">
-              Track vendor acceptance, complete advance payment, and manage WhatsApp/SMS notifications.
+              Track vendor acceptance, view your arrival slot, and complete advance payment.
             </p>
             <button
               type="button"
               onClick={() => setLoginOpen(true)}
               className="px-6 py-2.5 rounded-full bg-[#617947] text-white font-bold text-[13.5px] cursor-pointer"
             >
-              Verify Mobile / Sign In →
+              {process.env.NEXT_PUBLIC_ENABLE_OTP === "true"
+                ? "Verify Mobile / Sign In →"
+                : "Sign In →"}
             </button>
           </div>
         ) : (
           <>
-            {/* Customer Notification Preferences */}
-            <section className="bg-white border border-[#e7e9e2] rounded-[18px] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-[13px] font-bold text-[#202b24]">
-                  Order Notification Preferences (WhatsApp &amp; SMS)
+            {process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && (
+              <section className="bg-white border border-[#e7e9e2] rounded-[18px] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-[13px] font-bold text-[#202b24]">
+                    Order Notification Preferences (WhatsApp &amp; SMS)
+                  </div>
+                  <div className="text-[12px] text-[#738078]">
+                    Opt in or out anytime. SMS fallback triggers automatically if WhatsApp is unavailable.
+                  </div>
                 </div>
-                <div className="text-[12px] text-[#738078]">
-                  Opt in or out anytime. SMS fallback triggers automatically if WhatsApp is unavailable.
+                <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      disabled={savingPrefs}
+                      checked={user.whatsappOptIn !== false}
+                      onChange={(e) => updateNotificationPrefs({ whatsappOptIn: e.target.checked })}
+                      className="accent-[#617947]"
+                    />
+                    WhatsApp
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      disabled={savingPrefs}
+                      checked={user.smsOptIn !== false}
+                      onChange={(e) => updateNotificationPrefs({ smsOptIn: e.target.checked })}
+                      className="accent-[#617947]"
+                    />
+                    SMS
+                  </label>
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                  <input
-                    type="checkbox"
-                    disabled={savingPrefs}
-                    checked={user.whatsappOptIn !== false}
-                    onChange={(e) => updateNotificationPrefs({ whatsappOptIn: e.target.checked })}
-                    className="accent-[#617947]"
-                  />
-                  WhatsApp
-                </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold">
-                  <input
-                    type="checkbox"
-                    disabled={savingPrefs}
-                    checked={user.smsOptIn !== false}
-                    onChange={(e) => updateNotificationPrefs({ smsOptIn: e.target.checked })}
-                    className="accent-[#617947]"
-                  />
-                  SMS
-                </label>
-              </div>
-            </section>
+              </section>
+            )}
 
             {/* Orders List */}
             {orders.length === 0 ? (
@@ -366,7 +371,9 @@ export default function CustomerOrdersPage() {
         defaultRole="CUSTOMER"
         lockRole={true}
         initialPhone={user?.phone}
-        forceVerifyMobile={Boolean(user && !user.phoneVerified)}
+        forceVerifyMobile={
+          process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && Boolean(user && !user.phoneVerified)
+        }
         onClose={() => setLoginOpen(false)}
         onVerified={(verifiedUser) => {
           setUser(verifiedUser);
