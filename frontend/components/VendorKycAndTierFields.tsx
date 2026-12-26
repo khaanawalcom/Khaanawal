@@ -14,7 +14,7 @@ export interface VendorKycTierValues {
   aadhaarNumber: string;
   aadhaarDocName: string;
   aadhaarDocUrl: string;
-  onboardingTier: "SELF_500" | "TEAM_1500";
+  onboardingTier: "FIRST_6M" | "SECOND_6M";
 }
 
 interface VendorKycAndTierFieldsProps {
@@ -176,31 +176,15 @@ export default function VendorKycAndTierFields({
       )}
 
       {showTier && (
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => onChange({ onboardingTier: "SELF_500" })}
-            className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
-              values.onboardingTier === "SELF_500"
-                ? "border-[#617947] bg-[#edf1e6]"
-                : "border-[#e7e9e2] bg-white"
-            }`}
-          >
-            <div className="font-bold text-[12px]">{a.tierSelfTitle}</div>
-            <div className="text-[11px] text-[#738078]">{a.tierSelfDesc}</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange({ onboardingTier: "TEAM_1500" })}
-            className={`p-2.5 rounded-[10px] border text-left cursor-pointer ${
-              values.onboardingTier === "TEAM_1500"
-                ? "border-[#617947] bg-[#edf1e6]"
-                : "border-[#e7e9e2] bg-white"
-            }`}
-          >
-            <div className="font-bold text-[12px]">{a.tierTeamTitle}</div>
-            <div className="text-[11px] text-[#738078]">{a.tierTeamDesc}</div>
-          </button>
+        <div className="p-3 rounded-[11px] border border-[#617947] bg-[#edf1e6] flex items-center justify-between gap-3">
+          <div>
+            <div className="font-bold text-[12.5px] text-[#202b24]">{a.tierSelfTitle}</div>
+            <div className="text-[11px] text-[#536058]">{a.tierSelfDesc}</div>
+          </div>
+          <div className="text-right shrink-0">
+            <span className="text-[11px] line-through text-[#738078] mr-1.5">₹1,200</span>
+            <span className="font-extrabold text-[15px] text-[#617947]">₹200</span>
+          </div>
         </div>
       )}
     </>

@@ -35,21 +35,18 @@ const ONBOARD_I18N: Record<
     stepEyebrow: string;
     chooseModeTitle: string;
     chooseModeSub: string;
-    selfTitle: string;
-    selfPrice: string;
-    selfBadge: string;
-    selfDesc: string;
-    selfBullets: string[];
-    teamTitle: string;
-    teamPrice: string;
-    teamBadge: string;
-    teamDesc: string;
-    teamBullets: string[];
-    testTitle: string;
-    testPrice: string;
-    testBadge: string;
-    testDesc: string;
-    testBullets: string[];
+    firstPlanBadge: string;
+    firstPlanTitle: string;
+    firstPlanPrice: string;
+    standardPrice: string;
+    firstPlanOfferNote: string;
+    firstPlanDesc: string;
+    firstPlanBullets: string[];
+    secondPlanBadge: string;
+    secondPlanTitle: string;
+    secondPlanPrice: string;
+    secondPlanDesc: string;
+    secondPlanBullets: string[];
     selectedLabel: string;
     step2ShopProfile: string;
     step3MediaGallery: string;
@@ -99,18 +96,11 @@ const ONBOARD_I18N: Record<
     dishRequiredErr: string;
     todaysSpecialPreviewLabel: string;
     todaysSpecialCustomPlaceholder: string;
-    paymentSummaryTitle: string;
-    paymentRefLabel: string;
-    paymentRefPlaceholder: string;
-    submitSelfBtn: string;
-    submitTeamBtn: string;
-    submitTestBtn: string;
+    submitFirstPlanBtn: string;
     submittingBtn: string;
     waitingEyebrow: string;
-    waitingTitleSelf: string;
-    waitingTitleTeam: string;
-    waitingDescSelf: string;
-    waitingDescTeam: string;
+    waitingTitle: string;
+    waitingDesc: string;
     planLabel: string;
     paymentStatusLabel: string;
     kycChecklistLabel: string;
@@ -126,33 +116,28 @@ const ONBOARD_I18N: Record<
 > = {
   en: {
     stepEyebrow: "Vendor Registration & Setup",
-    chooseModeTitle: "Choose How You Want to Set Up Your Khanaval",
-    chooseModeSub: "Select Self Fill or Fill by Our Team",
-    selfTitle: "Option 1 · Self Fill",
-    selfPrice: "₹500",
-    selfBadge: "DIY Complete Setup + Admin Verification",
-    selfDesc: "Complete your shop profile, photos & menu yourself.",
-    selfBullets: [
-      "Upload FSSAI, PAN & Aadhaar",
+    chooseModeTitle: "Complete Your Khanaval Setup",
+    chooseModeSub: "Regular 6-month fee is ₹1,200 — first-time registration is only ₹200 for the first 6 months (and ₹1,000 for the second 6 months).",
+    firstPlanBadge: "First-Time Registration Offer",
+    firstPlanTitle: "First 6 Months",
+    firstPlanPrice: "₹200",
+    standardPrice: "₹1,200",
+    firstPlanOfferNote: "Save ₹1,000 on 1st registration",
+    firstPlanDesc: "Full Khanaval listing, dashboard & order management for 6 months.",
+    firstPlanBullets: [
+      "Upload FSSAI, PAN & Aadhaar documents",
+      "Add kitchen photos, shifts, map pin & menu",
       "Dashboard opens after Admin approval",
     ],
-    teamTitle: "Option 2 · Fill by Our Team",
-    teamPrice: "₹1,500",
-    teamBadge: "Team Khanaval Assisted Setup",
-    teamDesc: "Upload KYC docs only — Team Khanaval sets up everything.",
-    teamBullets: [
-      "Upload FSSAI, PAN & Aadhaar only",
-      "Our team fills profile, photos & menu",
+    secondPlanBadge: "Renewal (Months 7–12)",
+    secondPlanTitle: "Second 6 Months",
+    secondPlanPrice: "₹1,000",
+    secondPlanDesc: "Discounted renewal for your second 6-month cycle instead of ₹1,200.",
+    secondPlanBullets: [
+      "Payable only after your first 6 months",
+      "Saves ₹200 off standard ₹1,200 fee",
     ],
-    testTitle: "Option 3 · Live Test",
-    testPrice: "₹1",
-    testBadge: "Live Payment Test Card",
-    testDesc: "Pay ₹1 via Razorpay to verify live payment checkout.",
-    testBullets: [
-      "₹1 live Razorpay test charge",
-      "Instant checkout & verification check",
-    ],
-    selectedLabel: "Selected",
+    selectedLabel: "Active Plan",
     step2ShopProfile: "2. Kitchen Profile, Contact & Serving Shifts",
     step3MediaGallery: "3. Shop Cover Photo (Required *) & Kitchen Gallery",
     step4MapCoords: "4. Discovery Map Pin, Google Maps & Travel Info",
@@ -201,21 +186,13 @@ const ONBOARD_I18N: Record<
     dishRequiredErr: "Please add at least one dish with name and price.",
     todaysSpecialPreviewLabel: "Today’s Special (shown in shop header)",
     todaysSpecialCustomPlaceholder: "Auto-filled from special dishes, or type custom special",
-    paymentSummaryTitle: "Registration Fee & Payment Confirmation",
-    paymentRefLabel: "UPI / Payment Reference (optional in testing mode)",
-    paymentRefPlaceholder: "e.g. UPI Ref / Transaction ID",
-    submitSelfBtn: "Submit for Complete Setup",
-    submitTeamBtn: "Pay ₹1,500 & Send to Team Khanaval →",
-    submitTestBtn: "Pay ₹1 & Test Live Payment →",
+    submitFirstPlanBtn: "Pay ₹200 (First 6 Months) & Submit Setup →",
     submittingBtn: "Submitting...",
     waitingEyebrow: "Verification & Setup Status",
-    waitingTitleSelf: "Self-Fill Application Under Admin Review",
-    waitingTitleTeam: "Team Khanaval Setup & Payment Verification in Progress",
-    waitingDescSelf:
-      "Your ₹500 registration, KYC documents, and full shop details are submitted. Once Admin verifies everything and approves your shop, you will get full access to your Vendor Dashboard.",
-    waitingDescTeam:
-      "Your ₹1,500 Team Setup request and FSSAI / PAN / Aadhaar documents are received. After Admin checks your payment details, Team Khanaval will fill all details on your dashboard and approve your account so you can log in!",
-    planLabel: "Selected Option",
+    waitingTitle: "Application Under Admin Review",
+    waitingDesc:
+      "Your First 6 Months registration (₹200 offer, reg. ₹1,200), KYC documents, and full shop details are submitted. Once Admin verifies and approves your shop, your full Vendor Dashboard opens (second 6 months renewal is ₹1,000).",
+    planLabel: "Selected Plan",
     paymentStatusLabel: "Fee & Payment",
     kycChecklistLabel: "Submitted KYC Documents",
     fssaiDocWord: "FSSAI / Food Safety",
@@ -225,38 +202,33 @@ const ONBOARD_I18N: Record<
     editResubmitBtn: "Edit / Update Submission",
     approvedFeeTitle: "Application Approved — Unlock Your Dashboard",
     approvedFeeDesc:
-      "Admin approved your verification! Confirm your fee to unlock full Vendor Dashboard access and go LIVE.",
-    payAndUnlockBtn: "Confirm Fee & Open Full Dashboard →",
+      "Admin approved your verification! Confirm your First 6 Months fee (₹200, regular ₹1,200) to unlock full Vendor Dashboard access and go LIVE.",
+    payAndUnlockBtn: "Confirm ₹200 & Open Full Dashboard →",
   },
   mr: {
     stepEyebrow: "विक्रेता नोंदणी व सेटअप",
-    chooseModeTitle: "तुमची खानावळ कशी सेट करायची ते निवडा",
-    chooseModeSub: "Self Fill किंवा Fill by Our Team निवडा",
-    selfTitle: "पर्याय १ · स्वतः भरा (Self Fill)",
-    selfPrice: "₹500",
-    selfBadge: "संपूर्ण सेटअप स्वतः + अ‍ॅडमिन पडताळणी",
-    selfDesc: "दुकानाची माहिती, फोटो आणि मेनू स्वतः भरा.",
-    selfBullets: [
-      "FSSAI, PAN व आधार अपलोड करा",
+    chooseModeTitle: "तुमच्या खानावळीचा सेटअप पूर्ण करा",
+    chooseModeSub: "नियमित ६ महिन्यांचे शुल्क ₹1,200 आहे — पहिल्यांदा नोंदणीसाठी पहिले ६ महिने फक्त ₹200 (आणि दुसरे ६ महिने नूतनीकरण ₹1,000).",
+    firstPlanBadge: "पहिली नोंदणी विशेष सवलत",
+    firstPlanTitle: "पहिले ६ महिने",
+    firstPlanPrice: "₹200",
+    standardPrice: "₹1,200",
+    firstPlanOfferNote: "पहिल्या नोंदणीवर ₹1,000 बचत",
+    firstPlanDesc: "६ महिन्यांसाठी संपूर्ण खानावळ लिस्टिंग, डॅशबोर्ड आणि ऑर्डर सुविधा.",
+    firstPlanBullets: [
+      "FSSAI, PAN आणि आधार कागदपत्रे अपलोड करा",
+      "फोटो, शिफ्ट, नकाशा पिन आणि मेन्यू भरा",
       "अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल",
     ],
-    teamTitle: "पर्याय २ · टीम खानावळकडून भरून घ्या",
-    teamPrice: "₹1,500",
-    teamBadge: "टीम खानावळ सहाय्यक सेटअप",
-    teamDesc: "फक्त KYC अपलोड करा — बाकी सर्व टीम खानावळ भरेल.",
-    teamBullets: [
-      "फक्त FSSAI, PAN व आधार अपलोड करा",
-      "प्रोफाइल, फोटो व मेनू आमची टीम भरेल",
+    secondPlanBadge: "नूतनीकरण (७ ते १२ महिने)",
+    secondPlanTitle: "दुसरे ६ महिने",
+    secondPlanPrice: "₹1,000",
+    secondPlanDesc: "पहिल्या ६ महिन्यांनंतर ₹1,200 ऐवजी फक्त ₹1,000 मध्ये नूतनीकरण.",
+    secondPlanBullets: [
+      "फक्त पहिल्या ६ महिन्यांनंतर लागू",
+      "नियमित ₹1,200 शुल्कावर ₹200 बचत",
     ],
-    testTitle: "पर्याय ३ · लाईव्ह टेस्ट",
-    testPrice: "₹1",
-    testBadge: "लाईव्ह पेमेंट टेस्ट कार्ड",
-    testDesc: "लाईव्ह Razorpay पेमेंट तपासण्यासाठी फक्त ₹1 भरा.",
-    testBullets: [
-      "₹1 लाईव्ह Razorpay चाचणी शुल्क",
-      "त्वरित पेमेंट व पडताळणी चाचणी",
-    ],
-    selectedLabel: "निवडलेले",
+    selectedLabel: "सक्रिय योजना",
     step2ShopProfile: "२. खानावळ प्रोफाइल, संपर्क आणि जेवणाच्या शिफ्ट्स",
     step3MediaGallery: "३. दुकानाचा कव्हर फोटो (अनिवार्य *) आणि गॅलरी",
     step4MapCoords: "४. नकाशा पिन, Google Maps आणि अंतर माहिती",
@@ -305,21 +277,13 @@ const ONBOARD_I18N: Record<
     dishRequiredErr: "कृपया किमान एक पदार्थ आणि त्याची किंमत भरा.",
     todaysSpecialPreviewLabel: "आजचा खास पदार्थ (हेडरमध्ये दिसेल)",
     todaysSpecialCustomPlaceholder: "खास पदार्थांमधून आपोआप भरेल किंवा स्वतः लिहा",
-    paymentSummaryTitle: "नोंदणी शुल्क आणि पेमेंट तपशील",
-    paymentRefLabel: "UPI / पेमेंट संदर्भ क्रमांक (टेस्टिंग मोडमध्ये पर्यायी)",
-    paymentRefPlaceholder: "उदा. UPI Ref / Transaction ID",
-    submitSelfBtn: "संपूर्ण सेटअपसाठी सबमिट करा",
-    submitTeamBtn: "₹1,500 भरा व टीम खानावळकडे पाठवा →",
-    submitTestBtn: "₹1 भरा व लाईव्ह पेमेंट तपासा →",
+    submitFirstPlanBtn: "₹200 (पहिले ६ महिने) भरा व सेटअप सबमिट करा →",
     submittingBtn: "पाठवत आहे...",
     waitingEyebrow: "पडताळणी व सेटअप स्थिती",
-    waitingTitleSelf: "Self-Fill अर्ज अ‍ॅडमिन पडताळणीखाली आहे",
-    waitingTitleTeam: "टीम खानावळ सेटअप व पेमेंट पडताळणी सुरू आहे",
-    waitingDescSelf:
-      "तुमचे ₹500 नोंदणी शुल्क, KYC कागदपत्रे आणि दुकानाची संपूर्ण माहिती प्राप्त झाली आहे. अ‍ॅडमिन मंजुरीनंतर पूर्ण डॅशबोर्ड सुरू होईल.",
-    waitingDescTeam:
-      "तुमची ₹1,500 टीम सेटअप विनंती आणि FSSAI / PAN / आधार कागदपत्रे प्राप्त झाली आहेत. अ‍ॅडमिन पेमेंट तपासून टीम खानावळ सर्व माहिती भरेल व लॉगिनसाठी मंजुरी देईल.",
-    planLabel: "निवडलेला पर्याय",
+    waitingTitle: "अर्ज अ‍ॅडमिन पडताळणीखाली आहे",
+    waitingDesc:
+      "तुमची पहिल्या ६ महिन्यांची नोंदणी (₹200 सवलत, नियमित ₹1,200), KYC कागदपत्रे आणि दुकानाची माहिती प्राप्त झाली आहे. अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल (पुढील ६ महिने नूतनीकरण ₹1,000).",
+    planLabel: "निवडलेली योजना",
     paymentStatusLabel: "शुल्क व पेमेंट",
     kycChecklistLabel: "सबमिट केलेली KYC कागदपत्रे",
     fssaiDocWord: "FSSAI / अन्न सुरक्षा",
@@ -329,38 +293,33 @@ const ONBOARD_I18N: Record<
     editResubmitBtn: "माहिती बदला / पुन्हा पाठवा",
     approvedFeeTitle: "अर्ज मंजूर झाला — डॅशबोर्ड सुरू करा",
     approvedFeeDesc:
-      "अ‍ॅडमिनने तुमची पडताळणी मंजूर केली आहे! पूर्ण विक्रेता डॅशबोर्ड सुरू करण्यासाठी शुल्क निश्चित करा.",
-    payAndUnlockBtn: "शुल्क निश्चित करा व डॅशबोर्ड उघडा →",
+      "अ‍ॅडमिनने तुमची पडताळणी मंजूर केली आहे! पूर्ण डॅशबोर्ड सुरू करण्यासाठी पहिल्या ६ महिन्यांचे ₹200 शुल्क निश्चित करा.",
+    payAndUnlockBtn: "₹200 निश्चित करा व डॅशबोर्ड उघडा →",
   },
   hi: {
     stepEyebrow: "विक्रेता पंजीकरण और सेटअप",
-    chooseModeTitle: "अपनी खानावळ सेट करने का तरीका चुनें",
-    chooseModeSub: "Self Fill या Fill by Our Team चुनें",
-    selfTitle: "विकल्प 1 · स्वयं भरें (Self Fill)",
-    selfPrice: "₹500",
-    selfBadge: "पूर्ण सेटअप स्वयं + एडमिन सत्यापन",
-    selfDesc: "दुकान प्रोफ़ाइल, फ़ोटो और मेन्यू स्वयं भरें।",
-    selfBullets: [
-      "FSSAI, PAN और आधार अपलोड करें",
+    chooseModeTitle: "अपनी खानावळ का सेटअप पूरा करें",
+    chooseModeSub: "नियमित 6 महीने का शुल्क ₹1,200 है — पहली बार पंजीकरण पर पहले 6 महीने सिर्फ ₹200 (और दूसरे 6 महीने नवीनीकरण ₹1,000)।",
+    firstPlanBadge: "पहली बार पंजीकरण ऑफर",
+    firstPlanTitle: "पहले 6 महीने",
+    firstPlanPrice: "₹200",
+    standardPrice: "₹1,200",
+    firstPlanOfferNote: "पहले पंजीकरण पर ₹1,000 की बचत",
+    firstPlanDesc: "6 महीनों के लिए पूर्ण खानावळ लिस्टिंग, डैशबोर्ड और ऑर्डर प्रबंधन।",
+    firstPlanBullets: [
+      "FSSAI, PAN और आधार दस्तावेज़ अपलोड करें",
+      "फ़ोटो, शिफ्ट, मैप पिन और मेन्यू भरें",
       "एडमिन की मंजूरी के बाद डैशबोर्ड खुलेगा",
     ],
-    teamTitle: "विकल्प 2 · टीम द्वारा भरें (Fill by Our Team)",
-    teamPrice: "₹1,500",
-    teamBadge: "टीम खानावळ सहायक सेटअप",
-    teamDesc: "केवल KYC अपलोड करें — बाकी सब टीम खानावळ भरेगी।",
-    teamBullets: [
-      "केवल FSSAI, PAN और आधार अपलोड करें",
-      "प्रोफ़ाइल, फ़ोटो और मेन्यू हमारी टीम भरेगी",
+    secondPlanBadge: "नवीनीकरण (7–12 महीने)",
+    secondPlanTitle: "दूसरे 6 महीने",
+    secondPlanPrice: "₹1,000",
+    secondPlanDesc: "पहले 6 महीनों के बाद ₹1,200 के बजाय ₹1,000 में नवीनीकरण।",
+    secondPlanBullets: [
+      "केवल पहले 6 महीनों के बाद लागू",
+      "नियमित ₹1,200 शुल्क पर ₹200 की बचत",
     ],
-    testTitle: "विकल्प 3 · लाइव टेस्ट",
-    testPrice: "₹1",
-    testBadge: "लाइव पेमेंट टेस्ट कार्ड",
-    testDesc: "लाइव Razorpay भुगतान जांचने के लिए ₹1 टेस्ट पेमेंट करें।",
-    testBullets: [
-      "₹1 लाइव Razorpay टेस्ट शुल्क",
-      "तुरंत चेकआउट और सत्यापन जांच",
-    ],
-    selectedLabel: "चयनित",
+    selectedLabel: "सक्रिय प्लान",
     step2ShopProfile: "2. रसोई प्रोफ़ाइल, संपर्क और शिफ्ट का समय",
     step3MediaGallery: "3. दुकान की कवर फ़ोटो (अनिवार्य *) और गैलरी",
     step4MapCoords: "4. मैप पिन, Google Maps और दूरी की जानकारी",
@@ -409,21 +368,13 @@ const ONBOARD_I18N: Record<
     dishRequiredErr: "कृपया कम से कम एक डिश और उसकी कीमत जोड़ें।",
     todaysSpecialPreviewLabel: "आज का स्पेशल (हेडर में दिखेगा)",
     todaysSpecialCustomPlaceholder: "स्पेशल डिश से अपने आप भरेगा, या खुद लिखें",
-    paymentSummaryTitle: "पंजीकरण शुल्क और भुगतान विवरण",
-    paymentRefLabel: "UPI / भुगतान संदर्भ (टेस्टिंग मोड में वैकल्पिक)",
-    paymentRefPlaceholder: "जैसे: UPI Ref / Transaction ID",
-    submitSelfBtn: "पूर्ण सेटअप के लिए सबमिट करें",
-    submitTeamBtn: "₹1,500 भुगतान करें व टीम खानावळ को भेजें →",
-    submitTestBtn: "₹1 भुगतान करें व लाइव टेस्ट जांचें →",
+    submitFirstPlanBtn: "₹200 (पहले 6 महीने) भुगतान करें व सेटअप सबमिट करें →",
     submittingBtn: "सबमिट हो रहा है...",
     waitingEyebrow: "सत्यापन और सेटअप स्थिति",
-    waitingTitleSelf: "Self-Fill आवेदन एडमिन सत्यापन में है",
-    waitingTitleTeam: "टीम खानावळ सेटअप और भुगतान जांच जारी है",
-    waitingDescSelf:
-      "आपका ₹500 पंजीकरण, KYC दस्तावेज़ और दुकान का पूरा विवरण मिल गया है। एडमिन द्वारा जांच और मंजूरी के बाद आपका पूरा डैशबोर्ड खुल जाएगा।",
-    waitingDescTeam:
-      "आपका ₹1,500 टीम सेटअप अनुरोध और FSSAI / PAN / आधार प्राप्त हो गए हैं। एडमिन द्वारा भुगतान देखने के बाद टीम खानावळ सभी विवरण भरेगी और लॉगिन मंजूरी देगी।",
-    planLabel: "चयनित विकल्प",
+    waitingTitle: "आवेदन एडमिन सत्यापन में है",
+    waitingDesc:
+      "आपका पहले 6 महीनों का पंजीकरण (₹200 ऑफर, नियमित ₹1,200), KYC दस्तावेज़ और दुकान का विवरण मिल गया है। एडमिन मंजूरी के बाद पूरा डैशबोर्ड खुल जाएगा (दूसरे 6 महीने नवीनीकरण ₹1,000)।",
+    planLabel: "चयनित प्लान",
     paymentStatusLabel: "शुल्क और भुगतान",
     kycChecklistLabel: "सबमिट किए गए KYC दस्तावेज़",
     fssaiDocWord: "FSSAI / फ़ूड सेफ्टी",
@@ -433,8 +384,8 @@ const ONBOARD_I18N: Record<
     editResubmitBtn: "विवरण बदलें / पुनः भेजें",
     approvedFeeTitle: "आवेदन स्वीकृत — डैशबोर्ड अनलॉक करें",
     approvedFeeDesc:
-      "एडमिन ने आपका सत्यापन स्वीकृत कर दिया है! पूरा विक्रेता डैशबोर्ड खोलने के लिए शुल्क कन्फर्म करें।",
-    payAndUnlockBtn: "शुल्क कन्फर्म करें व डैशबोर्ड खोलें →",
+      "एडमिन ने आपका सत्यापन स्वीकृत कर दिया है! डैशबोर्ड खोलने के लिए पहले 6 महीनों का ₹200 शुल्क कन्फर्म करें।",
+    payAndUnlockBtn: "₹200 कन्फर्म करें व डैशबोर्ड खोलें →",
   },
 };
 
@@ -469,13 +420,6 @@ export default function VendorOnboardingGate({
     );
 
   const [editingAgain, setEditingAgain] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<"SELF_500" | "TEAM_1500" | "TEST_1">(
-    shop.onboardingTier === "TEAM_1500"
-      ? "TEAM_1500"
-      : shop.onboardingTier === "TEST_1"
-      ? "TEST_1"
-      : "SELF_500"
-  );
 
   const [kyc, setKyc] = useState<VendorKycTierValues>({
     licenseNumber: shop.licenseNumber || "",
@@ -487,7 +431,7 @@ export default function VendorOnboardingGate({
     aadhaarNumber: shop.aadhaarNumber || "",
     aadhaarDocName: shop.aadhaarDocName || "",
     aadhaarDocUrl: shop.aadhaarDocUrl || "",
-    onboardingTier: shop.onboardingTier === "TEAM_1500" ? "TEAM_1500" : "SELF_500",
+    onboardingTier: shop.onboardingTier === "SECOND_6M" ? "SECOND_6M" : "FIRST_6M",
   });
 
   // Self-fill end-to-end startup state
@@ -625,25 +569,23 @@ export default function VendorOnboardingGate({
     e.preventDefault();
     setError("");
 
-    let finalDishes = [...dishes];
-    if (selectedTier === "SELF_500") {
-      if (!coverImage.trim()) {
-        setError(o.coverPhotoRequiredErr);
-        return;
-      }
-      if (draftDishName.trim()) {
-        finalDishes.push({
-          name: draftDishName.trim(),
-          price: String(parseInt(draftDishPrice, 10) || 130),
-          category: draftDishCategory,
-          imageUrl: draftDishImage.trim() || coverImage.trim(),
-          isSpecial: draftDishSpecial,
-        });
-      }
-      if (finalDishes.length === 0) {
-        setError(o.dishRequiredErr);
-        return;
-      }
+    const finalDishes = [...dishes];
+    if (!coverImage.trim()) {
+      setError(o.coverPhotoRequiredErr);
+      return;
+    }
+    if (draftDishName.trim()) {
+      finalDishes.push({
+        name: draftDishName.trim(),
+        price: String(parseInt(draftDishPrice, 10) || 130),
+        category: draftDishCategory,
+        imageUrl: draftDishImage.trim() || coverImage.trim(),
+        isSpecial: draftDishSpecial,
+      });
+    }
+    if (finalDishes.length === 0) {
+      setError(o.dishRequiredErr);
+      return;
     }
 
     setSubmitting(true);
@@ -659,7 +601,7 @@ export default function VendorOnboardingGate({
         method: "POST",
         body: JSON.stringify({
           flow: "ONBOARDING",
-          onboardingTier: selectedTier,
+          onboardingTier: "FIRST_6M",
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocUrl: kyc.foodSafetyDocUrl,
           panNumber: kyc.panNumber,
@@ -681,20 +623,15 @@ export default function VendorOnboardingGate({
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title:
-            selectedTier === "TEAM_1500"
-              ? "Team Khanaval Assisted Setup"
-              : selectedTier === "TEST_1"
-              ? "Khanaval ₹1 Live Test"
-              : "Khanaval Self Fill",
-          description: `Registration Fee (₹${orderRes.amountInr})`,
+          title: "Khanaval First 6 Months Offer",
+          description: `First-Time Registration Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
           prefill: {
             name: name.trim(),
             contact: phone.trim(),
           },
           notes: {
             khanawalId: shop.id,
-            onboardingTier: selectedTier,
+            onboardingTier: "FIRST_6M",
           },
         });
       }
@@ -709,7 +646,7 @@ export default function VendorOnboardingGate({
       await apiFetch(`/api/vendor/onboarding/${shop.id}`, {
         method: "POST",
         body: JSON.stringify({
-          onboardingTier: selectedTier,
+          onboardingTier: "FIRST_6M",
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocName: kyc.foodSafetyDocName,
           foodSafetyDocUrl: kyc.foodSafetyDocUrl,
@@ -719,36 +656,32 @@ export default function VendorOnboardingGate({
           aadhaarNumber: kyc.aadhaarNumber,
           aadhaarDocName: kyc.aadhaarDocName,
           aadhaarDocUrl: kyc.aadhaarDocUrl,
-          ...(selectedTier === "SELF_500"
-            ? {
-                name,
-                phone,
-                city,
-                area,
-                address,
-                kind,
-                badgeTag,
-                hours,
-                priceRange,
-                distanceKm: Number(distanceKm) || 1.0,
-                travelTimeMin: Number(travelTimeMin) || 5,
-                lat: Number(lat) || 18.5074,
-                lng: Number(lng) || 73.8077,
-                googleMapsUrl,
-                isCallOrderEnabled: isCallEnabled,
-                todaysSpecial: derivedSpecialText,
-                description,
-                coverImage: coverImage.trim(),
-                photos: galleryPhotos,
-                menuItems: finalDishes.map((d) => ({
-                  name: d.name,
-                  price: Number(d.price) || 130,
-                  category: d.category,
-                  imageUrl: d.imageUrl || coverImage.trim(),
-                  isSpecial: d.isSpecial,
-                })),
-              }
-            : {}),
+          name,
+          phone,
+          city,
+          area,
+          address,
+          kind,
+          badgeTag,
+          hours,
+          priceRange,
+          distanceKm: Number(distanceKm) || 1.0,
+          travelTimeMin: Number(travelTimeMin) || 5,
+          lat: Number(lat) || 18.5074,
+          lng: Number(lng) || 73.8077,
+          googleMapsUrl,
+          isCallOrderEnabled: isCallEnabled,
+          todaysSpecial: derivedSpecialText,
+          description,
+          coverImage: coverImage.trim(),
+          photos: galleryPhotos,
+          menuItems: finalDishes.map((d) => ({
+            name: d.name,
+            price: Number(d.price) || 130,
+            category: d.category,
+            imageUrl: d.imageUrl || coverImage.trim(),
+            isSpecial: d.isSpecial,
+          })),
           ...paymentProof,
         }),
       });
@@ -774,13 +707,13 @@ export default function VendorOnboardingGate({
         <div className="p-3.5 rounded-[12px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap justify-between items-center gap-3 text-[13px]">
           <span>
             <b>{o.planLabel}:</b>{" "}
-            {shop.onboardingTier === "TEAM_1500"
-              ? "Fill by Team Khanaval (₹1,500)"
-              : shop.onboardingTier === "TEST_1"
-              ? "Live Testing Card (₹1)"
-              : "Self Fill (₹500)"}
+            {shop.onboardingTier === "SECOND_6M"
+              ? "Second 6 Months Renewal (₹1,000)"
+              : "First 6 Months Offer (₹200 · reg. ₹1,200)"}
           </span>
-          <span className="font-bold text-[#617947]">₹{shop.feeAmount}</span>
+          <span className="font-bold text-[#617947]">
+            ₹{shop.onboardingTier === "SECOND_6M" ? 1000 : 200}
+          </span>
         </div>
         {error && (
           <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
@@ -809,10 +742,9 @@ export default function VendorOnboardingGate({
     );
   }
 
-  // Case B: Seller already submitted Self-Fill or Team-Fill and awaits Admin verification / setup
+  // Case B: Seller already submitted onboarding and awaits Admin verification
   if (hasAlreadySubmitted && !editingAgain) {
-    const isTeam = shop.onboardingTier === "TEAM_1500";
-    const isTest1 = shop.onboardingTier === "TEST_1";
+    const isSecond = shop.onboardingTier === "SECOND_6M";
     return (
       <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6 sm:p-8 max-w-3xl mx-auto space-y-5 shadow-[0_14px_38px_rgba(97,121,71,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -820,28 +752,24 @@ export default function VendorOnboardingGate({
             ⏳ {o.waitingEyebrow} · {shop.status}
           </span>
           <span className="px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[12px] font-bold">
-            {isTeam
-              ? "👥 Fill by Our Team · ₹1,500"
-              : isTest1
-              ? "🧪 Live Test · ₹1"
-              : "📝 Self Fill · ₹500"}
+            {isSecond
+              ? "🔄 Second 6 Months · ₹1,000"
+              : "📅 First 6 Months Offer · ₹200 (reg. ₹1,200)"}
           </span>
         </div>
 
         <div>
           <h2 className="font-playfair font-bold text-[26px] sm:text-[30px] m-0">
-            {isTeam ? o.waitingTitleTeam : o.waitingTitleSelf}
+            {o.waitingTitle}
           </h2>
-          <p className="text-[14px] text-[#536058] mt-2 mb-0 leading-[1.6]">
-            {isTeam ? o.waitingDescTeam : o.waitingDescSelf}
-          </p>
+          <p className="text-[14px] text-[#536058] mt-2 mb-0 leading-[1.6]">{o.waitingDesc}</p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
           <div className="p-3.5 rounded-[12px] bg-[#fbfcf9] border border-[#e7e9e2]">
             <div className="text-[11px] font-bold uppercase text-[#738078]">{o.planLabel}</div>
             <div className="font-bold text-[#202b24] mt-1">
-              {isTeam ? o.teamTitle : o.selfTitle}
+              {isSecond ? o.secondPlanTitle : o.firstPlanTitle}
             </div>
           </div>
           <div className="p-3.5 rounded-[12px] bg-[#fbfcf9] border border-[#e7e9e2]">
@@ -909,7 +837,7 @@ export default function VendorOnboardingGate({
     .filter(Boolean)
     .join(", ");
 
-  // Case C: Newly logged-in seller choosing between Option 1 (Self Fill ₹500) & Option 2 (Fill by Our Team ₹1,500)
+  // Case C: Newly logged-in seller on First 6 Months Offer (₹200 instead of ₹1,200) + Second 6 Months Renewal (₹1,000) overview
   return (
     <section className="bg-white border border-[#e7e9e2] rounded-[24px] p-5 sm:p-7 max-w-4xl mx-auto space-y-6 shadow-[0_16px_44px_rgba(97,121,71,0.1)]">
       <div>
@@ -924,100 +852,61 @@ export default function VendorOnboardingGate({
         </p>
       </div>
 
-      {/* Clear Plan Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <button
-          type="button"
-          onClick={() => setSelectedTier("SELF_500")}
-          className={`text-left p-5 rounded-[18px] border-2 transition cursor-pointer space-y-2.5 ${
-            selectedTier === "SELF_500"
-              ? "border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
-              : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
-          }`}
-        >
+      {/* Clear 6-Month Plan Pricing Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="text-left p-5 rounded-[18px] border-2 border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)] space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947]">
-              {o.selfBadge}
+              {o.firstPlanBadge}
             </span>
-            {selectedTier === "SELF_500" && (
-              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
-            )}
+            <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
-              {o.selfTitle}
+              {o.firstPlanTitle}
             </h3>
-            <span className="font-bold text-[22px] text-[#617947]">{o.selfPrice}</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[14px] line-through text-[#738078] font-semibold">
+                {o.standardPrice}
+              </span>
+              <span className="font-bold text-[24px] text-[#617947]">{o.firstPlanPrice}</span>
+            </div>
           </div>
-          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.selfDesc}</p>
+          <div className="inline-block text-[11px] font-bold text-[#4f6439] bg-white px-2.5 py-0.5 rounded-full border border-[#c6d3b6]">
+            {o.firstPlanOfferNote}
+          </div>
+          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.firstPlanDesc}</p>
           <ul className="text-[12px] text-[#35423a] space-y-1 pl-4 m-0 list-disc">
-            {o.selfBullets.map((b) => (
+            {o.firstPlanBullets.map((b) => (
               <li key={b}>{b}</li>
             ))}
           </ul>
-        </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => setSelectedTier("TEAM_1500")}
-          className={`text-left p-5 rounded-[18px] border-2 transition cursor-pointer space-y-2.5 ${
-            selectedTier === "TEAM_1500"
-              ? "border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
-              : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
-          }`}
-        >
+        <div className="text-left p-5 rounded-[18px] border border-[#e7e9e2] bg-white space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947]">
-              {o.teamBadge}
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#f8f9f5] text-[#536058] border border-[#e7e9e2]">
+              {o.secondPlanBadge}
             </span>
-            {selectedTier === "TEAM_1500" && (
-              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
-            )}
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
-              {o.teamTitle}
+              {o.secondPlanTitle}
             </h3>
-            <span className="font-bold text-[22px] text-[#617947]">{o.teamPrice}</span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-[14px] line-through text-[#738078] font-semibold">
+                {o.standardPrice}
+              </span>
+              <span className="font-bold text-[24px] text-[#202b24]">{o.secondPlanPrice}</span>
+            </div>
           </div>
-          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.teamDesc}</p>
+          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.secondPlanDesc}</p>
           <ul className="text-[12px] text-[#35423a] space-y-1 pl-4 m-0 list-disc">
-            {o.teamBullets.map((b) => (
+            {o.secondPlanBullets.map((b) => (
               <li key={b}>{b}</li>
             ))}
           </ul>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setSelectedTier("TEST_1")}
-          className={`text-left p-5 rounded-[18px] border-2 transition cursor-pointer space-y-2.5 ${
-            selectedTier === "TEST_1"
-              ? "border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
-              : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#fff7ed] text-[#9a4d17]">
-              {o.testBadge}
-            </span>
-            {selectedTier === "TEST_1" && (
-              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
-            )}
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
-              {o.testTitle}
-            </h3>
-            <span className="font-bold text-[22px] text-[#617947]">{o.testPrice}</span>
-          </div>
-          <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.testDesc}</p>
-          <ul className="text-[12px] text-[#35423a] space-y-1 pl-4 m-0 list-disc">
-            {o.testBullets.map((b) => (
-              <li key={b}>{b}</li>
-            ))}
-          </ul>
-        </button>
+        </div>
       </div>
 
       {error && (
@@ -1027,22 +916,19 @@ export default function VendorOnboardingGate({
       )}
 
       <form onSubmit={handleSubmitOnboarding} className="space-y-5">
-        {/* 1. Reusable KYC Documents (FSSAI + PAN + Aadhaar) required for Self Fill & Team Fill; hidden for ₹1 Live Test */}
-        {selectedTier !== "TEST_1" && (
-          <VendorKycAndTierFields
-            lang={lang}
-            values={kyc}
-            onChange={(patch) => setKyc((prev) => ({ ...prev, ...patch }))}
-            onError={setError}
-            showKyc={true}
-            showTier={false}
-          />
-        )}
+        {/* 1. Mandatory KYC Documents (FSSAI + PAN + Aadhaar) */}
+        <VendorKycAndTierFields
+          lang={lang}
+          values={kyc}
+          onChange={(patch) => setKyc((prev) => ({ ...prev, ...patch }))}
+          onError={setError}
+          showKyc={true}
+          showTier={false}
+        />
 
-        {/* End-to-End Startup Form ONLY shown for Option 1: Self Fill (₹500) */}
-        {selectedTier === "SELF_500" && (
-          <>
-            {/* 2. Shop Profile & Shifts */}
+        {/* 2. End-to-End Kitchen Setup Form */}
+        <>
+          {/* 2. Shop Profile & Shifts */}
             <div className="p-4 rounded-[16px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3.5">
               <h3 className="font-playfair font-bold text-[20px] m-0 text-[#202b24]">
                 {o.step2ShopProfile}
@@ -1559,7 +1445,6 @@ export default function VendorOnboardingGate({
               </div>
             </div>
           </>
-        )}
 
         {error && (
           <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
@@ -1572,13 +1457,7 @@ export default function VendorOnboardingGate({
           disabled={submitting}
           className="w-full py-3.5 px-6 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[14.5px] cursor-pointer disabled:opacity-60 transition shadow-[0_10px_24px_rgba(97,121,71,0.24)]"
         >
-          {submitting
-            ? o.submittingBtn
-            : selectedTier === "TEAM_1500"
-            ? o.submitTeamBtn
-            : selectedTier === "TEST_1"
-            ? o.submitTestBtn
-            : o.submitSelfBtn}
+          {submitting ? o.submittingBtn : o.submitFirstPlanBtn}
         </button>
       </form>
     </section>

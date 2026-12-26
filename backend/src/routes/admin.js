@@ -5,6 +5,12 @@ const { decryptField, decryptKhanawalFields } = require('../lib/crypto');
 const { CITY_CENTERS, resolveLocalityCoords } = require('../lib/geo');
 const { buildSlideTranslations } = require('../lib/translate');
 
+const {
+  SIX_MONTH_DAYS,
+  TIER_FEE,
+  resolveVendorPlan,
+} = require('../lib/razorpay');
+
 const router = express.Router();
 router.use(requireRole('ADMIN'));
 
@@ -105,7 +111,7 @@ router.post('/applications/:id/review', async (req, res) => {
       rejectionReason = '',
       recommendations = '',
       confirmFeeAndGoLive = false,
-      planBillingCycle = 'MONTHLY',
+      planBillingCycle = 'FIRST_6M',
     } = req.body; // APPROVE | REJECT
     if (!['APPROVE', 'REJECT'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
@@ -116,6 +122,12 @@ router.post('/applications/:id/review', async (req, res) => {
       return res.status(404).json({ error: 'Application not found.' });
     }
 
+    const normalizedCycle =
+      planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : existing.planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : 'FIRST_6M';
     const markPaid = Boolean(confirmFeeAndGoLive) || existing.feeStatus === 'PAID_CONFIRMED';
     const nextStatus =
       decision === 'APPROVE'
@@ -124,16 +136,22 @@ router.post('/applications/:id/review', async (req, res) => {
           : 'APPROVED_FEE_PENDING'
         : 'NOT_APPROVED';
 
-    const days = planBillingCycle === 'YEARLY' ? 365 : planBillingCycle === 'QUARTERLY' ? 90 : 30;
     const updateData = {
       status: nextStatus,
       rejectionReason: decision === 'REJECT' ? rejectionReason : null,
       recommendations: recommendations || existing.recommendations || null,
-      ...(decision === 'APPROVE' && confirmFeeAndGoLive ? { feeStatus: 'PAID_CONFIRMED' } : {}),
+      ...(decision === 'APPROVE' && confirmFeeAndGoLive
+        ? {
+            feeStatus: 'PAID_CONFIRMED',
+            onboardingTier: normalizedCycle,
+            planBillingCycle: normalizedCycle,
+            feeAmount: TIER_FEE[normalizedCycle],
+          }
+        : {}),
     };
     if (decision === 'APPROVE' && markPaid && !existing.renewalDate) {
-      updateData.planBillingCycle = existing.planBillingCycle || planBillingCycle;
-      updateData.renewalDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      updateData.planBillingCycle = existing.planBillingCycle || normalizedCycle;
+      updateData.renewalDate = new Date(Date.now() + SIX_MONTH_DAYS * 24 * 60 * 60 * 1000);
     }
 
     const updated = await prisma.orm.public.Khanawal
@@ -154,19 +172,39 @@ router.post('/applications/:id/review', async (req, res) => {
   }
 });
 
-// POST /api/admin/khanawals/:id/confirm-fee -> Confirm platform fee & set renewal cycle -> LIVE
+// POST /api/admin/khanawals/:id/confirm-fee -> Confirm 6-month plan fee & set 6-month renewal -> LIVE
 router.post('/khanawals/:id/confirm-fee', async (req, res) => {
   try {
-    const { planBillingCycle = 'MONTHLY' } = req.body;
-    const days = planBillingCycle === 'YEARLY' ? 365 : planBillingCycle === 'QUARTERLY' ? 90 : 30;
-    const renewalDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    const existing = await prisma.orm.public.Khanawal.where({ id: req.params.id }).first();
+    if (!existing) {
+      return res.status(404).json({ error: 'Khanaval not found.' });
+    }
+    const { planBillingCycle } = req.body || {};
+    const { plan, amountInr, days } = resolveVendorPlan({
+      requestedPlan: planBillingCycle,
+      existingShop: existing,
+    });
+    const finalPlan =
+      planBillingCycle === 'FIRST_6M'
+        ? 'FIRST_6M'
+        : planBillingCycle === 'SECOND_6M'
+        ? 'SECOND_6M'
+        : plan;
+    const finalFee = TIER_FEE[finalPlan] ?? amountInr;
+    const baseMs =
+      existing.renewalDate && new Date(existing.renewalDate).getTime() > Date.now()
+        ? new Date(existing.renewalDate).getTime()
+        : Date.now();
+    const renewalDate = new Date(baseMs + days * 24 * 60 * 60 * 1000);
 
     const updated = await prisma.orm.public.Khanawal
       .where({ id: req.params.id })
       .update({
         feeStatus: 'PAID_CONFIRMED',
         status: 'LIVE',
-        planBillingCycle,
+        onboardingTier: finalPlan,
+        planBillingCycle: finalPlan,
+        feeAmount: finalFee,
         renewalDate,
       });
 
@@ -175,7 +213,7 @@ router.post('/khanawals/:id/confirm-fee', async (req, res) => {
       action: 'FEE_CONFIRMED_LISTING_LIVE',
       entityType: 'KHANAWAL',
       entityId: updated.id,
-      details: { planBillingCycle, renewalDate },
+      details: { planBillingCycle: finalPlan, feeAmount: finalFee, renewalDate },
     });
 
     res.json({ khanawal: decryptKhanawalFields(updated, { includeKyc: true, maskSensitiveIds: true }) });

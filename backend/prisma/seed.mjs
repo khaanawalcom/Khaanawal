@@ -153,8 +153,14 @@ async function main() {
 
   async function createKhanawal(data, menu) {
     return db.transaction(async (tx) => {
+      const isSecond = data.onboardingTier === 'SECOND_6M';
       const encryptedData = {
         ...data,
+        onboardingTier: isSecond ? 'SECOND_6M' : 'FIRST_6M',
+        marketingPlan: 'NONE',
+        feeAmount: isSecond ? 1000 : 200,
+        planBillingCycle: isSecond ? 'SECOND_6M' : 'FIRST_6M',
+        renewalDate: data.renewalDate ? new Date(Date.now() + 180 * 24 * 60 * 60 * 1000) : null,
         phone: data.phone ? encryptField(data.phone) : data.phone,
         licenseNumber: data.licenseNumber ? encryptField(data.licenseNumber) : null,
       };

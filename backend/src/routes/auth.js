@@ -23,12 +23,9 @@ const {
   logAudit,
 } = require('../middleware/auth');
 
-const router = express.Router();
+const { TIER_FEE } = require('../lib/razorpay');
 
-const TIER_FEE = {
-  SELF_500: 500,
-  TEAM_1500: 1500,
-};
+const router = express.Router();
 
 // POST /api/auth/register -> Role-specific Sign Up (CUSTOMER | VENDOR)
 router.post('/register', async (req, res) => {
@@ -56,8 +53,6 @@ router.post('/register', async (req, res) => {
       aadhaarNumber = '',
       aadhaarDocName = '',
       aadhaarDocUrl = '',
-      onboardingTier = 'SELF_500',
-      marketingPlan = 'NONE',
       isNotHotelConfirmed,
       termsAccepted,
     } = req.body;
@@ -148,9 +143,10 @@ router.post('/register', async (req, res) => {
           aadhaarNumber: encryptField(String(aadhaarNumber || '').trim() || null),
           aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : null),
           aadhaarDocUrl: encryptField(aadhaarDocUrl || null),
-          onboardingTier,
-          marketingPlan,
-          feeAmount: TIER_FEE[onboardingTier] || 500,
+          onboardingTier: 'FIRST_6M',
+          marketingPlan: 'NONE',
+          feeAmount: TIER_FEE.FIRST_6M,
+          planBillingCycle: 'FIRST_6M',
           feeStatus: 'UNPAID',
           status: 'PENDING_REVIEW',
           isNotHotelConfirmed: true,
@@ -160,7 +156,7 @@ router.post('/register', async (req, res) => {
             ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
             : foodSafetyDocUrl
             ? 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.'
-            : '[AWAITING_SELLER_CHOICE] Account created. Seller will choose Self Fill (₹500) or Fill by Our Team (₹1,500) after login.',
+            : '[FIRST_6M_PENDING] Account created. Complete KYC & kitchen setup on First 6 Months Plan (₹200 First-Time Offer, reg. ₹1,200).',
         });
         await tx.orm.public.MenuItem.create({
           khanawalId: khanawal.id,
@@ -193,7 +189,7 @@ router.post('/register', async (req, res) => {
         pendingApproval: true,
         message: foodSafetyDocUrl
           ? 'Your Khanawal & Food Safety Document request has been sent to the Admin Panel! Once Admin approves your application, you can log in with your email/mobile and password.'
-          : 'Your Khanawal account is created! Log in now to choose Self Fill (₹500) or Fill by Our Team (₹1,500), upload your documents, and unlock your dashboard.',
+          : 'Your Khanawal account is created! Log in now to complete your setup on the First 6 Months Plan (₹200 First-Time Offer, reg. ₹1,200) and unlock your dashboard.',
         user: sanitizeUser(user),
         khanawal: decryptKhanawalFields(createdKhanawal, { includeKyc: true, maskSensitiveIds: true }),
       });

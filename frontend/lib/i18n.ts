@@ -123,7 +123,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "List Your Khanaval · Homely Kitchens",
     partnerTitle: "Bring your home kitchen to nearby daily diners",
     partnerSub:
-      "Self-submit your kitchen at ₹500 or choose team-assisted onboarding at ₹1,500 after food safety verification.",
+      "First 6 months only ₹200 (first-time offer, regular ₹1,200) and ₹1,000 for the second 6 months after food safety verification.",
     partnerTag: "Local Kitchen Partner",
     selectMealType: "Select type of meal",
     heroSlide1L1: "Say goodbye to fast food",
@@ -178,7 +178,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "तुमची खानावळ जोडा · घरगुती स्वयंपाकघरे",
     partnerTitle: "तुमच्या घरगुती स्वयंपाकघराला जवळच्या ग्राहकांपर्यंत पोहोचवा",
     partnerSub:
-      "अन्न सुरक्षा पडताळणीनंतर ₹500 मध्ये स्वतः नोंदणी करा किंवा ₹1,500 मध्ये टीम-सहाय्यित ऑनबोर्डिंग निवडा.",
+      "अन्न सुरक्षा पडताळणीनंतर पहिल्यांदा नोंदणीवर पहिले ६ महिने फक्त ₹200 (नियमित ₹1,200) आणि दुसरे ६ महिने ₹1,000.",
     partnerTag: "स्थानिक खानावळ भागीदार",
     selectMealType: "जेवणाचा प्रकार निवडा",
     heroSlide1L1: "फास्ट फूडला म्हणा बाय-बाय",
@@ -233,7 +233,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "अपनी खानावळ जोड़ें · घरेलू रसोई",
     partnerTitle: "अपनी घरेलू रसोई को आस-पास के रोज़ाना खाने वालों तक पहुँचाएं",
     partnerSub:
-      "फूड सेफ्टी वेरिफिकेशन के बाद ₹500 में खुद लिस्ट करें या ₹1,500 में टीम-असिस्टेड ऑनबोर्डिंग चुनें।",
+      "फूड सेफ्टी वेरिफिकेशन के बाद पहली बार पंजीकरण पर पहले 6 महीने सिर्फ ₹200 (नियमित ₹1,200) और दूसरे 6 महीने ₹1,000।",
     partnerTag: "स्थानीय रसोई भागीदार",
     selectMealType: "भोजन का प्रकार चुनें",
     heroSlide1L1: "फास्ट फूड को कहें अलविदा",

@@ -186,7 +186,7 @@ export function AuthPanel({
         area: role === "VENDOR" ? area : undefined,
         address: role === "VENDOR" ? address : undefined,
         kind: role === "VENDOR" ? kind : undefined,
-        onboardingTier: role === "VENDOR" ? "SELF_500" : undefined,
+        onboardingTier: role === "VENDOR" ? "FIRST_6M" : undefined,
         isNotHotelConfirmed,
         termsAccepted,
       };

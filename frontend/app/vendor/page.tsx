@@ -221,7 +221,6 @@ export default function VendorDashboardPage() {
             if (
               firstHydrateForShop &&
               isAdminPreview &&
-              res.activeKhanawal.onboardingTier === "TEAM_1500" &&
               res.activeKhanawal.status !== "LIVE"
             ) {
               setVendorTab("profile");
@@ -547,8 +546,16 @@ export default function VendorDashboardPage() {
     await loadDashboard(false);
   }
 
-  async function handlePayPlatformFee() {
+  async function handlePayPlatformFee(requestedPlan?: "FIRST_6M" | "SECOND_6M") {
     if (!activeKhanawal) return;
+    const planChoice =
+      requestedPlan === "FIRST_6M" || requestedPlan === "SECOND_6M"
+        ? requestedPlan
+        : activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
+          Boolean(activeKhanawal.renewalDate) ||
+          activeKhanawal.onboardingTier === "SECOND_6M"
+        ? "SECOND_6M"
+        : "FIRST_6M";
     setErrorMsg("");
     try {
       const orderRes = await apiFetch<{
@@ -558,11 +565,13 @@ export default function VendorDashboardPage() {
         amount?: number;
         amountInr: number;
         currency?: string;
+        plan?: string;
       }>("/api/payments/razorpay/vendor-order", {
         method: "POST",
         body: JSON.stringify({
           flow: "PLATFORM_FEE",
           khanawalId: activeKhanawal.id,
+          onboardingTier: planChoice,
         }),
       });
 
@@ -578,8 +587,14 @@ export default function VendorDashboardPage() {
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khanaval Platform Fee",
-          description: `Go Live Fee (₹${orderRes.amountInr})`,
+          title:
+            planChoice === "SECOND_6M"
+              ? "Khanaval Second 6 Months Renewal"
+              : "Khanaval First 6 Months Plan",
+          description:
+            planChoice === "SECOND_6M"
+              ? `Second 6 Months Renewal (₹${orderRes.amountInr}, reg. ₹1,200)`
+              : `First 6 Months Offer (₹${orderRes.amountInr}, reg. ₹1,200)`,
           prefill: {
             name: user?.name || activeKhanawal.name,
             email: user?.email || undefined,
@@ -588,15 +603,20 @@ export default function VendorDashboardPage() {
           notes: {
             khanawalId: activeKhanawal.id,
             flow: "PLATFORM_FEE",
+            plan: planChoice,
           },
         });
       }
 
       await apiFetch(`/api/vendor/fee/${activeKhanawal.id}`, {
         method: "POST",
-        body: JSON.stringify({ billingCycle: "MONTHLY", ...paymentProof }),
+        body: JSON.stringify({ billingCycle: planChoice, ...paymentProof }),
       });
-      setToast(v.toastFeePaid);
+      setToast(
+        planChoice === "SECOND_6M"
+          ? "Second 6 Months renewal (₹1,000) confirmed for 6 months!"
+          : v.toastFeePaid
+      );
       await loadDashboard(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Could not complete platform fee payment.";
@@ -612,10 +632,7 @@ export default function VendorDashboardPage() {
       body: JSON.stringify({
         decision: "APPROVE",
         confirmFeeAndGoLive: true,
-        recommendations:
-          activeKhanawal.onboardingTier === "TEAM_1500"
-            ? "Setup completed by Team Khanaval and approved by Admin. Seller dashboard unlocked."
-            : "Verified and approved by Admin. Seller dashboard unlocked.",
+        recommendations: "Verified and approved by Admin. Seller dashboard unlocked.",
       }),
     });
     setToast(`Approved! ${activeKhanawal.name} is now LIVE and seller can log in to their dashboard.`);
@@ -681,11 +698,7 @@ export default function VendorDashboardPage() {
             <div className="p-4 rounded-[16px] bg-[#edf1e6] border border-[#c6d3b6] text-[#202b24] text-[13px] flex flex-wrap justify-between items-center gap-3">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 flex-wrap font-bold text-[#617947]">
-                  <span>
-                    {activeKhanawal.onboardingTier === "TEAM_1500"
-                      ? "👥 Team Khanaval Setup Mode (₹1,500)"
-                      : "👁 Admin Dashboard Editor"}
-                  </span>
+                  <span>👁 Admin Dashboard Editor</span>
                   <span className="px-2 py-0.5 rounded-full bg-white border border-[#c6d3b6] text-[11px]">
                     {activeKhanawal.status} · ₹{activeKhanawal.feeAmount} ({activeKhanawal.feeStatus})
                   </span>
@@ -853,7 +866,7 @@ export default function VendorDashboardPage() {
                     {activeKhanawal.status === "APPROVED_FEE_PENDING" && (
                       <button
                         type="button"
-                        onClick={handlePayPlatformFee}
+                        onClick={() => handlePayPlatformFee().catch(() => {})}
                         className="bg-[#617947] text-white px-4 py-2 rounded-full text-[13px] font-bold cursor-pointer"
                       >
                         {v.payFeeGoLive} ₹{activeKhanawal.feeAmount}
@@ -971,6 +984,46 @@ export default function VendorDashboardPage() {
                         );
                       })}
                     </nav>
+
+                    {/* 6-Month Plan Status & Second 6 Months (₹1,000) Renewal */}
+                    <div className="p-3 rounded-[14px] bg-[#f8f9f5] border border-[#dce4d0] space-y-2 text-[12px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#4f6439] uppercase text-[10.5px] tracking-wider">
+                          {activeKhanawal.onboardingTier === "SECOND_6M"
+                            ? "Second 6 Months"
+                            : "First 6 Months"}
+                        </span>
+                        <span className="font-extrabold text-[#617947]">
+                          ₹{activeKhanawal.onboardingTier === "SECOND_6M" ? 1000 : 200}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#536058]">
+                        Reg. <span className="line-through">₹1,200</span> ·{" "}
+                        {activeKhanawal.feeStatus === "PAID_CONFIRMED" ? "Paid ✓" : "Fee Pending"}
+                        {activeKhanawal.renewalDate
+                          ? ` · Valid till ${new Date(activeKhanawal.renewalDate).toLocaleDateString()}`
+                          : ""}
+                      </div>
+                      {!isAdminPreview && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePayPlatformFee(
+                              activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
+                                Boolean(activeKhanawal.renewalDate)
+                                ? "SECOND_6M"
+                                : "FIRST_6M"
+                            ).catch(() => {})
+                          }
+                          className="w-full py-2 px-3 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer transition"
+                        >
+                          {activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
+                          Boolean(activeKhanawal.renewalDate)
+                            ? "Renew 2nd 6 Months · ₹1,000"
+                            : "Pay 1st 6 Months · ₹200"}
+                        </button>
+                      )}
+                    </div>
                   </aside>
 
                   <div className="min-w-0 space-y-6 lg:h-[calc(100vh-180px)] lg:min-h-[520px] lg:overflow-y-auto lg:pr-1.5">

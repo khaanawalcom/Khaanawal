@@ -12,17 +12,6 @@ interface VendorEnrollModalProps {
   onEnrolled?: () => void;
 }
 
-const MARKETING_PLANS = [
-  { id: "NONE", label: "Listing Only (₹0 add-on)" },
-  { id: "ALL_PLAN", label: "All Plan Bundle (+₹2,500)" },
-  { id: "META_ADS", label: "Meta Ads (+₹1,000)" },
-  { id: "GOOGLE_ADS", label: "Google Ads (+₹1,200)" },
-  { id: "PERFORMANCE_MARKETING", label: "Performance Marketing (+₹1,500)" },
-  { id: "CONTENT_MANAGEMENT", label: "Content Management (+₹900)" },
-  { id: "BRAND_GROWTH", label: "Brand Growth Program (+₹1,800)" },
-  { id: "WEB_DEVELOPMENT", label: "Web Development (+₹2,000)" },
-];
-
 export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorEnrollModalProps) {
   const { cities } = useCities();
   const [name, setName] = useState("");
@@ -38,8 +27,8 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
   const [description, setDescription] = useState("");
   const [dishName, setDishName] = useState("Daily Homely Thali");
   const [dishPrice, setDishPrice] = useState("140");
-  const [onboardingTier, setOnboardingTier] = useState<"SELF_500" | "TEAM_1500">("SELF_500");
-  const [marketingPlan, setMarketingPlan] = useState("NONE");
+  const onboardingTier = "FIRST_6M" as const;
+  const marketingPlan = "NONE" as const;
   const [isNotHotelConfirmed, setIsNotHotelConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -113,8 +102,8 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khanaval Enrollment Fee",
-          description: `${onboardingTier === "TEAM_1500" ? "Team Setup" : "Self Submit"} Fee (₹${orderRes.amountInr})`,
+          title: "Khanaval 6-Month Registration",
+          description: `First 6 Months Offer Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
           prefill: {
             name: name.trim(),
             contact: phone.trim(),
@@ -346,51 +335,35 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               />
             </div>
 
-            {/* Enrollment Fee Tier: Self 500 vs Our Team 1500 */}
-            <div className="bg-[#f8f8f1] border border-[#e7e9e2] rounded-[14px] p-3">
-              <div className="text-[13px] font-semibold mb-2">Enrollment Submission Tier</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setOnboardingTier("SELF_500")}
-                  className={`p-3 rounded-[10px] border text-left cursor-pointer ${
-                    onboardingTier === "SELF_500"
-                      ? "border-[#617947] bg-[#edf1e6]"
-                      : "border-[#e7e9e2] bg-white"
-                  }`}
-                >
-                  <div className="font-bold text-[13px]">Your Form Submit · ₹500</div>
-                  <div className="text-[12px] text-[#738078]">Self-onboarding &amp; menu upload</div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOnboardingTier("TEAM_1500")}
-                  className={`p-3 rounded-[10px] border text-left cursor-pointer ${
-                    onboardingTier === "TEAM_1500"
-                      ? "border-[#617947] bg-[#edf1e6]"
-                      : "border-[#e7e9e2] bg-white"
-                  }`}
-                >
-                  <div className="font-bold text-[13px]">Our Team Setup · ₹1,500</div>
-                  <div className="text-[12px] text-[#738078]">Photo shoot, map pin &amp; assisted setup</div>
-                </button>
-              </div>
-
-              <div className="mt-3">
-                <label className="block text-[13px] font-semibold mb-1.5">
-                  Optional Advertise &amp; Growth Plan
-                </label>
-                <select
-                  value={marketingPlan}
-                  onChange={(e) => setMarketingPlan(e.target.value)}
-                  className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] bg-white outline-[#b3c4a0]"
-                >
-                  {MARKETING_PLANS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+            {/* Khanaval 6-Month Pricing Plan */}
+            <div className="bg-[#f8f8f1] border border-[#e7e9e2] rounded-[14px] p-3.5 space-y-2.5">
+              <div className="text-[13px] font-semibold">Khanaval 6-Month Listing Fee</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-[10px] border-2 border-[#617947] bg-[#edf1e6] text-left">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#617947]">
+                    First-Time Offer · Active Now
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="font-extrabold text-[18px] text-[#202b24]">₹200</span>
+                    <span className="text-[12px] line-through text-[#738078]">₹1,200</span>
+                    <span className="text-[11px] font-bold text-[#617947]">Save ₹1,000</span>
+                  </div>
+                  <div className="text-[12px] text-[#536058] mt-0.5">
+                    First 6 months registration &amp; full dashboard access
+                  </div>
+                </div>
+                <div className="p-3 rounded-[10px] border border-[#e7e9e2] bg-white text-left">
+                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#738078]">
+                    Second 6 Months Renewal
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="font-extrabold text-[18px] text-[#202b24]">₹1,000</span>
+                    <span className="text-[12px] line-through text-[#738078]">₹1,200</span>
+                  </div>
+                  <div className="text-[12px] text-[#536058] mt-0.5">
+                    Renewal fee for your second 6-month cycle (months 7–12)
+                  </div>
+                </div>
               </div>
             </div>
 

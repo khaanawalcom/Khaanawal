@@ -8,8 +8,7 @@ const {
   validatePasswordStrength,
 } = require('../middleware/auth');
 const {
-  TIER_FEE,
-  PLAN_ADDON_FEE,
+  resolveVendorPlan,
   isRazorpayEnabled,
   createRazorpayOrder,
 } = require('../lib/razorpay');
@@ -30,7 +29,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       if (!req.user || req.user.role !== 'VENDOR') {
         return res.status(401).json({ error: 'Please log in as vendor first.' });
       }
-      const { khanawalId } = req.body || {};
+      const { khanawalId, onboardingTier } = req.body || {};
       if (!khanawalId) {
         return res.status(400).json({ error: 'khanawalId is required for platform fee payment.' });
       }
@@ -43,16 +42,19 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       if (shop.ownerId !== req.user.id) {
         return res.status(403).json({ error: 'Access denied. You can only pay for your own shop.' });
       }
-      const amountInr = shop.feeAmount || TIER_FEE[shop.onboardingTier] || 500;
+      const { plan, amountInr } = resolveVendorPlan({
+        requestedPlan: onboardingTier,
+        existingShop: shop,
+      });
       if (!isRazorpayEnabled()) {
-        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `fee_${Date.now()}`,
-        notes: { flow: 'PLATFORM_FEE', khanawalId: shop.id, userId: req.user.id },
+        notes: { flow: 'PLATFORM_FEE', khanawalId: shop.id, userId: req.user.id, plan },
       });
-      return res.json(order);
+      return res.json({ ...order, plan });
     }
 
     if (flow === 'ONBOARDING') {
@@ -60,7 +62,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         return res.status(401).json({ error: 'Please log in as vendor first.' });
       }
       const {
-        onboardingTier = 'SELF_500',
         licenseNumber = '',
         foodSafetyDocUrl = '',
         panNumber = '',
@@ -69,35 +70,32 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         aadhaarDocUrl = '',
       } = req.body || {};
 
-      const isLiveTest1 = onboardingTier === 'TEST_1';
-      if (!isLiveTest1) {
-        if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
-          return res.status(400).json({
-            error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
-          });
-        }
-        if (!panDocUrl && !panNumber) {
-          return res.status(400).json({
-            error: 'Please provide your PAN Card number or upload your PAN Card document.',
-          });
-        }
-        if (!aadhaarDocUrl && !aadhaarNumber) {
-          return res.status(400).json({
-            error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
-          });
-        }
+      if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
+        return res.status(400).json({
+          error: 'Please upload your FSSAI / Food Safety Document or enter a valid License Number.',
+        });
+      }
+      if (!panDocUrl && !panNumber) {
+        return res.status(400).json({
+          error: 'Please provide your PAN Card number or upload your PAN Card document.',
+        });
+      }
+      if (!aadhaarDocUrl && !aadhaarNumber) {
+        return res.status(400).json({
+          error: 'Please provide your Aadhaar Card number or upload your Aadhaar Card document.',
+        });
       }
 
-      const amountInr = TIER_FEE[onboardingTier] || 500;
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
       if (!isRazorpayEnabled()) {
-        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `onboard_${Date.now()}`,
-        notes: { flow: 'ONBOARDING', userId: req.user.id, onboardingTier },
+        notes: { flow: 'ONBOARDING', userId: req.user.id, onboardingTier: plan },
       });
-      return res.json(order);
+      return res.json({ ...order, plan });
     }
 
     if (flow === 'ENROLL') {
@@ -116,8 +114,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         name,
         phone,
         area,
-        onboardingTier = 'SELF_500',
-        marketingPlan = 'NONE',
         isNotHotelConfirmed,
         termsAccepted,
       } = req.body || {};
@@ -131,16 +127,16 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
-      const amountInr = (TIER_FEE[onboardingTier] || 500) + (PLAN_ADDON_FEE[marketingPlan] || 0);
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
       if (!isRazorpayEnabled()) {
-        return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+        return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
       const order = await createRazorpayOrder({
         amountInr,
         receipt: `enroll_${Date.now()}`,
-        notes: { flow: 'ENROLL', businessName: String(name).slice(0, 60), onboardingTier },
+        notes: { flow: 'ENROLL', businessName: String(name).slice(0, 60), onboardingTier: plan },
       });
-      return res.json(order);
+      return res.json({ ...order, plan });
     }
 
     // Default: SIGNUP flow (LoginModal Vendor Signup)
@@ -151,13 +147,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       password,
       businessName,
       area,
-      licenseNumber = '',
-      foodSafetyDocUrl = '',
-      panNumber = '',
-      panDocUrl = '',
-      aadhaarNumber = '',
-      aadhaarDocUrl = '',
-      onboardingTier = 'SELF_500',
       isNotHotelConfirmed,
       termsAccepted,
     } = req.body || {};
@@ -188,9 +177,9 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       });
     }
 
-    const amountInr = TIER_FEE[onboardingTier] || 500;
+    const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
     if (!isRazorpayEnabled()) {
-      return res.json({ paymentSkipped: true, testingMode: true, amountInr });
+      return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
     }
     const order = await createRazorpayOrder({
       amountInr,
@@ -198,7 +187,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       notes: {
         flow: 'VENDOR_SIGNUP',
         businessName: String(businessName).slice(0, 60),
-        onboardingTier,
+        onboardingTier: plan,
       },
     });
     res.json(order);

@@ -168,7 +168,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({
         decision,
         confirmFeeAndGoLive,
-        planBillingCycle: cycles[id] || "MONTHLY",
+        planBillingCycle: cycles[id] || "FIRST_6M",
         rejectionReason: decision === "REJECT" ? reason : "",
         recommendations:
           decision === "APPROVE"
@@ -189,12 +189,19 @@ export default function AdminDashboardPage() {
   }
 
   async function confirmFee(id: string) {
-    const planBillingCycle = cycles[id] || "MONTHLY";
+    const shop = data?.khanawals.find((k) => k.id === id);
+    const defaultPlan =
+      shop && (shop.feeStatus === "PAID_CONFIRMED" || shop.renewalDate || shop.onboardingTier === "SECOND_6M")
+        ? "SECOND_6M"
+        : "FIRST_6M";
+    const planBillingCycle = cycles[id] || defaultPlan;
     await apiFetch(`/api/admin/khanawals/${id}/confirm-fee`, {
       method: "POST",
       body: JSON.stringify({ planBillingCycle }),
     });
-    setToast(`Platform fee confirmed (${planBillingCycle} renewal) — Khanaval is now LIVE!`);
+    setToast(
+      `6-month plan confirmed (${planBillingCycle === "SECOND_6M" ? "Second 6 Months · ₹1,000" : "First 6 Months · ₹200"}) — Khanaval is now LIVE!`
+    );
     await loadOverview();
   }
 
@@ -1430,16 +1437,14 @@ export default function AdminDashboardPage() {
                               </span>
                               <span
                                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                                  k.onboardingTier === "TEAM_1500"
+                                  k.onboardingTier === "SECOND_6M"
                                     ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
                                     : "bg-white border-[#e7e9e2] text-[#536058]"
                                 }`}
                               >
-                                {k.onboardingTier === "TEAM_1500"
-                                  ? "👥 Fill by Team (₹1,500)"
-                                  : k.onboardingTier === "TEST_1"
-                                  ? "🧪 Live Test (₹1)"
-                                  : "📝 Self Fill (₹500)"}
+                                {k.onboardingTier === "SECOND_6M"
+                                  ? "🔄 2nd 6 Months (₹1,000)"
+                                  : "📅 1st 6 Months (₹200)"}
                               </span>
                             </div>
                             <div className="text-[12.5px] text-[#738078] mt-0.5">
@@ -1450,11 +1455,7 @@ export default function AdminDashboardPage() {
                           <Link
                             href={`/vendor?khanawalId=${k.id}`}
                             title={`Open Seller Dashboard for ${k.name}`}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 ${
-                              k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
-                                ? "bg-[#617947] hover:bg-[#4f6439] border-[#617947] text-white"
-                                : "bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
-                            }`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -1470,11 +1471,7 @@ export default function AdminDashboardPage() {
                               <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
                               <circle cx="12" cy="12" r="3" />
                             </svg>
-                            <span>
-                              {k.onboardingTier === "TEAM_1500" && k.status !== "LIVE"
-                                ? "Fill Seller Dashboard"
-                                : "View Dashboard"}
-                            </span>
+                            <span>View Dashboard</span>
                           </Link>
                         </div>
 
@@ -1482,6 +1479,7 @@ export default function AdminDashboardPage() {
                         <div className="p-3 rounded-[13px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
                             <span className="font-bold text-[#202b24]">💳 Fee: ₹{k.feeAmount}</span>
+                            <span className="text-[11px] line-through text-[#738078]">₹1,200</span>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                                 k.feeStatus === "PAID_CONFIRMED"
@@ -1492,9 +1490,14 @@ export default function AdminDashboardPage() {
                               {k.feeStatus}
                             </span>
                             <span className="text-[#536058]">
-                              · Cycle: <b>{k.planBillingCycle}</b>
+                              · Plan:{" "}
+                              <b>
+                                {k.planBillingCycle === "SECOND_6M"
+                                  ? "2nd 6 Months (₹1,000)"
+                                  : "1st 6 Months (₹200)"}
+                              </b>
                               {k.renewalDate &&
-                                ` · Renews ${new Date(k.renewalDate).toLocaleDateString()}`}
+                                ` · Valid till ${new Date(k.renewalDate).toLocaleDateString()}`}
                             </span>
                           </div>
 
@@ -1502,15 +1505,14 @@ export default function AdminDashboardPage() {
                             {k.status === "PENDING_REVIEW" ? (
                               <>
                                 <select
-                                  value={cycles[k.id] || "MONTHLY"}
+                                  value={cycles[k.id] || "FIRST_6M"}
                                   onChange={(e) =>
                                     setCycles((p) => ({ ...p, [k.id]: e.target.value }))
                                   }
                                   className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
                                 >
-                                  <option value="MONTHLY">Monthly</option>
-                                  <option value="QUARTERLY">Quarterly</option>
-                                  <option value="YEARLY">Yearly</option>
+                                  <option value="FIRST_6M">1st 6 Months (₹200)</option>
+                                  <option value="SECOND_6M">2nd 6 Months (₹1,000)</option>
                                 </select>
                                 <button
                                   type="button"
@@ -1531,15 +1533,14 @@ export default function AdminDashboardPage() {
                               k.status !== "NOT_APPROVED" ? (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <select
-                                  value={cycles[k.id] || "MONTHLY"}
+                                  value={cycles[k.id] || "FIRST_6M"}
                                   onChange={(e) =>
                                     setCycles((p) => ({ ...p, [k.id]: e.target.value }))
                                   }
                                   className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
                                 >
-                                  <option value="MONTHLY">Monthly</option>
-                                  <option value="QUARTERLY">Quarterly</option>
-                                  <option value="YEARLY">Yearly</option>
+                                  <option value="FIRST_6M">1st 6 Months (₹200)</option>
+                                  <option value="SECOND_6M">2nd 6 Months (₹1,000)</option>
                                 </select>
                                 <button
                                   type="button"
@@ -1592,10 +1593,13 @@ export default function AdminDashboardPage() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                               <div>
                                 <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Tier / Amount
+                                  6-Month Plan Fee
                                 </div>
                                 <div className="font-bold text-[#202b24] mt-0.5">
-                                  {k.onboardingTier} (₹{k.feeAmount})
+                                  ₹{k.feeAmount}{" "}
+                                  <span className="text-[11px] font-normal line-through text-[#738078]">
+                                    ₹1,200
+                                  </span>
                                 </div>
                               </div>
                               <div>
@@ -1606,19 +1610,22 @@ export default function AdminDashboardPage() {
                               </div>
                               <div>
                                 <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Marketing Plan
+                                  Term Stage
                                 </div>
-                                <div className="font-bold text-[#202b24] mt-0.5">{k.marketingPlan}</div>
+                                <div className="font-bold text-[#202b24] mt-0.5">
+                                  {k.onboardingTier === "SECOND_6M"
+                                    ? "Second 6 Months"
+                                    : "First 6 Months"}
+                                </div>
                               </div>
                               <div>
                                 <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Billing Cycle
+                                  Valid Until
                                 </div>
                                 <div className="font-bold text-[#202b24] mt-0.5">
-                                  {k.planBillingCycle}
                                   {k.renewalDate
-                                    ? ` · ${new Date(k.renewalDate).toLocaleDateString()}`
-                                    : ""}
+                                    ? new Date(k.renewalDate).toLocaleDateString()
+                                    : "Pending Activation"}
                                 </div>
                               </div>
                             </div>
