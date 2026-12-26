@@ -35,6 +35,7 @@ export default function CustomerOrdersPage() {
 
   const loadOrders = useCallback(async () => {
     if (!getStoredToken()) {
+      await Promise.resolve();
       setLoading(false);
       return;
     }
@@ -50,8 +51,10 @@ export default function CustomerOrdersPage() {
 
   useEffect(() => {
     if (!getStoredToken()) {
-      setAuthChecked(true);
-      setLoading(false);
+      queueMicrotask(() => {
+        setAuthChecked(true);
+        setLoading(false);
+      });
       return;
     }
     apiFetch<{ user: User }>("/api/auth/me")
@@ -68,7 +71,9 @@ export default function CustomerOrdersPage() {
 
   useEffect(() => {
     if (!user) return;
-    loadOrders();
+    queueMicrotask(() => {
+      void loadOrders();
+    });
     const id = setInterval(loadOrders, 10000);
     return () => clearInterval(id);
   }, [user, loadOrders]);

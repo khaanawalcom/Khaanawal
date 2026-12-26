@@ -167,6 +167,7 @@ export default function AdminDashboardPage() {
   const [promoMaxUses, setPromoMaxUses] = useState("1");
   const [promoExpiryDays, setPromoExpiryDays] = useState("30");
   const [savingPromo, setSavingPromo] = useState(false);
+  const [nowMs, setNowMs] = useState(0);
   const [notifyData, setNotifyData] = useState<AdminNotificationsPayload | null>(null);
   const [configDrafts, setConfigDrafts] = useState<Record<string, NotificationConfigItem>>({});
   const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
@@ -198,18 +199,26 @@ export default function AdminDashboardPage() {
   const [savingSlide, setSavingSlide] = useState(false);
 
   useEffect(() => {
+    queueMicrotask(() => setNowMs(Date.now()));
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
     if (getStoredToken()) {
       apiFetch<{ user: User }>("/api/auth/me")
         .then((res) => setUser(res.user))
         .catch(() => clearStoredAuth())
         .finally(() => setAuthChecked(true));
     } else {
-      setAuthChecked(true);
+      queueMicrotask(() => setAuthChecked(true));
     }
   }, []);
 
   const loadOverview = useCallback(async () => {
     if (!user || user.role !== "ADMIN") return;
+    await Promise.resolve();
+    setLoading(true);
     setLoadError("");
     try {
       const enableOtpAdmin = process.env.NEXT_PUBLIC_ENABLE_OTP === "true";
@@ -335,8 +344,9 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     if (user?.role === "ADMIN") {
-      setLoading(true);
-      loadOverview();
+      queueMicrotask(() => {
+        void loadOverview();
+      });
     }
   }, [user?.role, loadOverview]);
 
@@ -2344,7 +2354,7 @@ export default function AdminDashboardPage() {
                     ) : (
                       <div className="space-y-2.5">
                         {promoCodes.map((p) => {
-                          const expired = Boolean(p.expiresAt && new Date(p.expiresAt).getTime() <= Date.now());
+                          const expired = Boolean(p.expiresAt && nowMs > 0 && new Date(p.expiresAt).getTime() <= nowMs);
                           const exhausted = p.usedCount >= p.maxUses;
                           const statusLabel = !p.isActive
                             ? "DISABLED"

@@ -117,6 +117,7 @@ export default function KhanawalLiveMap({
   const userMarkerRef = useRef<HtmlOverlayHandle | null>(null);
   const kitchenMarkersRef = useRef<Map<string, HtmlOverlayHandle>>(new Map());
   const callbacksRef = useRef({ onHover, onSelectKhanawal, onDropLocation });
+  const initialMapRef = useRef({ centerLat, centerLng, radiusKm });
 
   const selectedKitchen = khanawals.find((k) => k.id === selectedKitchenId) || null;
 
@@ -284,10 +285,16 @@ export default function KhanawalLiveMap({
     [centerLat, centerLng, clearRoute, drawPolyline, routeMode]
   );
 
+  const clearRouteRef = useRef(clearRoute);
+  useEffect(() => {
+    clearRouteRef.current = clearRoute;
+  }, [clearRoute]);
+
   // Initialize Google Map once client-side
   useEffect(() => {
     let active = true;
     let mapClickListener: any = null;
+    const markersMap = kitchenMarkersRef.current;
 
     (async () => {
       try {
@@ -295,7 +302,8 @@ export default function KhanawalLiveMap({
         if (!active || !containerRef.current || mapRef.current) return;
 
         gmapsRef.current = gmaps;
-        const center = { lat: centerLat, lng: centerLng };
+        const init = initialMapRef.current;
+        const center = { lat: init.centerLat, lng: init.centerLng };
         const map = new gmaps.Map(containerRef.current, {
           center,
           zoom: 13,
@@ -311,7 +319,7 @@ export default function KhanawalLiveMap({
         const circle = new gmaps.Circle({
           map,
           center,
-          radius: radiusKm * 1000,
+          radius: init.radiusKm * 1000,
           strokeColor: "#617947",
           strokeWeight: 1.5,
           strokeOpacity: 0.75,
@@ -333,7 +341,7 @@ export default function KhanawalLiveMap({
           const pickedLng = Number(e?.latLng?.lng?.().toFixed(6));
           if (!Number.isFinite(pickedLat) || !Number.isFinite(pickedLng)) return;
           setSelectedKitchenId(null);
-          clearRoute();
+          clearRouteRef.current();
           callbacksRef.current.onDropLocation(pickedLat, pickedLng);
         });
 
@@ -374,8 +382,8 @@ export default function KhanawalLiveMap({
         userMarkerRef.current.remove();
         userMarkerRef.current = null;
       }
-      for (const m of kitchenMarkersRef.current.values()) m.remove();
-      kitchenMarkersRef.current.clear();
+      for (const m of markersMap.values()) m.remove();
+      markersMap.clear();
       mapRef.current = null;
       setMapReady(false);
     };
@@ -491,8 +499,10 @@ export default function KhanawalLiveMap({
     if (!focusRequest?.id || !mapRef.current) return;
     const match = khanawals.find((k) => k.id === focusRequest.id);
     if (!match) return;
-    setSelectedKitchenId(match.id);
-    clearRoute();
+    queueMicrotask(() => {
+      setSelectedKitchenId(match.id);
+      clearRoute();
+    });
     const map = mapRef.current;
     map.panTo({ lat: match.lat, lng: match.lng });
     if ((map.getZoom?.() || 13) < 15) {

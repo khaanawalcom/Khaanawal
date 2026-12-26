@@ -71,7 +71,7 @@ export default function HomePage() {
   const [nowClock, setNowClock] = useState<Date | null>(null);
 
   useEffect(() => {
-    setNowClock(new Date());
+    queueMicrotask(() => setNowClock(new Date()));
     const id = setInterval(() => setNowClock(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
@@ -117,6 +117,8 @@ export default function HomePage() {
 
   const loadKhanawals = useCallback(async () => {
     const seq = ++fetchSeqRef.current;
+    await Promise.resolve();
+    if (seq !== fetchSeqRef.current) return;
     setLoadingList(true);
     setLoadError(null);
     try {
@@ -187,7 +189,9 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    loadKhanawals();
+    queueMicrotask(() => {
+      void loadKhanawals();
+    });
   }, [loadKhanawals]);
 
   const stopLiveLocation = useCallback(
@@ -246,6 +250,14 @@ export default function HomePage() {
     setLocationLabel(`Dropped pin (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
   }
 
+  const scrollToMapAndResults = useCallback(() => {
+    const target = resultsSectionRef.current || mapWorkspaceRef.current;
+    if (!target) return;
+    const headerOffset = 72;
+    const top = target.getBoundingClientRect().top + window.scrollY - headerOffset;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  }, []);
+
   // Attach Google Places Autocomplete to the hero search input when SDK key is available
   useEffect(() => {
     let active = true;
@@ -299,15 +311,7 @@ export default function HomePage() {
         gmapsInstance.event.removeListener(listener);
       }
     };
-  }, []);
-
-  function scrollToMapAndResults() {
-    const target = resultsSectionRef.current || mapWorkspaceRef.current;
-    if (!target) return;
-    const headerOffset = 72;
-    const top = target.getBoundingClientRect().top + window.scrollY - headerOffset;
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
-  }
+  }, [scrollToMapAndResults]);
 
   const applyResolvedCoordinates = useCallback(
     async (lat: number, lng: number, shouldScroll: boolean, accuracyMeters?: number) => {
@@ -400,7 +404,7 @@ export default function HomePage() {
         if (matched) setCity(matched.name);
       }
     },
-    []
+    [scrollToMapAndResults]
   );
 
   // Auto-detect user's live GPS coordinates strictly ONCE on initial mount if permission was already granted

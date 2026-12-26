@@ -167,7 +167,7 @@ export default function VendorDashboardPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const requestedShop = new URLSearchParams(window.location.search).get("khanawalId");
-      if (requestedShop) setSelectedId(requestedShop);
+      if (requestedShop) queueMicrotask(() => setSelectedId(requestedShop));
     }
     if (getStoredToken()) {
       apiFetch<{ user: User }>("/api/auth/me")
@@ -175,7 +175,7 @@ export default function VendorDashboardPage() {
         .catch(() => clearStoredAuth())
         .finally(() => setAuthChecked(true));
     } else {
-      setAuthChecked(true);
+      queueMicrotask(() => setAuthChecked(true));
     }
   }, []);
 
@@ -297,13 +297,15 @@ export default function VendorDashboardPage() {
 
   useEffect(() => {
     if (canAccessVendorView) {
-      setLoading(true);
-      loadDashboard(true);
+      queueMicrotask(() => {
+        setLoading(true);
+        void loadDashboard(true);
+      });
     }
   }, [user?.id, canAccessVendorView, selectedId, loadDashboard]);
 
   useEffect(() => {
-    setNowMs(Date.now());
+    queueMicrotask(() => setNowMs(Date.now()));
     const poll = setInterval(() => {
       if (canAccessVendorView) loadDashboard(false);
     }, 5000);
@@ -436,14 +438,6 @@ export default function VendorDashboardPage() {
         setErrorMsg("Location permission unavailable. Enter coordinates or click on the mini map.");
       }
     );
-  }
-
-  function handleMiniMapClick(e: React.MouseEvent<HTMLDivElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const xPct = Math.round(Math.min(88, Math.max(8, ((e.clientX - rect.left) / rect.width) * 100)));
-    const yPct = Math.round(Math.min(84, Math.max(12, ((e.clientY - rect.top) / rect.height) * 100)));
-    setMapX(xPct);
-    setMapY(yPct);
   }
 
   async function handleSaveListing(e: React.FormEvent) {

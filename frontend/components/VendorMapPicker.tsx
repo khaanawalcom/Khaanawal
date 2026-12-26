@@ -33,6 +33,7 @@ export default function VendorMapPicker({
   const mapRef = useRef<any>(null);
   const markerRef = useRef<HtmlOverlayHandle | null>(null);
   const onPickRef = useRef(onPickCoords);
+  const initialRef = useRef({ lat, lng, shopName });
   const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,7 +51,8 @@ export default function VendorMapPicker({
         if (!active || !containerRef.current || mapRef.current) return;
 
         gmapsRef.current = gmaps;
-        const center = { lat: Number(lat) || 18.5074, lng: Number(lng) || 73.8077 };
+        const init = initialRef.current;
+        const center = { lat: Number(init.lat) || 18.5074, lng: Number(init.lng) || 73.8077 };
         const map = new gmaps.Map(containerRef.current, {
           center,
           zoom: 15,
@@ -64,7 +66,7 @@ export default function VendorMapPicker({
           gmaps,
           map,
           center,
-          createVendorPinElement(shopName),
+          createVendorPinElement(init.shopName),
           { zIndex: 20 }
         );
 

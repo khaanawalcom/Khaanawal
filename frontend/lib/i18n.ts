@@ -1,29 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export type LangCode = "en" | "mr" | "hi";
 
 const LANG_STORAGE_KEY = "khanawal_lang";
+const LANG_EVENT = "khanawal:lang-change";
+
+function subscribeLang(onStoreChange: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => onStoreChange();
+  window.addEventListener("storage", handler);
+  window.addEventListener(LANG_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(LANG_EVENT, handler);
+  };
+}
 
 export function usePersistedLang(initial: LangCode = "en"): [LangCode, (next: LangCode) => void] {
-  const [lang, setLangState] = useState<LangCode>(initial);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
-      if (saved === "en" || saved === "mr" || saved === "hi") {
-        setLangState(saved);
+  const lang = useSyncExternalStore(
+    subscribeLang,
+    () => {
+      try {
+        const saved = window.localStorage.getItem(LANG_STORAGE_KEY);
+        if (saved === "en" || saved === "mr" || saved === "hi") return saved;
+      } catch {
+        // Ignore storage access errors
       }
-    } catch {
-      // Ignore storage access errors
-    }
-  }, []);
+      return initial;
+    },
+    () => initial
+  );
 
   const setLang = useCallback((next: LangCode) => {
-    setLangState(next);
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, next);
+      window.dispatchEvent(new Event(LANG_EVENT));
     } catch {
       // Ignore storage access errors
     }

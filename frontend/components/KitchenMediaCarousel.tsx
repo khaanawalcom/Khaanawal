@@ -68,11 +68,8 @@ export default function KitchenMediaCarousel({
     return list;
   }, [coverImage, photosJson, reviews]);
 
-  useEffect(() => {
-    if (index >= items.length) setIndex(0);
-  }, [items.length, index]);
-
-  const current = items[index] || items[0];
+  const safeIndex = items.length > 0 ? index % items.length : 0;
+  const current = items[safeIndex] || items[0];
 
   useEffect(() => {
     if (items.length <= 1 || paused || current?.type === "video") return;

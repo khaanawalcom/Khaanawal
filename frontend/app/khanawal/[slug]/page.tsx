@@ -113,7 +113,7 @@ function KhanawalProfileContent() {
   const [nowClock, setNowClock] = useState<Date | null>(null);
 
   useEffect(() => {
-    setNowClock(new Date());
+    queueMicrotask(() => setNowClock(new Date()));
     const id = setInterval(() => setNowClock(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
@@ -179,6 +179,7 @@ function KhanawalProfileContent() {
 
   const loadDetail = useCallback(async () => {
     if (!slug) return;
+    await Promise.resolve();
     setLoading(true);
     setError("");
     try {
@@ -202,30 +203,36 @@ function KhanawalProfileContent() {
   }, []);
 
   useEffect(() => {
-    setShowReviewForm(Boolean(user));
+    queueMicrotask(() => setShowReviewForm(Boolean(user)));
   }, [user]);
 
+  const detailId = detail?.id;
   const loadMyOrders = useCallback(async () => {
-    if (!getStoredToken() || !detail?.id) {
+    if (!getStoredToken() || !detailId) {
+      await Promise.resolve();
       setMyKitchenOrders([]);
       return;
     }
     try {
       const res = await apiFetch<{ orders: Order[] }>("/api/orders/mine");
       setMyKitchenOrders(
-        (res.orders || []).filter((o) => o.khanawal?.id === detail.id)
+        (res.orders || []).filter((o) => o.khanawal?.id === detailId)
       );
     } catch {
       // Ignore silent background order sync errors
     }
-  }, [detail?.id]);
+  }, [detailId]);
 
   useEffect(() => {
-    loadDetail();
+    queueMicrotask(() => {
+      void loadDetail();
+    });
   }, [loadDetail, user?.id]);
 
   useEffect(() => {
-    loadMyOrders();
+    queueMicrotask(() => {
+      void loadMyOrders();
+    });
   }, [loadMyOrders, user?.id]);
 
   // Restore saved checkout draft if customer refreshed during login/OTP verification
@@ -239,13 +246,15 @@ function KhanawalProfileContent() {
         arrivalWindow?: string;
         customizationNote?: string;
       };
-      if (saved.basket && Object.keys(saved.basket).length > 0) {
-        setBasket(saved.basket);
-      }
-      if (saved.arrivalWindow) setArrivalWindow(saved.arrivalWindow);
-      if (typeof saved.customizationNote === "string") {
-        setCustomizationNote(saved.customizationNote);
-      }
+      queueMicrotask(() => {
+        if (saved.basket && Object.keys(saved.basket).length > 0) {
+          setBasket(saved.basket);
+        }
+        if (saved.arrivalWindow) setArrivalWindow(saved.arrivalWindow);
+        if (typeof saved.customizationNote === "string") {
+          setCustomizationNote(saved.customizationNote);
+        }
+      });
     } catch {
       // Ignore corrupted session draft
     }

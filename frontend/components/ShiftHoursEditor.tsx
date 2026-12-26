@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { LangCode } from "@/lib/i18n";
 import {
   formatShiftsToHours,
@@ -29,20 +28,10 @@ export default function ShiftHoursEditor({
   lang = "en",
   labels,
 }: ShiftHoursEditorProps) {
-  const [shifts, setShifts] = useState<ShopShifts>(() => parseHoursToShifts(value));
-
-  useEffect(() => {
-    const currentFormatted = formatShiftsToHours(shifts);
-    if (value && value !== currentFormatted) {
-      setShifts(parseHoursToShifts(value));
-    }
-    // Sync when parent loads another shop's hours string
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value]);
+  const shifts = parseHoursToShifts(value);
 
   function updateShifts(patch: Partial<ShopShifts>) {
     const next: ShopShifts = { ...shifts, ...patch };
-    setShifts(next);
     onChange(formatShiftsToHours(next));
   }
 

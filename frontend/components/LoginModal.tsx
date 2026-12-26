@@ -155,18 +155,22 @@ export function AuthPanel({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setRole(defaultRole);
-    setMode(defaultRole === "ADMIN" ? "LOGIN" : defaultMode);
-    setAuthMethod(enableOtpUi && defaultRole !== "ADMIN" ? "OTP" : "PASSWORD");
-    setPendingSuccessMsg("");
-    setError("");
+    queueMicrotask(() => {
+      setRole(defaultRole);
+      setMode(defaultRole === "ADMIN" ? "LOGIN" : defaultMode);
+      setAuthMethod(enableOtpUi && defaultRole !== "ADMIN" ? "OTP" : "PASSWORD");
+      setPendingSuccessMsg("");
+      setError("");
+    });
   }, [defaultRole, defaultMode, enableOtpUi]);
 
   useEffect(() => {
     if (initialPhone) {
       const parsed = splitInitialPhone(initialPhone);
-      setCountryCode(parsed.code);
-      setOtpPhoneInput(parsed.local);
+      queueMicrotask(() => {
+        setCountryCode(parsed.code);
+        setOtpPhoneInput(parsed.local);
+      });
     }
   }, [initialPhone]);
 
