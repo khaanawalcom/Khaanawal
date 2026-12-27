@@ -803,7 +803,10 @@ export default function VendorOnboardingGate({
       });
 
       setEditingAgain(false);
-      showToast.success("Application & shop details submitted! Pending Admin verification.");
+      showToast.success(
+        "Application & shop details submitted! Pending Admin verification.",
+        "Thank you!"
+      );
       await onSubmitted();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Failed to submit application.";

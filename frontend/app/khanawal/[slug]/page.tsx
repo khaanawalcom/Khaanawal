@@ -364,7 +364,7 @@ function KhanawalProfileContent() {
       });
       const placedMsg = `Request ${res.order.orderCode} sent to ${detail.name}!`;
       setOrderSuccessMsg(placedMsg);
-      showToast.success(placedMsg);
+      showToast.success(placedMsg, "Thank you for your order!");
       setBasket({});
       setPendingCheckoutAutoSubmit(false);
       if (typeof window !== "undefined" && slug) {
@@ -432,7 +432,7 @@ function KhanawalProfileContent() {
       setEmojiSentiment("VERY_GOOD");
       setShowReviewForm(Boolean(user));
       setReviewSuccess(d.reviewPostedToast);
-      showToast.success(d.reviewPostedToast);
+      showToast.success(d.reviewPostedToast, "Thank you for your feedback!");
       await loadDetail();
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : "Could not post review.";
