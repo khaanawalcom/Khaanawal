@@ -34,6 +34,10 @@ export default function HomePage() {
   const [sortBy, setSortBy] = useState("recommended");
   const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [userLocationLabel, setUserLocationLabel] = useState<string | null>(null);
+  const [searchedCoords, setSearchedCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [browsingCityExplicitly, setBrowsingCityExplicitly] = useState(false);
+  const [isRemoteBrowse, setIsRemoteBrowse] = useState(false);
   const [locationMode, setLocationMode] = useState<"city" | "gps" | "pin">("city");
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsDisplayLabel, setGpsDisplayLabel] = useState<string | null>(null);
@@ -121,11 +125,11 @@ export default function HomePage() {
     setLoadingList(true);
     setLoadError(null);
     try {
-      const isGpsOrPin = (locationMode === "gps" || locationMode === "pin") && Boolean(userCoords);
+      const effectiveQuery = gpsDisplayLabel ? "" : debouncedQuery;
       const params = new URLSearchParams({
         city,
         type: mealFilter,
-        q: gpsDisplayLabel || isGpsOrPin ? "" : debouncedQuery,
+        q: effectiveQuery,
         maxDistance: String(radiusKm),
         sort: sortBy,
       });
@@ -133,13 +137,21 @@ export default function HomePage() {
         params.set("lat", String(userCoords.lat));
         params.set("lng", String(userCoords.lng));
       }
-      if (locationMode === "gps" && userCoords) {
+      if (searchedCoords) {
+        params.set("searchLat", String(searchedCoords.lat));
+        params.set("searchLng", String(searchedCoords.lng));
+      }
+      if (browsingCityExplicitly) {
+        params.set("browseCity", "1");
+      }
+      if (locationMode === "gps" && userCoords && !browsingCityExplicitly && !effectiveQuery && !searchedCoords) {
         params.set("gpsActive", "1");
       }
       const res = await apiFetch<{
         khanawals: Khanawal[];
         nearestFallback?: Khanawal[];
         fallbackApplied?: boolean;
+        isRemoteBrowse?: boolean;
         searchedLocalityLabel?: string | null;
         centerCoords?: { lat: number; lng: number };
         cities?: CityItem[];
@@ -149,6 +161,7 @@ export default function HomePage() {
       setKhanawals(res.khanawals);
       setNearestFallback(res.nearestFallback || []);
       setFallbackApplied(Boolean(res.fallbackApplied));
+      setIsRemoteBrowse(Boolean(res.isRemoteBrowse));
       setSearchedAreaLabel(res.searchedLocalityLabel || null);
       if (Array.isArray(res.cities) && res.cities.length > 0) {
         setCities(res.cities);
@@ -162,6 +175,7 @@ export default function HomePage() {
       setKhanawals([]);
       setNearestFallback([]);
       setFallbackApplied(false);
+      setIsRemoteBrowse(false);
       setSearchedAreaLabel(null);
       setLoadError(
         err instanceof Error && err.message
@@ -173,7 +187,19 @@ export default function HomePage() {
         setLoadingList(false);
       }
     }
-  }, [city, mealFilter, debouncedQuery, radiusKm, sortBy, userCoords, locationMode, gpsDisplayLabel, setCities]);
+  }, [
+    city,
+    mealFilter,
+    debouncedQuery,
+    radiusKm,
+    sortBy,
+    userCoords,
+    searchedCoords,
+    browsingCityExplicitly,
+    locationMode,
+    gpsDisplayLabel,
+    setCities,
+  ]);
 
   useEffect(() => {
     if (getStoredToken()) {
@@ -207,7 +233,11 @@ export default function HomePage() {
       setGpsAccuracyNote(null);
       setSearchQuery("");
       setDebouncedQuery("");
+      setSearchedCoords(null);
+      setBrowsingCityExplicitly(false);
+      setIsRemoteBrowse(false);
       setUserCoords(null);
+      setUserLocationLabel(null);
       setLocationMode("city");
       const targetCity = nextCity || city;
       const list = citiesRef.current;
@@ -227,8 +257,18 @@ export default function HomePage() {
   }, []);
 
   function handleCitySelect(nextCity: string) {
+    // Clicking a city tab switches WHICH city's shops you browse without erasing your real Pune/GPS location
     setCity(nextCity);
-    stopLiveLocation(nextCity);
+    setSearchQuery("");
+    setDebouncedQuery("");
+    setGpsDisplayLabel(null);
+    setSearchedCoords(null);
+    setSearchedAreaLabel(null);
+    setBrowsingCityExplicitly(true);
+    const list = citiesRef.current;
+    const cityMeta = list.find((c) => c.name === nextCity) || list[0] || FALLBACK_CITIES[0];
+    setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
+    setLocationLabel(cityMeta.defaultArea || nextCity);
   }
 
   function handleDropLocation(lat: number, lng: number) {
@@ -243,10 +283,15 @@ export default function HomePage() {
     setGpsAccuracyNote(null);
     setSearchQuery("");
     setDebouncedQuery("");
+    setSearchedCoords(null);
+    setBrowsingCityExplicitly(false);
+    setIsRemoteBrowse(false);
     setLocationMode("pin");
     setUserCoords({ lat, lng });
+    const pinText = `Dropped pin (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+    setUserLocationLabel(pinText);
     setMapCenter({ lat, lng });
-    setLocationLabel(`Dropped pin (${lat.toFixed(3)}, ${lng.toFixed(3)})`);
+    setLocationLabel(pinText);
   }
 
   const scrollToMapAndResults = useCallback(() => {
@@ -282,21 +327,14 @@ export default function HomePage() {
             String(place?.formatted_address || "").split(",").slice(0, 2).join(", ").trim() ||
             `Selected Place (${pLat.toFixed(3)}, ${pLng.toFixed(3)})`;
 
-          if (watchIdRef.current !== null && typeof navigator !== "undefined" && navigator.geolocation) {
-            navigator.geolocation.clearWatch(watchIdRef.current);
-            watchIdRef.current = null;
-          }
-          manualLocationLockRef.current = true;
-          lastGpsRef.current = { lat: pLat, lng: pLng };
-          setLocatingGps(false);
+          // Selecting a place in search browses kitchens there without overwriting user's real GPS/pin
           setGpsDisplayLabel(null);
-          setGpsAccuracyNote(null);
-          setLocationMode("pin");
-          setUserCoords({ lat: pLat, lng: pLng });
+          setSearchedCoords({ lat: pLat, lng: pLng });
+          setBrowsingCityExplicitly(false);
           setMapCenter({ lat: pLat, lng: pLng });
           setLocationLabel(label);
           setSearchQuery(label);
-          setDebouncedQuery("");
+          setDebouncedQuery(label);
           scrollToMapAndResults();
         });
       })
@@ -390,7 +428,11 @@ export default function HomePage() {
       }
 
       setLocationLabel(readable);
+      setUserLocationLabel(readable);
       setGpsDisplayLabel(readable);
+      setSearchedCoords(null);
+      setBrowsingCityExplicitly(false);
+      setIsRemoteBrowse(false);
       setSearchQuery(readable);
       setDebouncedQuery("");
 
@@ -421,7 +463,11 @@ export default function HomePage() {
     shouldScrollOnGpsRef.current = true;
     setLocatingGps(true);
     setLocationMode("gps");
+    setSearchedCoords(null);
+    setBrowsingCityExplicitly(false);
+    setIsRemoteBrowse(false);
     setLocationLabel("Locating GPS...");
+    setUserLocationLabel("Locating GPS...");
     setGpsDisplayLabel("Locating GPS...");
     setSearchQuery("Detecting your location...");
     setDebouncedQuery("");
@@ -631,32 +677,16 @@ export default function HomePage() {
                 value={searchQuery}
                 onChange={(e) => {
                   const val = e.target.value;
-                  if (
-                    locationMode === "gps" ||
-                    locationMode === "pin" ||
-                    watchIdRef.current !== null ||
-                    gpsDisplayLabel
-                  ) {
-                    if (
-                      watchIdRef.current !== null &&
-                      typeof navigator !== "undefined" &&
-                      navigator.geolocation
-                    ) {
-                      navigator.geolocation.clearWatch(watchIdRef.current);
-                      watchIdRef.current = null;
-                    }
-                    manualLocationLockRef.current = true;
-                    setLocatingGps(false);
-                    setGpsDisplayLabel(null);
-                    setUserCoords(null);
-                    setLocationMode("city");
-                  }
+                  // Keep userCoords intact so searching another city still shows true distance from user's location
+                  setGpsDisplayLabel(null);
+                  setSearchedCoords(null);
+                  setBrowsingCityExplicitly(false);
                   setSearchQuery(val);
                   if (!val.trim()) {
                     const list = citiesRef.current;
                     const cityMeta =
                       list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
-                    setLocationLabel(cityMeta.defaultArea || city);
+                    setLocationLabel(userCoords && userLocationLabel ? userLocationLabel : cityMeta.defaultArea || city);
                   } else {
                     setLocationLabel(val.trim());
                   }
@@ -670,7 +700,22 @@ export default function HomePage() {
                   aria-label="Clear search"
                   onClick={(e) => {
                     e.preventDefault();
-                    stopLiveLocation(city);
+                    setSearchQuery("");
+                    setDebouncedQuery("");
+                    setGpsDisplayLabel(null);
+                    setSearchedCoords(null);
+                    setSearchedAreaLabel(null);
+                    setBrowsingCityExplicitly(false);
+                    if (userCoords && userLocationLabel) {
+                      setLocationLabel(userLocationLabel);
+                      setMapCenter(userCoords);
+                    } else {
+                      const list = citiesRef.current;
+                      const cityMeta =
+                        list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
+                      setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
+                      setLocationLabel(cityMeta.defaultArea || city);
+                    }
                   }}
                   className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[14px] sm:text-[15px] font-bold shrink-0 cursor-pointer transition"
                 >
@@ -768,9 +813,11 @@ export default function HomePage() {
 
             <span className="text-[12px] text-[#738078] whitespace-nowrap truncate flex items-center gap-2">
               <span>
-                {h.activeAreaPrefix}{" "}
+                {isRemoteBrowse && userCoords ? "Your location:" : h.activeAreaPrefix}{" "}
                 <b className="text-[#202b24]">
-                  {searchedAreaLabel
+                  {isRemoteBrowse && userLocationLabel
+                    ? userLocationLabel
+                    : searchedAreaLabel
                     ? searchedAreaLabel
                     : locationLabel === "Live GPS tracking"
                     ? h.liveGpsTracking
@@ -780,7 +827,7 @@ export default function HomePage() {
               {userCoords && (
                 <button
                   type="button"
-                  onClick={() => handleCitySelect(city)}
+                  onClick={() => stopLiveLocation(city)}
                   className="text-[#617947] font-semibold underline cursor-pointer"
                 >
                   {h.reset}
@@ -805,7 +852,13 @@ export default function HomePage() {
               {t.resultsHeading}
             </h2>
             <p className="text-[#738078] mt-[4px] mb-0 text-[13px] sm:text-[14px]">
-              {h.showingNearPrefix} {locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)} · {h.within} {radiusKm} {h.kmUnit}
+              {isRemoteBrowse && userCoords
+                ? `Showing Khaanawals in ${tr(searchedAreaLabel || locationLabel)} · Distance from ${
+                    userLocationLabel || "your location"
+                  }`
+                : `${h.showingNearPrefix} ${
+                    locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)
+                  } · ${h.within} ${radiusKm} ${h.kmUnit}`}
             </p>
           </div>
           <select
@@ -830,11 +883,15 @@ export default function HomePage() {
             khanawals={khanawals.length > 0 ? khanawals : nearestFallback}
             centerLat={mapCenter.lat}
             centerLng={mapCenter.lng}
+            userLat={userCoords ? userCoords.lat : null}
+            userLng={userCoords ? userCoords.lng : null}
             radiusKm={radiusKm}
             fallbackApplied={fallbackApplied}
-            isLiveGps={locationMode === "gps" && Boolean(userCoords) && !searchedAreaLabel}
-            isPinnedLocation={locationMode === "pin" && Boolean(userCoords) && !searchedAreaLabel}
+            isRemoteBrowse={isRemoteBrowse}
+            isLiveGps={locationMode === "gps" && Boolean(userCoords) && !isRemoteBrowse}
+            isPinnedLocation={locationMode === "pin" && Boolean(userCoords) && !isRemoteBrowse}
             locationLabel={searchedAreaLabel || locationLabel}
+            userLocationLabel={userLocationLabel}
             hoveredId={hoveredId}
             focusRequest={focusRequest}
             onHover={setHoveredId}

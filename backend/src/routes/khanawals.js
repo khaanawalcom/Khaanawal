@@ -43,10 +43,14 @@ router.get('/', optionalAuth, async (req, res) => {
       sort = 'recommended',
       lat,
       lng,
+      searchLat,
+      searchLng,
+      browseCity,
       gpsActive,
     } = req.query;
 
     const useExactGps = gpsActive === '1' || gpsActive === 'true';
+    const isExplicitCityBrowse = browseCity === '1' || browseCity === 'true';
     const queryLower = useExactGps ? '' : String(q).trim().toLowerCase();
     const userLat = lat !== undefined && lat !== '' ? Number(lat) : null;
     const userLng = lng !== undefined && lng !== '' ? Number(lng) : null;
@@ -55,6 +59,11 @@ router.get('/', optionalAuth, async (req, res) => {
       userLng !== null &&
       Number.isFinite(userLat) &&
       Number.isFinite(userLng);
+
+    const sLat = searchLat !== undefined && searchLat !== '' ? Number(searchLat) : null;
+    const sLng = searchLng !== undefined && searchLng !== '' ? Number(searchLng) : null;
+    const hasSearchCoords =
+      sLat !== null && sLng !== null && Number.isFinite(sLat) && Number.isFinite(sLng);
 
     // Fetch all LIVE kitchens and active Cities in parallel
     const [allLive, dbCities] = await Promise.all([
@@ -94,9 +103,15 @@ router.get('/', optionalAuth, async (req, res) => {
       return haystack.includes(queryLower);
     };
 
-    // Match searched query against active Cities first, then localities — avoid hijacking direct kitchen/dish searches
+    // Match searched query against explicit searchCoords, active Cities, or localities — avoid hijacking direct kitchen/dish searches
     let searchedLocality = null;
-    if (queryLower) {
+    if (hasSearchCoords) {
+      searchedLocality = {
+        label: String(q).trim() || 'Selected area',
+        lat: sLat,
+        lng: sLng,
+      };
+    } else if (queryLower) {
       const citySearchMatch = dbCities.find(
         (c) =>
           c.name.toLowerCase() === queryLower ||
@@ -116,39 +131,52 @@ router.get('/', optionalAuth, async (req, res) => {
       }
     }
 
-    // Searched locality overrides active GPS pin so searching "Gadhinglaj" or "Karad" centers on that place
-    const refCoords = searchedLocality
+    // Separate "where the map is browsing" (viewCoords) from "where the user actually is" (distanceOrigin)
+    const viewCoords = searchedLocality
       ? { lat: searchedLocality.lat, lng: searchedLocality.lng }
+      : isExplicitCityBrowse
+      ? cityFallbackCoords
       : hasExplicitGeo
       ? { lat: userLat, lng: userLng }
-      : null;
+      : cityFallbackCoords;
 
-    const effectiveDistanceBase = refCoords || cityFallbackCoords;
+    const effectiveDistanceBase = hasExplicitGeo
+      ? { lat: userLat, lng: userLng }
+      : viewCoords;
 
-    // When a specific City is selected without GPS/search override, scope to that city (case-insensitive)
+    const isRemoteBrowse =
+      hasExplicitGeo &&
+      haversineKm(userLat, userLng, viewCoords.lat, viewCoords.lng) > 25;
+
+    // When a city is selected (without text search or same-city GPS override), scope to that city (case-insensitive)
     const scopedBase =
-      city && city !== 'All' && !refCoords && !queryLower
+      city &&
+      city !== 'All' &&
+      !searchedLocality &&
+      !queryLower &&
+      (isExplicitCityBrowse || !hasExplicitGeo)
         ? allLive.filter((k) => String(k.city || '').trim().toLowerCase() === String(city).trim().toLowerCase())
         : allLive;
 
     const withDistances = scopedBase.map((k) => {
       const hasValidCoords =
         Number.isFinite(Number(k.lat)) && Number.isFinite(Number(k.lng));
-      const realDistFromCenter = hasValidCoords
+      const realDistFromUser = hasValidCoords
         ? haversineKm(effectiveDistanceBase.lat, effectiveDistanceBase.lng, k.lat, k.lng)
         : k.distanceKm;
-      const dist = refCoords ? realDistFromCenter : hasValidCoords ? realDistFromCenter : k.distanceKm;
-      const travel = hasValidCoords ? Math.max(2, Math.round(dist * 4)) : k.travelTimeMin;
-      const pin = refCoords
-        ? computeRelativeMapPin(refCoords.lat, refCoords.lng, k.lat, k.lng)
-        : { mapX: k.mapX, mapY: k.mapY };
+      const distFromView = hasValidCoords
+        ? haversineKm(viewCoords.lat, viewCoords.lng, k.lat, k.lng)
+        : k.distanceKm;
+      const travel = hasValidCoords ? Math.max(2, Math.round(realDistFromUser * 4)) : k.travelTimeMin;
+      const pin = computeRelativeMapPin(viewCoords.lat, viewCoords.lng, k.lat, k.lng);
       return {
         ...k,
-        distanceKm: dist,
+        distanceKm: realDistFromUser,
         travelTimeMin: travel,
         mapX: pin.mapX,
         mapY: pin.mapY,
-        _geoSortDist: realDistFromCenter,
+        _geoSortDist: realDistFromUser,
+        _viewDist: distFromView,
       };
     });
 
@@ -157,9 +185,9 @@ router.get('/', optionalAuth, async (req, res) => {
       (k) => type === 'all' || k.kind === type || k.kind === 'both'
     );
 
-    // Candidate set for road-distance enrichment (top nearby kitchens by straight-line distance)
+    // Candidate set for road-distance enrichment (top nearby kitchens by distance from view / user)
     const roadCandidates = [...mealFiltered]
-      .sort((a, b) => a._geoSortDist - b._geoSortDist)
+      .sort((a, b) => (isRemoteBrowse ? a._viewDist - b._viewDist : a._geoSortDist - b._geoSortDist))
       .slice(0, 12);
 
     const roadMetricsById = new Map();
@@ -193,8 +221,12 @@ router.get('/', optionalAuth, async (req, res) => {
 
     let items = enrichedMealFiltered.filter((k) => {
       if (queryLower) {
-        // Match direct text (kitchen/dish/city) OR nearby within radius when query resolves to a locality!
-        return matchesText(k) || (Boolean(searchedLocality) && k.distanceKm <= maxDist);
+        // Match direct text (kitchen/dish/city) OR nearby within radius of searched locality
+        return matchesText(k) || (Boolean(searchedLocality) && k._viewDist <= maxDist);
+      }
+      if (isRemoteBrowse) {
+        // User is in City A (e.g. Pune) browsing City B (e.g. Nashik): show kitchens in/near City B!
+        return k._viewDist <= maxDist || isExplicitCityBrowse;
       }
       return k.distanceKm <= maxDist;
     });
@@ -205,16 +237,27 @@ router.get('/', optionalAuth, async (req, res) => {
     if (items.length === 0 && enrichedMealFiltered.length > 0) {
       fallbackApplied = true;
       nearestFallback = [...enrichedMealFiltered]
-        .sort((a, b) => a._geoSortDist - b._geoSortDist || b.rating - a.rating)
+        .sort((a, b) =>
+          isRemoteBrowse
+            ? a._viewDist - b._viewDist || b.rating - a.rating
+            : a._geoSortDist - b._geoSortDist || b.rating - a.rating
+        )
         .slice(0, 6)
-        .map(({ _geoSortDist, ...rest }) => ({
-          ...rest,
-          distanceKm: _geoSortDist,
-          travelTimeMin: rest.travelTimeMin || Math.max(2, Math.round(_geoSortDist * 4)),
-        }));
+        .map(({ _geoSortDist, _viewDist, ...rest }) => {
+          void _viewDist;
+          return {
+            ...rest,
+            distanceKm: _geoSortDist,
+            travelTimeMin: rest.travelTimeMin || Math.max(2, Math.round(_geoSortDist * 4)),
+          };
+        });
     }
 
-    items = sortKhanawals(items, sort, type).map(({ _geoSortDist, ...rest }) => rest);
+    items = sortKhanawals(items, sort, type).map(({ _geoSortDist, _viewDist, ...rest }) => {
+      void _geoSortDist;
+      void _viewDist;
+      return rest;
+    });
 
     const allActiveAds = await prisma.orm.public.AdCampaign
       .where({ isActive: true })
@@ -224,7 +267,7 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const ads = allActiveAds
       .filter((ad) => {
-        if (!city || city === 'All' || refCoords || queryLower) return true;
+        if (!city || city === 'All' || !isExplicitCityBrowse || queryLower) return true;
         return ad.city === 'All' || ad.city.toLowerCase() === String(city).toLowerCase();
       })
       .sort(
@@ -233,16 +276,17 @@ router.get('/', optionalAuth, async (req, res) => {
           new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       );
 
-    const centerCoords = refCoords || cityFallbackCoords;
+    const centerCoords = viewCoords;
 
     res.json({
       khanawals: items.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
       nearestFallback: nearestFallback.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
       fallbackApplied,
+      isRemoteBrowse,
       searchedLocalityLabel: searchedLocality ? searchedLocality.label : null,
       ads,
       cities: dbCities,
-      userCoords: hasExplicitGeo && !searchedLocality ? { lat: userLat, lng: userLng } : null,
+      userCoords: hasExplicitGeo ? { lat: userLat, lng: userLng } : null,
       centerCoords,
     });
   } catch (err) {

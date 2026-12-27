@@ -11,11 +11,15 @@ interface KhanawalLiveMapProps {
   khanawals: Khanawal[];
   centerLat: number;
   centerLng: number;
+  userLat?: number | null;
+  userLng?: number | null;
   radiusKm: number;
   fallbackApplied?: boolean;
+  isRemoteBrowse?: boolean;
   isLiveGps: boolean;
   isPinnedLocation: boolean;
   locationLabel: string;
+  userLocationLabel?: string | null;
   hoveredId: string | null;
   focusRequest?: { id: string; seq: number } | null;
   onHover: (id: string | null) => void;
@@ -81,11 +85,15 @@ export default function KhanawalLiveMap({
   khanawals,
   centerLat,
   centerLng,
+  userLat = null,
+  userLng = null,
   radiusKm,
   fallbackApplied = false,
+  isRemoteBrowse = false,
   isLiveGps,
   isPinnedLocation,
   locationLabel,
+  userLocationLabel = null,
   hoveredId,
   focusRequest,
   onHover,
@@ -181,7 +189,14 @@ export default function KhanawalLiveMap({
       setRouteMode(mode);
       setRouteLoading(true);
 
-      const origin = { lat: centerLat, lng: centerLng };
+      const hasUserOrigin =
+        userLat !== null &&
+        userLng !== null &&
+        Number.isFinite(Number(userLat)) &&
+        Number.isFinite(Number(userLng));
+      const origin = hasUserOrigin
+        ? { lat: Number(userLat), lng: Number(userLng) }
+        : { lat: centerLat, lng: centerLng };
       const destination = { lat: k.lat, lng: k.lng };
 
       try {
@@ -282,7 +297,7 @@ export default function KhanawalLiveMap({
       });
       setRouteLoading(false);
     },
-    [centerLat, centerLng, clearRoute, drawPolyline, routeMode]
+    [centerLat, centerLng, userLat, userLng, clearRoute, drawPolyline, routeMode]
   );
 
   const clearRouteRef = useRef(clearRoute);
@@ -331,11 +346,6 @@ export default function KhanawalLiveMap({
         const trafficLayer = new gmaps.TrafficLayer();
         trafficLayer.setMap(map);
 
-        const userMarker = createHtmlMapOverlay(gmaps, map, center, createUserBeaconElement(), {
-          zIndex: 50,
-          centered: true,
-        });
-
         mapClickListener = map.addListener("click", (e: any) => {
           const pickedLat = Number(e?.latLng?.lat?.().toFixed(6));
           const pickedLng = Number(e?.latLng?.lng?.().toFixed(6));
@@ -348,7 +358,6 @@ export default function KhanawalLiveMap({
         mapRef.current = map;
         circleRef.current = circle;
         trafficLayerRef.current = trafficLayer;
-        userMarkerRef.current = userMarker;
         setMapError(null);
         setMapReady(true);
       } catch (err: unknown) {
@@ -404,7 +413,13 @@ export default function KhanawalLiveMap({
     const circle = circleRef.current;
     if (!gmaps || !map) return;
 
-    if (fallbackApplied && khanawals.length > 0) {
+    const hasValidUserPin =
+      userLat !== null &&
+      userLng !== null &&
+      Number.isFinite(Number(userLat)) &&
+      Number.isFinite(Number(userLng));
+
+    if ((fallbackApplied || isRemoteBrowse) && khanawals.length > 0) {
       const bounds = new gmaps.LatLngBounds();
       bounds.extend({ lat: centerLat, lng: centerLng });
       for (const k of khanawals) {
@@ -416,7 +431,7 @@ export default function KhanawalLiveMap({
       return;
     }
 
-    if (circle?.getBounds) {
+    if (!isRemoteBrowse && circle?.getBounds && circle.getMap()) {
       const bounds = circle.getBounds();
       if (bounds) {
         for (const k of khanawals) {
@@ -429,19 +444,63 @@ export default function KhanawalLiveMap({
       }
     }
 
-    map.setCenter({ lat: centerLat, lng: centerLng });
+    if (hasValidUserPin && !isRemoteBrowse) {
+      map.setCenter({ lat: Number(userLat), lng: Number(userLng) });
+    } else {
+      map.setCenter({ lat: centerLat, lng: centerLng });
+    }
     map.setZoom(radiusKm <= 3 ? 14 : radiusKm <= 5 ? 13 : 12);
-  }, [centerLat, centerLng, radiusKm, fallbackApplied, khanawals]);
+  }, [centerLat, centerLng, userLat, userLng, radiusKm, fallbackApplied, isRemoteBrowse, khanawals]);
 
-  // Sync user center & radius circle
+  // Sync map view circle (hidden on remote city browse) and real user beacon (ONLY shown when user GPS/pin exists)
   useEffect(() => {
-    if (!mapReady || !mapRef.current || !circleRef.current || !userMarkerRef.current) return;
+    if (!mapReady || !mapRef.current || !circleRef.current || !gmapsRef.current) return;
+    const gmaps = gmapsRef.current;
+    const map = mapRef.current;
     const center = { lat: centerLat, lng: centerLng };
-    userMarkerRef.current.setPosition(center);
-    circleRef.current.setCenter(center);
-    circleRef.current.setRadius(radiusKm * 1000);
+
+    const hasValidUserPin =
+      userLat !== null &&
+      userLng !== null &&
+      Number.isFinite(Number(userLat)) &&
+      Number.isFinite(Number(userLng));
+
+    if (hasValidUserPin) {
+      const userPos = { lat: Number(userLat), lng: Number(userLng) };
+      if (!userMarkerRef.current) {
+        userMarkerRef.current = createHtmlMapOverlay(gmaps, map, userPos, createUserBeaconElement(), {
+          zIndex: 50,
+          centered: true,
+        });
+      } else {
+        userMarkerRef.current.setPosition(userPos);
+      }
+    } else if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+
+    if (isRemoteBrowse) {
+      circleRef.current.setMap(null);
+    } else {
+      if (!circleRef.current.getMap()) circleRef.current.setMap(map);
+      circleRef.current.setCenter(center);
+      circleRef.current.setRadius(radiusKm * 1000);
+    }
+
     fitMapToArea();
-  }, [mapReady, centerLat, centerLng, radiusKm, fallbackApplied, khanawals.length, fitMapToArea]);
+  }, [
+    mapReady,
+    centerLat,
+    centerLng,
+    userLat,
+    userLng,
+    radiusKm,
+    fallbackApplied,
+    isRemoteBrowse,
+    khanawals.length,
+    fitMapToArea,
+  ]);
 
   // Sync kitchen pins (spiral offset when multiple kitchens share identical coordinates)
   useEffect(() => {
@@ -548,10 +607,12 @@ export default function KhanawalLiveMap({
             }`}
           />
           <span className="truncate">
-            {isLiveGps
-              ? `Live GPS · ${locationLabel}`
+            {isRemoteBrowse && userLat !== null && userLng !== null
+              ? `Viewing ${locationLabel} · You: ${userLocationLabel || "Your location"}`
+              : isLiveGps
+              ? `Live GPS · ${userLocationLabel || locationLabel}`
               : isPinnedLocation
-              ? `Pinned · ${locationLabel}`
+              ? `Pinned · ${userLocationLabel || locationLabel}`
               : `${locationLabel} · ${radiusKm} km`}
           </span>
         </div>
