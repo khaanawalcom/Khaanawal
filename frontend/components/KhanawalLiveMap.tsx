@@ -599,10 +599,10 @@ export default function KhanawalLiveMap({
   return (
     <div className="relative h-[340px] sm:h-[400px] min-[851px]:h-full w-full border-b min-[851px]:border-b-0 min-[851px]:border-r border-[#dfe5d9] overflow-hidden bg-[#edf0e8]">
       {mapError ? (
-        <div className="relative w-full h-full khanawal-map overflow-hidden">
+        <div key="gmaps-fallback" className="relative w-full h-full khanawal-map overflow-hidden">
           <div className="khanawal-road" />
           <div className="khanawal-road r2" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-transparent to-white/75 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-white/55 pointer-events-none" />
 
           {/* Interactive Fallback Kitchen Pins (usable even when Google Maps Billing/Quota blocks tiles) */}
           {khanawals.map((k) => {
@@ -648,13 +648,9 @@ export default function KhanawalLiveMap({
               title={userLocationLabel || "Your location"}
             />
           )}
-
-          <div className="absolute top-14 left-3 right-3 z-[350] max-w-md rounded-[12px] bg-[#fffaf0]/95 backdrop-blur-xs border border-[#f2cca8] px-3 py-2 text-[11px] text-[#7a5418] shadow-sm">
-            <b>Google Maps Notice:</b> {mapError}
-          </div>
         </div>
       ) : (
-        <div ref={containerRef} className="w-full h-full z-0" />
+        <div key="gmaps-canvas" ref={containerRef} className="w-full h-full z-0" />
       )}
 
       {/* Top Left Status Pill */}

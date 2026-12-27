@@ -155,8 +155,11 @@ export default function VendorMapPicker({
         className="w-full p-2 border border-[#dfe5d9] rounded-[9px] text-[12px] bg-white outline-none focus:border-[#617947]"
       />
       {mapError ? (
-        <div className="h-[190px] w-full rounded-[12px] border border-[#e7d9b8] bg-[#fffaf0] p-4 flex flex-col items-center justify-center text-center gap-1.5 text-[12px] text-[#7a5418]">
-          <b>Google Maps Pin Picker Ready</b>
+        <div
+          key="vendor-gmaps-fallback"
+          className="h-[190px] w-full rounded-[12px] border border-[#e7d9b8] bg-[#fffaf0] p-4 flex flex-col items-center justify-center text-center gap-1.5 text-[12px] text-[#7a5418]"
+        >
+          <b>Manual Coordinates &amp; GPS Ready</b>
           <span>{mapError}</span>
           <span className="text-[11px] text-[#9b7433]">
             Current coordinates: {Number(lat).toFixed(4)}, {Number(lng).toFixed(4)}
@@ -164,6 +167,7 @@ export default function VendorMapPicker({
         </div>
       ) : (
         <div
+          key="vendor-gmaps-canvas"
           ref={containerRef}
           title={hint}
           className="h-[190px] w-full rounded-[12px] border border-[#dfe5d9] overflow-hidden cursor-crosshair bg-[#edf0e8]"
