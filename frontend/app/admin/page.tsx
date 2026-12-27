@@ -5,6 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import { AuthPanel } from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { usePersistedLang } from "@/lib/i18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
 import { AdCampaign, CityItem, Khanawal, Order, PromoCodeItem, Review, User } from "@/lib/types";
@@ -156,7 +157,16 @@ export default function AdminDashboardPage() {
   const [deleteVendorTarget, setDeleteVendorTarget] = useState<Khanawal | null>(null);
   const [deleteVendorOwner, setDeleteVendorOwner] = useState(false);
   const [deletingVendor, setDeletingVendor] = useState(false);
-  const [toast, setToast] = useState("");
+  const [toast, setToastBanner] = useState("");
+  const setToast = useCallback((msg: string) => {
+    setToastBanner(msg);
+    if (!msg) return;
+    if (/^(failed|could not|error|invalid|cannot)/i.test(msg.trim())) {
+      showToast.error(msg);
+    } else {
+      showToast.success(msg);
+    }
+  }, []);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [tagInputs, setTagInputs] = useState<Record<string, string>>({});
   const [adminTab, setAdminTab] = useState<"applications" | "orders" | "promos" | "cities" | "carousel" | "reviews" | "notifications" | "audit">("applications");

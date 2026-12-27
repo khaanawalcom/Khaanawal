@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { AUTH_I18N } from "@/lib/authI18n";
 import { LangCode } from "@/lib/i18n";
 import { useAutoTranslate } from "@/lib/useAutoTranslate";
@@ -224,11 +225,15 @@ export function AuthPanel({
     setChannelNotice("");
     if (mode === "SIGNUP" && role === "VENDOR") {
       if (!businessName.trim() || !area.trim()) {
-        setError("Please enter your Khaanawal / Shop name and area before sending OTP.");
+        const msg = "Please enter your Khaanawal / Shop name and area before sending OTP.";
+        setError(msg);
+        showToast.error(msg);
         return;
       }
       if (!isNotHotelConfirmed || !termsAccepted) {
-        setError("Please confirm this is a homely Khaanawal (Not Hotels) and accept Terms & Conditions.");
+        const msg = "Please confirm this is a homely Khaanawal (Not Hotels) and accept Terms & Conditions.";
+        setError(msg);
+        showToast.error(msg);
         return;
       }
     }
@@ -260,19 +265,23 @@ export function AuthPanel({
       setResendCountdown(res.resendCooldownSeconds || 45);
       if (res.fallbackUsed && res.fallbackReason) {
         setChannelNotice(res.fallbackReason);
+        showToast.info(res.fallbackReason);
       } else {
-        setChannelNotice(
+        const sentMsg =
           res.channelUsed === "whatsapp"
             ? `6-digit OTP sent to ${res.maskedPhone} on WhatsApp.`
-            : `6-digit OTP sent via SMS to ${res.maskedPhone}.`
-        );
+            : `6-digit OTP sent via SMS to ${res.maskedPhone}.`;
+        setChannelNotice(sentMsg);
+        showToast.success(sentMsg);
       }
     } catch (err: unknown) {
       const apiErr = err as Error & { retryAfterSeconds?: number };
       if (typeof apiErr.retryAfterSeconds === "number") {
         setResendCountdown(apiErr.retryAfterSeconds);
       }
-      setError(apiErr instanceof Error ? apiErr.message : "Could not send OTP.");
+      const msg = apiErr instanceof Error ? apiErr.message : "Could not send OTP.";
+      setError(msg);
+      showToast.error(msg);
     } finally {
       setOtpSending(false);
     }
@@ -322,12 +331,15 @@ export function AuthPanel({
       });
 
       if (res.pendingApproval) {
-        setPendingSuccessMsg(res.message || a.pendingApprovalFallbackMsg);
+        const msg = res.message || a.pendingApprovalFallbackMsg;
+        setPendingSuccessMsg(msg);
+        showToast.success(msg);
         return;
       }
 
       if (res.token) {
         setStoredAuth(res.token, res.user);
+        showToast.success(`Verified! Welcome, ${res.user.name}.`);
         finishAuth(res.user);
       }
     } catch (err: unknown) {
@@ -335,7 +347,9 @@ export function AuthPanel({
       if (apiErr.code === "SIGNUP_DETAILS_REQUIRED") {
         setMode("SIGNUP");
       }
-      setError(apiErr instanceof Error ? apiErr.message : "Could not verify OTP.");
+      const msg = apiErr instanceof Error ? apiErr.message : "Could not verify OTP.";
+      setError(msg);
+      showToast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -355,9 +369,12 @@ export function AuthPanel({
         }),
       });
       setStoredAuth(res.token, res.user);
+      showToast.success(`Logged in as ${res.user.name}.`);
       finishAuth(res.user);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : a.loginFailedErr);
+      const msg = err instanceof Error ? err.message : a.loginFailedErr;
+      setError(msg);
+      showToast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -397,18 +414,22 @@ export function AuthPanel({
       });
 
       if (res.pendingApproval) {
-        setPendingSuccessMsg(
-          lang === "en" ? res.message || a.pendingApprovalFallbackMsg : a.pendingApprovalFallbackMsg
-        );
+        const msg =
+          lang === "en" ? res.message || a.pendingApprovalFallbackMsg : a.pendingApprovalFallbackMsg;
+        setPendingSuccessMsg(msg);
+        showToast.success(msg);
         return;
       }
 
       if (res.token) {
         setStoredAuth(res.token, res.user);
+        showToast.success(`Account created! Welcome, ${res.user.name}.`);
         finishAuth(res.user);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : a.signupFailedErr);
+      const msg = err instanceof Error ? err.message : a.signupFailedErr;
+      setError(msg);
+      showToast.error(msg);
     } finally {
       setLoading(false);
     }

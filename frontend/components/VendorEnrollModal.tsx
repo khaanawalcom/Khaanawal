@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ShiftHoursEditor from "@/components/ShiftHoursEditor";
 import { apiFetch } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { useCities } from "@/lib/useCities";
 
@@ -46,15 +47,21 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
     e.preventDefault();
     setError("");
     if (!hours.trim()) {
-      setError("1st Shift opening and closing time is compulsory.");
+      const msg = "1st Shift opening and closing time is compulsory.";
+      setError(msg);
+      showToast.error(msg);
       return;
     }
     if (!isNotHotelConfirmed) {
-      setError("Mandatory Alert: Please confirm this is a homely Khaanawal and NOT a hotel or restaurant.");
+      const msg = "Mandatory Alert: Please confirm this is a homely Khaanawal and NOT a hotel or restaurant.";
+      setError(msg);
+      showToast.error(msg);
       return;
     }
     if (!termsAccepted) {
-      setError("Please accept Terms & Conditions for AI Pre-Approval & Admin Review.");
+      const msg = "Please accept Terms & Conditions for AI Pre-Approval & Admin Review.";
+      setError(msg);
+      showToast.error(msg);
       return;
     }
     setSubmitting(true);
@@ -126,9 +133,12 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
         }),
       });
       setResult(res.khanawal);
+      showToast.success(`Application submitted for ${res.khanawal.name}!`);
       if (onEnrolled) onEnrolled();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit application");
+      const msg = err instanceof Error ? err.message : "Failed to submit application";
+      setError(msg);
+      showToast.error(msg);
     } finally {
       setSubmitting(false);
     }

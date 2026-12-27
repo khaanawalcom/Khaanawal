@@ -5,6 +5,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import LoginModal from "@/components/LoginModal";
 import { apiFetch, clearStoredAuth, getStoredToken, setStoredAuth } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { usePersistedLang } from "@/lib/i18n";
 import { Order, User } from "@/lib/types";
 
@@ -27,8 +28,16 @@ export default function CustomerOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [loginOpen, setLoginOpen] = useState(false);
-  const [toast, setToast] = useState("");
-  const [error, setError] = useState("");
+  const [toast, setToastBanner] = useState("");
+  const [error, setErrorBanner] = useState("");
+  const setToast = useCallback((msg: string) => {
+    setToastBanner(msg);
+    if (msg) showToast.success(msg);
+  }, []);
+  const setError = useCallback((msg: string) => {
+    setErrorBanner(msg);
+    if (msg) showToast.error(msg);
+  }, []);
   const [cancelReasons, setCancelReasons] = useState<Record<string, string>>({});
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -47,7 +56,7 @@ export default function CustomerOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setError]);
 
   useEffect(() => {
     if (!getStoredToken()) {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Sans, Playfair_Display } from "next/font/google";
+import Toaster from "@/components/Toaster";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -37,6 +38,7 @@ export default function RootLayout({
     <html lang="en" className={`${dmSans.variable} ${playfair.variable}`}>
       <body className="bg-white text-[#202b24] antialiased selection:bg-[#edf1e6] selection:text-[#617947]">
         {children}
+        <Toaster />
       </body>
     </html>
   );

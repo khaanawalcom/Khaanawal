@@ -13,6 +13,7 @@ import { AuthPanel } from "@/components/LoginModal";
 import VendorEnrollModal from "@/components/VendorEnrollModal";
 import VendorOnboardingGate from "@/components/VendorOnboardingGate";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { openRazorpayCheckout } from "@/lib/razorpay";
 import { usePersistedLang } from "@/lib/i18n";
 import { VENDOR_TRANSLATIONS } from "@/lib/vendorI18n";
@@ -161,8 +162,16 @@ export default function VendorDashboardPage() {
   const [orderRejectReasons, setOrderRejectReasons] = useState<Record<string, string>>({});
   const [savingNotifyPrefs, setSavingNotifyPrefs] = useState(false);
 
-  const [toast, setToast] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [toast, setToastBanner] = useState("");
+  const [errorMsg, setErrorMsgBanner] = useState("");
+  const setToast = useCallback((msg: string) => {
+    setToastBanner(msg);
+    if (msg) showToast.success(msg);
+  }, []);
+  const setErrorMsg = useCallback((msg: string) => {
+    setErrorMsgBanner(msg);
+    if (msg) showToast.error(msg);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -292,7 +301,7 @@ export default function VendorDashboardPage() {
         setLoading(false);
       }
     },
-    [user, canAccessVendorView, isAdminPreview, selectedId, buzzerOn, spokenOn, populateShopForm]
+    [user, canAccessVendorView, isAdminPreview, selectedId, buzzerOn, spokenOn, populateShopForm, setErrorMsg]
   );
 
   useEffect(() => {
@@ -448,69 +457,78 @@ export default function VendorDashboardPage() {
       return;
     }
     setErrorMsg("");
-    await apiFetch(`/api/vendor/listing/${activeKhanawal.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        name: shopName,
-        description,
-        city,
-        area,
-        address,
-        phone,
-        googleMapsUrl,
-        licenseNumber,
-        foodSafetyDocName,
-        foodSafetyDocUrl,
-        badgeTag,
-        kind,
-        hours,
-        todaysSpecial,
-        priceRange,
-        distanceKm: Number(distanceKm) || 1.0,
-        travelTimeMin: Number(travelTimeMin) || 5,
-        lat: Number(lat) || 18.5074,
-        lng: Number(lng) || 73.8077,
-        mapX,
-        mapY,
-        coverImage,
-        photos: galleryPhotos,
-        panNumber,
-        panDocName,
-        panDocUrl,
-        aadhaarNumber,
-        aadhaarDocName,
-        aadhaarDocUrl,
-        isCallOrderEnabled: isCallEnabled,
-        ...(isAdminPreview
-          ? {
-              status: adminShopStatus,
-              feeStatus: adminFeeStatus,
-              feeAmount: Number(adminFeeAmount) || 0,
-              onboardingTier: adminPlanCycle,
-              planBillingCycle: adminPlanCycle,
-              renewalDate: adminRenewalDate ? new Date(adminRenewalDate).toISOString() : null,
-              recommendations: adminRecommendations,
-              adminTags: adminTagsText
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean),
-            }
-          : {}),
-      }),
-    });
-    setToast(v.toastShopSaved);
-    await loadDashboard(true);
+    try {
+      await apiFetch(`/api/vendor/listing/${activeKhanawal.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: shopName,
+          description,
+          city,
+          area,
+          address,
+          phone,
+          googleMapsUrl,
+          licenseNumber,
+          foodSafetyDocName,
+          foodSafetyDocUrl,
+          badgeTag,
+          kind,
+          hours,
+          todaysSpecial,
+          priceRange,
+          distanceKm: Number(distanceKm) || 1.0,
+          travelTimeMin: Number(travelTimeMin) || 5,
+          lat: Number(lat) || 18.5074,
+          lng: Number(lng) || 73.8077,
+          mapX,
+          mapY,
+          coverImage,
+          photos: galleryPhotos,
+          panNumber,
+          panDocName,
+          panDocUrl,
+          aadhaarNumber,
+          aadhaarDocName,
+          aadhaarDocUrl,
+          isCallOrderEnabled: isCallEnabled,
+          ...(isAdminPreview
+            ? {
+                status: adminShopStatus,
+                feeStatus: adminFeeStatus,
+                feeAmount: Number(adminFeeAmount) || 0,
+                onboardingTier: adminPlanCycle,
+                planBillingCycle: adminPlanCycle,
+                renewalDate: adminRenewalDate ? new Date(adminRenewalDate).toISOString() : null,
+                recommendations: adminRecommendations,
+                adminTags: adminTagsText
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              }
+            : {}),
+        }),
+      });
+      setToast(v.toastShopSaved);
+      await loadDashboard(true);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not save shop changes.");
+    }
   }
 
   async function handleToggleDish(menuItemId: string, current: boolean) {
-    const res = await apiFetch<{ todaysSpecial?: string | null }>(`/api/vendor/menu/${menuItemId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ isAvailable: !current }),
-    });
-    if (res.todaysSpecial !== undefined) {
-      setTodaysSpecial(res.todaysSpecial ?? "");
+    try {
+      const res = await apiFetch<{ todaysSpecial?: string | null }>(`/api/vendor/menu/${menuItemId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isAvailable: !current }),
+      });
+      if (res.todaysSpecial !== undefined) {
+        setTodaysSpecial(res.todaysSpecial ?? "");
+      }
+      setToast(!current ? "Dish marked available." : "Dish marked sold out.");
+      await loadDashboard(false);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not update dish status.");
     }
-    await loadDashboard(false);
   }
 
   function startEditDish(item: MenuItem) {
@@ -554,27 +572,34 @@ export default function VendorDashboardPage() {
 
   async function handleAddDish(e: React.FormEvent) {
     e.preventDefault();
-    if (!activeKhanawal || !newDishName.trim()) return;
-    const res = await apiFetch<{ todaysSpecial?: string | null }>(
-      `/api/vendor/menu/${activeKhanawal.id}`,
-      {
-        method: "POST",
-        body: JSON.stringify({
-          name: newDishName,
-          price: Number(newDishPrice) || 130,
-          category: newDishCategory,
-          imageUrl: newDishImage,
-          isSpecial: newDishSpecial,
-        }),
-      }
-    );
-    if (res.todaysSpecial !== undefined) {
-      setTodaysSpecial(res.todaysSpecial ?? "");
+    if (!activeKhanawal || !newDishName.trim()) {
+      setErrorMsg("Please enter a dish name before adding.");
+      return;
     }
-    setNewDishName("");
-    setNewDishSpecial(false);
-    setToast(v.toastDishAdded);
-    await loadDashboard(false);
+    try {
+      const res = await apiFetch<{ todaysSpecial?: string | null }>(
+        `/api/vendor/menu/${activeKhanawal.id}`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: newDishName,
+            price: Number(newDishPrice) || 130,
+            category: newDishCategory,
+            imageUrl: newDishImage,
+            isSpecial: newDishSpecial,
+          }),
+        }
+      );
+      if (res.todaysSpecial !== undefined) {
+        setTodaysSpecial(res.todaysSpecial ?? "");
+      }
+      setNewDishName("");
+      setNewDishSpecial(false);
+      setToast(v.toastDishAdded);
+      await loadDashboard(false);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not add menu item.");
+    }
   }
 
   async function handleCreateAd(e: React.FormEvent) {

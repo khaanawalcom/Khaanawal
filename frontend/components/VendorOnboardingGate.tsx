@@ -7,6 +7,7 @@ import VendorKycAndTierFields, {
 } from "@/components/VendorKycAndTierFields";
 import VendorMapPicker from "@/components/VendorMapPicker";
 import { apiFetch } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { LangCode } from "@/lib/i18n";
 import { compressImageToDataUrl } from "@/lib/imageUpload";
 import { getYouTubeThumbnailUrl, isVideoMediaUrl } from "@/lib/media";
@@ -502,10 +503,14 @@ export default function VendorOnboardingGate({
       });
       setAppliedPromoCode(res.code);
       setPromoInput(res.code);
-      setPromoFeedback(promoText.appliedMsg(res.code));
+      const okMsg = promoText.appliedMsg(res.code);
+      setPromoFeedback(okMsg);
+      showToast.success(okMsg);
     } catch (err: unknown) {
       setAppliedPromoCode("");
-      setPromoError(err instanceof Error ? err.message : "Invalid promo code.");
+      const errMsg = err instanceof Error ? err.message : "Invalid promo code.";
+      setPromoError(errMsg);
+      showToast.error(errMsg);
     } finally {
       setCheckingPromo(false);
     }
@@ -669,6 +674,7 @@ export default function VendorOnboardingGate({
     const finalDishes = [...dishes];
     if (!coverImage.trim()) {
       setError(o.coverPhotoRequiredErr);
+      showToast.error(o.coverPhotoRequiredErr);
       return;
     }
     if (draftDishName.trim()) {
@@ -682,6 +688,7 @@ export default function VendorOnboardingGate({
     }
     if (finalDishes.length === 0) {
       setError(o.dishRequiredErr);
+      showToast.error(o.dishRequiredErr);
       return;
     }
 
@@ -787,9 +794,12 @@ export default function VendorOnboardingGate({
       });
 
       setEditingAgain(false);
+      showToast.success("Application & shop details submitted! Pending Admin verification.");
       await onSubmitted();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to submit application.");
+      const errMsg = err instanceof Error ? err.message : "Failed to submit application.";
+      setError(errMsg);
+      showToast.error(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -879,8 +889,15 @@ export default function VendorOnboardingGate({
                 isFirstPlan ? "FIRST_6M" : "SECOND_6M",
                 isFirstPlan && appliedPromoCode ? appliedPromoCode : undefined
               );
+              showToast.success(
+                appliedPromoCode && isFirstPlan
+                  ? "Promo applied! Your Khaanawal is now LIVE."
+                  : "Platform fee confirmed! Your Khaanawal is now LIVE."
+              );
             } catch (err: unknown) {
-              setError(err instanceof Error ? err.message : "Payment failed.");
+              const errMsg = err instanceof Error ? err.message : "Payment failed.";
+              setError(errMsg);
+              showToast.error(errMsg);
             } finally {
               setSubmitting(false);
             }

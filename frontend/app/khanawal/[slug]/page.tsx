@@ -8,6 +8,7 @@ import KitchenMediaCarousel from "@/components/KitchenMediaCarousel";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import SmartVideoPlayer from "@/components/SmartVideoPlayer";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
+import { showToast } from "@/components/Toaster";
 import { usePersistedLang } from "@/lib/i18n";
 import { DETAIL_I18N, localizeKindLabel } from "@/lib/khanawalI18n";
 import { getLocalizedOpenStatusText, getShopOpenStatus } from "@/lib/shifts";
@@ -320,7 +321,9 @@ function KhanawalProfileContent() {
     if (!detail) return;
     const activeUser = overrideUser ?? user;
     if (totalItems === 0) {
-      setOrderError("Please add at least one menu item from Today’s menu.");
+      const msg = "Please add at least one menu item from Today’s menu.";
+      setOrderError(msg);
+      showToast.error(msg);
       return;
     }
     if (typeof window !== "undefined" && slug) {
@@ -359,9 +362,9 @@ function KhanawalProfileContent() {
           items,
         }),
       });
-      setOrderSuccessMsg(
-        `Request ${res.order.orderCode} sent to ${detail.name}!`
-      );
+      const placedMsg = `Request ${res.order.orderCode} sent to ${detail.name}!`;
+      setOrderSuccessMsg(placedMsg);
+      showToast.success(placedMsg);
       setBasket({});
       setPendingCheckoutAutoSubmit(false);
       if (typeof window !== "undefined" && slug) {
@@ -376,7 +379,9 @@ function KhanawalProfileContent() {
         openAuth("CUSTOMER", "LOGIN");
         return;
       }
-      setOrderError(apiErr instanceof Error ? apiErr.message : "Could not send request.");
+      const errMsg = apiErr instanceof Error ? apiErr.message : "Could not send request.";
+      setOrderError(errMsg);
+      showToast.error(errMsg);
     } finally {
       setSubmittingOrder(false);
     }
@@ -399,6 +404,7 @@ function KhanawalProfileContent() {
     if (!detail || !reviewComment.trim()) return;
     if (reviewRating === 0) {
       setReviewError(d.selectRatingPrompt);
+      showToast.error(d.selectRatingPrompt);
       return;
     }
     setSubmittingReview(true);
@@ -426,9 +432,12 @@ function KhanawalProfileContent() {
       setEmojiSentiment("VERY_GOOD");
       setShowReviewForm(Boolean(user));
       setReviewSuccess(d.reviewPostedToast);
+      showToast.success(d.reviewPostedToast);
       await loadDetail();
     } catch (err: unknown) {
-      setReviewError(err instanceof Error ? err.message : "Could not post review.");
+      const errMsg = err instanceof Error ? err.message : "Could not post review.";
+      setReviewError(errMsg);
+      showToast.error(errMsg);
     } finally {
       setSubmittingReview(false);
     }
@@ -1152,8 +1161,15 @@ function KhanawalProfileContent() {
                             <button
                               type="button"
                               onClick={async () => {
-                                await apiFetch(`/api/orders/${o.id}/pay`, { method: "POST" });
-                                await loadMyOrders();
+                                try {
+                                  await apiFetch(`/api/orders/${o.id}/pay`, { method: "POST" });
+                                  showToast.success(`Payment confirmed for order ${o.orderCode}!`);
+                                  await loadMyOrders();
+                                } catch (err: unknown) {
+                                  showToast.error(
+                                    err instanceof Error ? err.message : "Payment confirmation failed."
+                                  );
+                                }
                               }}
                               className="flex-1 py-1 rounded-[8px] bg-[#617947] text-white font-bold text-[11.5px] cursor-pointer"
                             >
@@ -1164,11 +1180,18 @@ function KhanawalProfileContent() {
                             <button
                               type="button"
                               onClick={async () => {
-                                await apiFetch(`/api/orders/${o.id}/cancel`, {
-                                  method: "POST",
-                                  body: JSON.stringify({ reason: "Cancelled by customer" }),
-                                });
-                                await loadMyOrders();
+                                try {
+                                  await apiFetch(`/api/orders/${o.id}/cancel`, {
+                                    method: "POST",
+                                    body: JSON.stringify({ reason: "Cancelled by customer" }),
+                                  });
+                                  showToast.info(`Order ${o.orderCode} cancelled.`);
+                                  await loadMyOrders();
+                                } catch (err: unknown) {
+                                  showToast.error(
+                                    err instanceof Error ? err.message : "Could not cancel order."
+                                  );
+                                }
                               }}
                               className="px-2.5 py-1 rounded-[8px] border border-[#e7b9b2] text-[#b9493f] font-bold text-[11.5px] cursor-pointer bg-white"
                             >
