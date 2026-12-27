@@ -128,7 +128,7 @@ export default function VendorDashboardPage() {
   const [adminShopStatus, setAdminShopStatus] = useState("LIVE");
   const [adminFeeStatus, setAdminFeeStatus] = useState("UNPAID");
   const [adminFeeAmount, setAdminFeeAmount] = useState("200");
-  const [adminPlanCycle, setAdminPlanCycle] = useState("FIRST_6M");
+  const [adminPlanCycle, setAdminPlanCycle] = useState("PLAN_6M");
   const [adminRenewalDate, setAdminRenewalDate] = useState("");
   const [adminRecommendations, setAdminRecommendations] = useState("");
   const [adminTagsText, setAdminTagsText] = useState("");
@@ -222,9 +222,9 @@ export default function VendorDashboardPage() {
     setAdminFeeStatus(shop.feeStatus || "UNPAID");
     setAdminFeeAmount(String(shop.feeAmount ?? 200));
     setAdminPlanCycle(
-      shop.onboardingTier === "SECOND_6M" || shop.planBillingCycle === "SECOND_6M"
-        ? "SECOND_6M"
-        : "FIRST_6M"
+      shop.onboardingTier === "PLAN_1Y" || shop.planBillingCycle === "PLAN_1Y"
+        ? "PLAN_1Y"
+        : "PLAN_6M"
     );
     setAdminRenewalDate(
       shop.renewalDate ? new Date(shop.renewalDate).toISOString().slice(0, 10) : ""
@@ -677,7 +677,7 @@ export default function VendorDashboardPage() {
           body: JSON.stringify({
             promoCode: clean,
             khanawalId: activeKhanawal.id,
-            onboardingTier: "FIRST_6M",
+            onboardingTier: activeKhanawal.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M",
           }),
         }
       );
@@ -692,18 +692,22 @@ export default function VendorDashboardPage() {
     }
   }
 
-  async function handlePayPlatformFee(requestedPlan?: "FIRST_6M" | "SECOND_6M", promoCodeArg?: string) {
+  async function handlePayPlatformFee(
+    requestedPlan?: "PLAN_6M" | "PLAN_1Y" | "FIRST_6M" | "SECOND_6M",
+    promoCodeArg?: string
+  ) {
     if (!activeKhanawal) return;
-    const planChoice =
-      requestedPlan === "FIRST_6M" || requestedPlan === "SECOND_6M"
-        ? requestedPlan
-        : activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
-          Boolean(activeKhanawal.renewalDate) ||
-          activeKhanawal.onboardingTier === "SECOND_6M"
-        ? "SECOND_6M"
-        : "FIRST_6M";
-    const effectivePromo =
-      planChoice === "FIRST_6M" ? (promoCodeArg || appliedSidebarPromo || "").trim() : "";
+    const planChoice: "PLAN_6M" | "PLAN_1Y" =
+      requestedPlan === "PLAN_1Y"
+        ? "PLAN_1Y"
+        : requestedPlan === "PLAN_6M" ||
+          requestedPlan === "FIRST_6M" ||
+          requestedPlan === "SECOND_6M"
+        ? "PLAN_6M"
+        : activeKhanawal.onboardingTier === "PLAN_1Y"
+        ? "PLAN_1Y"
+        : "PLAN_6M";
+    const effectivePromo = (promoCodeArg || appliedSidebarPromo || "").trim();
     setErrorMsg("");
     try {
       const orderRes = await apiFetch<{
@@ -737,14 +741,11 @@ export default function VendorDashboardPage() {
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title:
-            planChoice === "SECOND_6M"
-              ? "Khaanawal Second 6 Months Renewal"
-              : "Khaanawal First 6 Months Plan",
+          title: planChoice === "PLAN_1Y" ? "Khaanawal 1 Year Plan" : "Khaanawal 6 Months Plan",
           description:
-            planChoice === "SECOND_6M"
-              ? `Second 6 Months Renewal (₹${orderRes.amountInr}, reg. ₹1,200)`
-              : `First 6 Months Offer (₹${orderRes.amountInr}, reg. ₹1,200)`,
+            planChoice === "PLAN_1Y"
+              ? `1 Year Plan (₹${orderRes.amountInr})`
+              : `6 Months Plan (₹${orderRes.amountInr})`,
           prefill: {
             name: user?.name || activeKhanawal.name,
             email: user?.email || undefined,
@@ -770,10 +771,10 @@ export default function VendorDashboardPage() {
       setSidebarPromoInput("");
       setToast(
         effectivePromo
-          ? `Promo code ${effectivePromo} applied — First 6 Months plan activated FREE (₹0)!`
-          : planChoice === "SECOND_6M"
-          ? "Second 6 Months renewal (₹1,000) confirmed for 6 months!"
-          : v.toastFeePaid
+          ? `Promo code ${effectivePromo} applied — Plan activated FREE (₹0)!`
+          : planChoice === "PLAN_1Y"
+          ? "1 Year Plan (₹2,000) confirmed for 365 days!"
+          : "6 Months Plan (₹1,000) confirmed for 180 days!"
       );
       await loadDashboard(true);
     } catch (err: unknown) {
@@ -1143,28 +1144,24 @@ export default function VendorDashboardPage() {
                       })}
                     </nav>
 
-                    {/* 6-Month Plan Status & Second 6 Months (₹1,000) Renewal */}
+                    {/* Subscription Plan Status: 6 Months (₹1,000) & 1 Year (₹2,000) */}
                     <div className="p-3 rounded-[14px] bg-[#f8f9f5] border border-[#dce4d0] space-y-2 text-[12px]">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-[#4f6439] uppercase text-[10.5px] tracking-wider">
-                          {activeKhanawal.onboardingTier === "SECOND_6M"
-                            ? "Second 6 Months"
-                            : "First 6 Months"}
+                          {activeKhanawal.onboardingTier === "PLAN_1Y"
+                            ? "1 Year Plan"
+                            : "6 Months Plan"}
                         </span>
                         <span className="font-extrabold text-[#617947]">
-                          {appliedSidebarPromo &&
-                          activeKhanawal.feeStatus !== "PAID_CONFIRMED" &&
-                          activeKhanawal.onboardingTier !== "SECOND_6M"
+                          {appliedSidebarPromo || activeKhanawal.promoCodeUsed
                             ? "₹0 FREE"
-                            : activeKhanawal.promoCodeUsed &&
-                              activeKhanawal.onboardingTier !== "SECOND_6M"
-                            ? "₹0 FREE"
-                            : `₹${activeKhanawal.onboardingTier === "SECOND_6M" ? 1000 : 200}`}
+                            : activeKhanawal.onboardingTier === "PLAN_1Y"
+                            ? "₹2,000"
+                            : "₹1,000"}
                         </span>
                       </div>
                       <div className="text-[11px] text-[#536058]">
-                        Reg. <span className="line-through">₹1,200</span> ·{" "}
-                        {activeKhanawal.feeStatus === "PAID_CONFIRMED" ? "Paid ✓" : "Fee Pending"}
+                        {activeKhanawal.feeStatus === "PAID_CONFIRMED" ? "Paid ✓" : "Plan Fee Pending"}
                         {activeKhanawal.promoCodeUsed
                           ? ` · Promo ${activeKhanawal.promoCodeUsed}`
                           : ""}
@@ -1173,8 +1170,7 @@ export default function VendorDashboardPage() {
                           : ""}
                       </div>
                       {activeKhanawal.feeStatus !== "PAID_CONFIRMED" &&
-                        !activeKhanawal.renewalDate &&
-                        activeKhanawal.onboardingTier !== "SECOND_6M" && (
+                        !activeKhanawal.renewalDate && (
                           <div className="space-y-1.5 pt-0.5">
                             <div className="flex gap-1">
                               <input
@@ -1208,25 +1204,30 @@ export default function VendorDashboardPage() {
                             </div>
                           </div>
                         )}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handlePayPlatformFee(
-                            activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
-                              Boolean(activeKhanawal.renewalDate)
-                              ? "SECOND_6M"
-                              : "FIRST_6M"
-                          ).catch(() => {})
-                        }
-                        className="w-full py-2 px-3 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer transition"
-                      >
-                        {activeKhanawal.feeStatus === "PAID_CONFIRMED" ||
-                        Boolean(activeKhanawal.renewalDate)
-                          ? "Renew 2nd 6 Months · ₹1,000"
-                          : appliedSidebarPromo
-                          ? "Activate 1st 6 Months · FREE (₹0)"
-                          : "Pay 1st 6 Months · ₹200"}
-                      </button>
+                      <div className="grid grid-cols-1 gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handlePayPlatformFee("PLAN_6M").catch(() => {})}
+                          className="w-full py-2 px-3 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] font-bold text-[11.5px] cursor-pointer transition"
+                        >
+                          {appliedSidebarPromo
+                            ? "Activate 6 Months · FREE (₹0)"
+                            : activeKhanawal.feeStatus === "PAID_CONFIRMED"
+                            ? "Renew 6 Months · ₹1,000"
+                            : "Pay 6 Months · ₹1,000"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handlePayPlatformFee("PLAN_1Y").catch(() => {})}
+                          className="w-full py-2 px-3 rounded-[10px] bg-white hover:bg-[#f4f7ef] border border-[#c6d3b6] text-[#202b24] font-bold text-[11.5px] cursor-pointer transition"
+                        >
+                          {appliedSidebarPromo
+                            ? "Activate 1 Year · FREE (₹0)"
+                            : activeKhanawal.feeStatus === "PAID_CONFIRMED"
+                            ? "Renew 1 Year · ₹2,000"
+                            : "Pay 1 Year · ₹2,000"}
+                        </button>
+                      </div>
                     </div>
                     {/* Vendor WhatsApp / SMS Notification Preferences */}
                     {process.env.NEXT_PUBLIC_ENABLE_OTP === "true" && (
@@ -1972,14 +1973,14 @@ export default function VendorDashboardPage() {
                               />
                             </div>
                             <div>
-                              <label className="block font-semibold mb-1">6-Month Plan Stage</label>
+                              <label className="block font-semibold mb-1">Subscription Plan</label>
                               <select
                                 value={adminPlanCycle}
                                 onChange={(e) => setAdminPlanCycle(e.target.value)}
                                 className="w-full p-2 border border-[#c6d3b6] rounded-[9px] bg-white"
                               >
-                                <option value="FIRST_6M">First 6 Months (₹200 / ₹0 Promo)</option>
-                                <option value="SECOND_6M">Second 6 Months Renewal (₹1,000)</option>
+                                <option value="PLAN_6M">6 Months Plan (₹1,000)</option>
+                                <option value="PLAN_1Y">1 Year Plan (₹2,000)</option>
                               </select>
                             </div>
                             <div>

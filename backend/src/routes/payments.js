@@ -42,8 +42,15 @@ router.post('/promo/validate', optionalAuth, async (req, res) => {
       code: promoCode,
       user: req.user || null,
       shop,
-      requestedPlan: onboardingTier || 'FIRST_6M',
+      requestedPlan: onboardingTier || 'PLAN_6M',
     });
+
+    const planLabel =
+      result.plan === 'PLAN_1Y'
+        ? '1 Year Plan'
+        : result.plan === 'REGISTRATION'
+        ? 'Registration Fee'
+        : '6 Months Plan';
 
     res.json({
       valid: true,
@@ -53,7 +60,7 @@ router.post('/promo/validate', optionalAuth, async (req, res) => {
       originalAmountInr: result.originalAmountInr,
       finalAmountInr: 0,
       assignedToLabel: result.promo.assignedToLabel || null,
-      message: `Promo ${result.code} applied — First 6 Months plan is FREE (₹0 instead of ₹${result.originalAmountInr})!`,
+      message: `Promo ${result.code} applied — ${planLabel} is FREE (₹0 instead of ₹${result.originalAmountInr})!`,
     });
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message });
@@ -87,7 +94,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
           code: promoCode,
           user: req.user,
           shop,
-          requestedPlan: onboardingTier || 'FIRST_6M',
+          requestedPlan: onboardingTier || 'PLAN_6M',
         });
         return res.json({
           paymentSkipped: true,
@@ -98,7 +105,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
       const { plan, amountInr } = resolveVendorPlan({
-        requestedPlan: onboardingTier,
+        requestedPlan: onboardingTier || 'PLAN_6M',
         existingShop: shop,
       });
       if (!isRazorpayEnabled()) {
@@ -117,6 +124,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         return res.status(401).json({ error: 'Please log in as vendor first.' });
       }
       const {
+        onboardingTier = 'PLAN_6M',
         licenseNumber = '',
         foodSafetyDocUrl = '',
         panNumber = '',
@@ -142,6 +150,8 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: onboardingTier || 'PLAN_6M' });
+
       if (promoCode && String(promoCode).trim()) {
         const ownedShop = await prisma.orm.public.Khanawal
           .where({ ownerId: req.user.id })
@@ -150,7 +160,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
           code: promoCode,
           user: req.user,
           shop: ownedShop || null,
-          requestedPlan: 'FIRST_6M',
+          requestedPlan: plan,
         });
         return res.json({
           paymentSkipped: true,
@@ -161,7 +171,6 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
-      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
       if (!isRazorpayEnabled()) {
         return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
@@ -202,7 +211,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
         });
       }
 
-      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
+      const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'REGISTRATION' });
       if (!isRazorpayEnabled()) {
         return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
       }
@@ -214,7 +223,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       return res.json({ ...order, plan });
     }
 
-    // Default: SIGNUP flow (LoginModal Vendor Signup)
+    // Default: SIGNUP flow (Place 1 - Vendor Registration Fee ₹200)
     const {
       name,
       phone,
@@ -224,6 +233,7 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       area,
       isNotHotelConfirmed,
       termsAccepted,
+      promoCode = '',
     } = req.body || {};
 
     const cleanPhone = normalizePhone(phone);
@@ -252,20 +262,34 @@ router.post('/razorpay/vendor-order', optionalAuth, async (req, res) => {
       });
     }
 
-    const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
+    if (promoCode && String(promoCode).trim()) {
+      const promoResult = await validatePromoForShop({
+        code: promoCode,
+        requestedPlan: 'REGISTRATION',
+      });
+      return res.json({
+        paymentSkipped: true,
+        freeViaPromo: true,
+        promoCode: promoResult.code,
+        amountInr: 0,
+        plan: 'REGISTRATION',
+      });
+    }
+
+    const { plan, amountInr } = resolveVendorPlan({ requestedPlan: 'REGISTRATION' });
     if (!isRazorpayEnabled()) {
       return res.json({ paymentSkipped: true, testingMode: true, amountInr, plan });
     }
     const order = await createRazorpayOrder({
       amountInr,
-      receipt: `vendor_${Date.now()}`,
+      receipt: `reg_${Date.now()}`,
       notes: {
         flow: 'VENDOR_SIGNUP',
         businessName: String(businessName).slice(0, 60),
         onboardingTier: plan,
       },
     });
-    res.json(order);
+    res.json({ ...order, plan });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }

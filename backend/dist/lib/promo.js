@@ -46,9 +46,9 @@ function formatPromoForAdmin(promo) {
 }
 
 /**
- * Validate whether an admin-issued promo code makes the First 6 Months vendor plan free (₹0).
+ * Validate whether an admin-issued promo code makes a vendor plan or registration free (₹0).
  */
-async function validatePromoForShop({ code, user = null, shop = null, requestedPlan = 'FIRST_6M' }) {
+async function validatePromoForShop({ code, user = null, shop = null, requestedPlan = 'PLAN_6M' }) {
   const cleanCode = normalizePromoCode(code);
   if (!cleanCode || cleanCode.length < 4) {
     const err = new Error('Please enter a valid promo code.');
@@ -91,13 +91,6 @@ async function validatePromoForShop({ code, user = null, shop = null, requestedP
     requestedPlan,
     existingShop: shop || undefined,
   });
-  if (requestedPlan === 'SECOND_6M' || planCheck.plan !== 'FIRST_6M') {
-    const err = new Error(
-      'Promo codes apply only to the First 6 Months plan, not Second 6 Months renewals.'
-    );
-    err.status = 400;
-    throw err;
-  }
 
   if (promo.assignedPhone) {
     const expectedPhone = canonicalizePhone(decryptField(promo.assignedPhone));
@@ -113,9 +106,9 @@ async function validatePromoForShop({ code, user = null, shop = null, requestedP
   return {
     promo,
     code: cleanCode,
-    plan: 'FIRST_6M',
-    standardAmountInr: STANDARD_6M_FEE,
-    originalAmountInr: TIER_FEE.FIRST_6M,
+    plan: planCheck.plan,
+    standardAmountInr: planCheck.standardAmountInr,
+    originalAmountInr: planCheck.amountInr,
     finalAmountInr: 0,
   };
 }
@@ -123,7 +116,7 @@ async function validatePromoForShop({ code, user = null, shop = null, requestedP
 /**
  * Validate and atomically consume a promo code for a vendor shop.
  */
-async function redeemPromoForShop({ code, user = null, shop = null, requestedPlan = 'FIRST_6M' }) {
+async function redeemPromoForShop({ code, user = null, shop = null, requestedPlan = 'PLAN_6M' }) {
   const validation = await validatePromoForShop({ code, user, shop, requestedPlan });
   const { promo } = validation;
 

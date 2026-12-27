@@ -151,7 +151,7 @@ router.post('/enroll', optionalAuth, async (req, res) => {
 
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : 'Pure Veg';
-    const { plan, amountInr: feeAmount } = resolveVendorPlan({ requestedPlan: 'FIRST_6M' });
+    const { plan, amountInr: feeAmount } = resolveVendorPlan({ requestedPlan: 'REGISTRATION' });
 
     let verifiedPayment = null;
     if (isRazorpayEnabled()) {
@@ -335,6 +335,7 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
     if (check.error) return res.status(check.errorStatus).json({ error: check.error });
 
     const {
+      onboardingTier = 'PLAN_6M',
       licenseNumber = '',
       foodSafetyDocName = '',
       foodSafetyDocUrl = '',
@@ -375,8 +376,8 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
       razorpay_signature,
     } = req.body || {};
 
-    const { plan: cleanTier, amountInr: feeAmount } = resolveVendorPlan({
-      requestedPlan: 'FIRST_6M',
+    const { plan: cleanTier, amountInr: feeAmount, days: planDays } = resolveVendorPlan({
+      requestedPlan: onboardingTier || 'PLAN_6M',
     });
 
     if (!foodSafetyDocUrl && (!licenseNumber || String(licenseNumber).trim().length < 4)) {
@@ -402,7 +403,7 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
         code: promoCode,
         user: req.user,
         shop: check.shop,
-        requestedPlan: 'FIRST_6M',
+        requestedPlan: cleanTier,
       });
     } else if (isRazorpayEnabled()) {
       verifiedPayment = await verifyRazorpayPayment({
@@ -438,7 +439,8 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
       ? `Payment Ref: ${String(paymentReference).trim()}`
       : 'Payment submitted (awaiting Admin confirmation)';
 
-    const modeTag = `[FIRST_6M_SUBMITTED] First 6 Months Registration (₹200 First-Time Offer, reg. ₹1,200) · ${paymentNote}${
+    const planTitle = cleanTier === 'PLAN_1Y' ? '1 Year Plan (₹2,000)' : '6 Months Plan (₹1,000)';
+    const modeTag = `[${cleanTier}_SUBMITTED] ${planTitle} · ${paymentNote}${
       teamNotes ? ` · Note: ${String(teamNotes).trim()}` : ''
     }`;
 
@@ -454,6 +456,9 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
         planBillingCycle: cleanTier,
         feeAmount: redeemedPromo ? 0 : verifiedPayment ? verifiedPayment.amountInr : feeAmount,
         feeStatus: redeemedPromo || verifiedPayment ? 'PAID_CONFIRMED' : 'UNPAID',
+        ...(redeemedPromo || verifiedPayment
+          ? { renewalDate: new Date(Date.now() + planDays * 24 * 60 * 60 * 1000) }
+          : {}),
         ...(redeemedPromo ? { promoCodeUsed: redeemedPromo.code } : {}),
         status: 'PENDING_REVIEW',
         licenseNumber: rawLicense ? encryptField(rawLicense) : check.shop.licenseNumber || null,

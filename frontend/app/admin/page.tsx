@@ -371,7 +371,7 @@ export default function AdminDashboardPage() {
       body: JSON.stringify({
         decision,
         confirmFeeAndGoLive,
-        planBillingCycle: cycles[id] || "FIRST_6M",
+        planBillingCycle: cycles[id] || "PLAN_6M",
         rejectionReason: decision === "REJECT" ? reason : "",
         recommendations:
           decision === "APPROVE"
@@ -393,17 +393,16 @@ export default function AdminDashboardPage() {
 
   async function confirmFee(id: string) {
     const shop = data?.khanawals.find((k) => k.id === id);
-    const defaultPlan =
-      shop && (shop.feeStatus === "PAID_CONFIRMED" || shop.renewalDate || shop.onboardingTier === "SECOND_6M")
-        ? "SECOND_6M"
-        : "FIRST_6M";
+    const defaultPlan = shop?.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M";
     const planBillingCycle = cycles[id] || defaultPlan;
     await apiFetch(`/api/admin/khanawals/${id}/confirm-fee`, {
       method: "POST",
       body: JSON.stringify({ planBillingCycle }),
     });
     setToast(
-      `6-month plan confirmed (${planBillingCycle === "SECOND_6M" ? "Second 6 Months · ₹1,000" : "First 6 Months · ₹200"}) — Khaanawal is now LIVE!`
+      `Subscription plan confirmed (${
+        planBillingCycle === "PLAN_1Y" ? "1 Year · ₹2,000" : "6 Months · ₹1,000"
+      }) — Khaanawal is now LIVE!`
     );
     await loadOverview();
   }
@@ -1660,14 +1659,14 @@ export default function AdminDashboardPage() {
                               </span>
                               <span
                                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                                  k.onboardingTier === "SECOND_6M"
+                                  k.onboardingTier === "PLAN_1Y"
                                     ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
                                     : "bg-white border-[#e7e9e2] text-[#536058]"
                                 }`}
                               >
-                                {k.onboardingTier === "SECOND_6M"
-                                  ? "🔄 2nd 6 Months (₹1,000)"
-                                  : "📅 1st 6 Months (₹200)"}
+                                {k.onboardingTier === "PLAN_1Y"
+                                  ? "🗓️ 1 Year (₹2,000)"
+                                  : "📅 6 Months (₹1,000)"}
                               </span>
                             </div>
                             <div className="text-[12.5px] text-[#738078] mt-0.5">
@@ -1715,7 +1714,6 @@ export default function AdminDashboardPage() {
                         <div className="p-3 rounded-[13px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
                             <span className="font-bold text-[#202b24]">💳 Fee: ₹{k.feeAmount}</span>
-                            <span className="text-[11px] line-through text-[#738078]">₹1,200</span>
                             {k.promoCodeUsed && (
                               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439]">
                                 🎟️ Promo: {k.promoCodeUsed} (Free ₹0)
@@ -1733,9 +1731,9 @@ export default function AdminDashboardPage() {
                             <span className="text-[#536058]">
                               · Plan:{" "}
                               <b>
-                                {k.planBillingCycle === "SECOND_6M"
-                                  ? "2nd 6 Months (₹1,000)"
-                                  : "1st 6 Months (₹200)"}
+                                {k.planBillingCycle === "PLAN_1Y"
+                                  ? "1 Year (₹2,000)"
+                                  : "6 Months (₹1,000)"}
                               </b>
                               {k.renewalDate &&
                                 ` · Valid till ${new Date(k.renewalDate).toLocaleDateString()}`}
@@ -1746,14 +1744,14 @@ export default function AdminDashboardPage() {
                             {k.status === "PENDING_REVIEW" ? (
                               <>
                                 <select
-                                  value={cycles[k.id] || "FIRST_6M"}
+                                  value={cycles[k.id] || (k.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M")}
                                   onChange={(e) =>
                                     setCycles((p) => ({ ...p, [k.id]: e.target.value }))
                                   }
                                   className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
                                 >
-                                  <option value="FIRST_6M">1st 6 Months (₹200)</option>
-                                  <option value="SECOND_6M">2nd 6 Months (₹1,000)</option>
+                                  <option value="PLAN_6M">6 Months (₹1,000)</option>
+                                  <option value="PLAN_1Y">1 Year (₹2,000)</option>
                                 </select>
                                 <button
                                   type="button"
@@ -1774,14 +1772,14 @@ export default function AdminDashboardPage() {
                               k.status !== "NOT_APPROVED" ? (
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <select
-                                  value={cycles[k.id] || "FIRST_6M"}
+                                  value={cycles[k.id] || (k.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M")}
                                   onChange={(e) =>
                                     setCycles((p) => ({ ...p, [k.id]: e.target.value }))
                                   }
                                   className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
                                 >
-                                  <option value="FIRST_6M">1st 6 Months (₹200)</option>
-                                  <option value="SECOND_6M">2nd 6 Months (₹1,000)</option>
+                                  <option value="PLAN_6M">6 Months (₹1,000)</option>
+                                  <option value="PLAN_1Y">1 Year (₹2,000)</option>
                                 </select>
                                 <button
                                   type="button"
@@ -1834,13 +1832,10 @@ export default function AdminDashboardPage() {
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                               <div>
                                 <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  6-Month Plan Fee
+                                  Subscription Fee
                                 </div>
                                 <div className="font-bold text-[#202b24] mt-0.5">
-                                  ₹{k.feeAmount}{" "}
-                                  <span className="text-[11px] font-normal line-through text-[#738078]">
-                                    ₹1,200
-                                  </span>
+                                  ₹{k.feeAmount}
                                 </div>
                               </div>
                               <div>
@@ -1851,12 +1846,12 @@ export default function AdminDashboardPage() {
                               </div>
                               <div>
                                 <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Term Stage
+                                  Selected Plan
                                 </div>
                                 <div className="font-bold text-[#202b24] mt-0.5">
-                                  {k.onboardingTier === "SECOND_6M"
-                                    ? "Second 6 Months"
-                                    : "First 6 Months"}
+                                  {k.onboardingTier === "PLAN_1Y"
+                                    ? "1 Year Plan (₹2,000)"
+                                    : "6 Months Plan (₹1,000)"}
                                 </div>
                               </div>
                               <div>
@@ -2246,10 +2241,10 @@ export default function AdminDashboardPage() {
                   <div className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-4">
                     <div>
                       <h2 className="font-playfair font-bold text-[24px] m-0">
-                        Promo Codes · Free First 6 Months Plan
+                        Promo Codes · Free Plan Activation
                       </h2>
                       <p className="text-[13px] text-[#536058] mt-1 mb-0">
-                        Generate exclusive promo codes for selected Khaanawal owners. Applying a valid code makes their First 6 Months registration fee <b>FREE (₹0 instead of ₹200)</b> — single-use by default or locked to a specific phone number so only the person you share it with can redeem it.
+                        Generate exclusive promo codes for selected Khaanawal owners. Applying a valid code makes their subscription plan (<b>6 Months ₹1,000</b> or <b>1 Year ₹2,000</b>) <b>FREE (₹0)</b> — single-use by default or locked to a specific phone number so only the person you share it with can redeem it.
                       </p>
                     </div>
 

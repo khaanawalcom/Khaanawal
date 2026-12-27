@@ -136,7 +136,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "List Your Khaanawal · Homely Kitchens",
     partnerTitle: "Bring your home kitchen to nearby daily diners",
     partnerSub:
-      "First 6 months only ₹200 (first-time offer, regular ₹1,200) and ₹1,000 for the second 6 months after food safety verification.",
+      "Register for ₹200, then choose 6 Months (₹1,000) or 1 Year (₹2,000) plan after food safety verification.",
     partnerTag: "Local Kitchen Partner",
     selectMealType: "Select type of meal",
     heroSlide1L1: "Say goodbye to fast food",
@@ -191,7 +191,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "तुमची खानावळ जोडा · घरगुती स्वयंपाकघरे",
     partnerTitle: "तुमच्या घरगुती स्वयंपाकघराला जवळच्या ग्राहकांपर्यंत पोहोचवा",
     partnerSub:
-      "अन्न सुरक्षा पडताळणीनंतर पहिल्यांदा नोंदणीवर पहिले ६ महिने फक्त ₹200 (नियमित ₹1,200) आणि दुसरे ६ महिने ₹1,000.",
+      "₹200 नोंदणी शुल्कासह खाते तयार करा आणि अन्न सुरक्षा पडताळणीनंतर ६ महिने (₹1,000) किंवा १ वर्ष (₹2,000) प्लॅन निवडा.",
     partnerTag: "स्थानिक खानावळ भागीदार",
     selectMealType: "जेवणाचा प्रकार निवडा",
     heroSlide1L1: "फास्ट फूडला म्हणा बाय-बाय",
@@ -246,7 +246,7 @@ export const TRANSLATIONS: Record<
     partnerBadge: "अपनी खानावळ जोड़ें · घरेलू रसोई",
     partnerTitle: "अपनी घरेलू रसोई को आस-पास के रोज़ाना खाने वालों तक पहुँचाएं",
     partnerSub:
-      "फूड सेफ्टी वेरिफिकेशन के बाद पहली बार पंजीकरण पर पहले 6 महीने सिर्फ ₹200 (नियमित ₹1,200) और दूसरे 6 महीने ₹1,000।",
+      "₹200 पंजीकरण शुल्क के साथ जुड़ें और फूड सेफ्टी वेरिफिकेशन के बाद 6 महीने (₹1,000) या 1 साल (₹2,000) का प्लान चुनें।",
     partnerTag: "स्थानीय रसोई भागीदार",
     selectMealType: "भोजन का प्रकार चुनें",
     heroSlide1L1: "फास्ट फूड को कहें अलविदा",

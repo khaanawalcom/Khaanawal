@@ -7,6 +7,7 @@ const { buildSlideTranslations } = require('../lib/translate');
 
 const {
   SIX_MONTH_DAYS,
+  ONE_YEAR_DAYS,
   TIER_FEE,
   resolveVendorPlan,
 } = require('../lib/razorpay');
@@ -117,7 +118,7 @@ router.post('/applications/:id/review', async (req, res) => {
       rejectionReason = '',
       recommendations = '',
       confirmFeeAndGoLive = false,
-      planBillingCycle = 'FIRST_6M',
+      planBillingCycle = 'PLAN_6M',
     } = req.body; // APPROVE | REJECT
     if (!['APPROVE', 'REJECT'].includes(decision)) {
       return res.status(400).json({ error: 'Decision must be APPROVE or REJECT.' });
@@ -128,12 +129,10 @@ router.post('/applications/:id/review', async (req, res) => {
       return res.status(404).json({ error: 'Application not found.' });
     }
 
-    const normalizedCycle =
-      planBillingCycle === 'SECOND_6M'
-        ? 'SECOND_6M'
-        : existing.planBillingCycle === 'SECOND_6M'
-        ? 'SECOND_6M'
-        : 'FIRST_6M';
+    const { plan: normalizedCycle, amountInr: cycleFee, days: cycleDays } = resolveVendorPlan({
+      requestedPlan: planBillingCycle,
+      existingShop: existing,
+    });
     const markPaid = Boolean(confirmFeeAndGoLive) || existing.feeStatus === 'PAID_CONFIRMED';
     const nextStatus =
       decision === 'APPROVE'
@@ -151,13 +150,13 @@ router.post('/applications/:id/review', async (req, res) => {
             feeStatus: 'PAID_CONFIRMED',
             onboardingTier: normalizedCycle,
             planBillingCycle: normalizedCycle,
-            feeAmount: existing.promoCodeUsed && normalizedCycle === 'FIRST_6M' ? 0 : TIER_FEE[normalizedCycle],
+            feeAmount: existing.promoCodeUsed ? 0 : cycleFee,
           }
         : {}),
     };
     if (decision === 'APPROVE' && markPaid && !existing.renewalDate) {
       updateData.planBillingCycle = existing.planBillingCycle || normalizedCycle;
-      updateData.renewalDate = new Date(Date.now() + SIX_MONTH_DAYS * 24 * 60 * 60 * 1000);
+      updateData.renewalDate = new Date(Date.now() + cycleDays * 24 * 60 * 60 * 1000);
     }
 
     const updated = await prisma.orm.public.Khanawal
@@ -186,17 +185,10 @@ router.post('/khanawals/:id/confirm-fee', async (req, res) => {
       return res.status(404).json({ error: 'Khanaval not found.' });
     }
     const { planBillingCycle } = req.body || {};
-    const { plan, amountInr, days } = resolveVendorPlan({
+    const { plan: finalPlan, amountInr: finalFee, days } = resolveVendorPlan({
       requestedPlan: planBillingCycle,
       existingShop: existing,
     });
-    const finalPlan =
-      planBillingCycle === 'FIRST_6M'
-        ? 'FIRST_6M'
-        : planBillingCycle === 'SECOND_6M'
-        ? 'SECOND_6M'
-        : plan;
-    const finalFee = TIER_FEE[finalPlan] ?? amountInr;
     const baseMs =
       existing.renewalDate && new Date(existing.renewalDate).getTime() > Date.now()
         ? new Date(existing.renewalDate).getTime()
@@ -210,7 +202,7 @@ router.post('/khanawals/:id/confirm-fee', async (req, res) => {
         status: 'LIVE',
         onboardingTier: finalPlan,
         planBillingCycle: finalPlan,
-        feeAmount: finalFee,
+        feeAmount: existing.promoCodeUsed ? 0 : finalFee,
         renewalDate,
       });
 

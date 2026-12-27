@@ -1,10 +1,16 @@
 const crypto = require('node:crypto');
 
-const STANDARD_6M_FEE = 1200;
+const REGISTRATION_FEE = 200;
+const STANDARD_6M_FEE = 1000;
 const SIX_MONTH_DAYS = 180;
+const ONE_YEAR_DAYS = 365;
 
 const TIER_FEE = {
-  FIRST_6M: 200,
+  REGISTRATION: 200,
+  PLAN_6M: 1000,
+  PLAN_1Y: 2000,
+  // Legacy aliases retained for existing records compatibility
+  FIRST_6M: 1000,
   SECOND_6M: 1000,
 };
 
@@ -13,25 +19,40 @@ const PLAN_ADDON_FEE = {
 };
 
 /**
- * Resolve vendor 6-month plan & INR fee.
- * First-time registration (First 6 Months): ₹200 instead of ₹1,200.
- * Renewal (Second 6 Months): ₹1,000 instead of ₹1,200.
+ * Resolve vendor registration fee or subscription plan & INR fee.
+ * - Registration (Place 1 - Sign Up): ₹200
+ * - 6 Months Plan (Place 2): ₹1,000 (180 days)
+ * - 1 Year Plan (Place 2): ₹2,000 (365 days)
  */
 function resolveVendorPlan({ requestedPlan, existingShop } = {}) {
-  const alreadyCompletedFirstCycle = Boolean(
+  const reqNorm = String(requestedPlan || '').trim().toUpperCase();
+  if (reqNorm === 'REGISTRATION') {
+    return {
+      plan: 'REGISTRATION',
+      amountInr: REGISTRATION_FEE,
+      standardAmountInr: REGISTRATION_FEE,
+      days: 0,
+    };
+  }
+
+  const existingIs1Y =
     existingShop &&
-      (existingShop.feeStatus === 'PAID_CONFIRMED' ||
-        existingShop.renewalDate ||
-        existingShop.onboardingTier === 'SECOND_6M' ||
-        existingShop.planBillingCycle === 'SECOND_6M')
-  );
+    (existingShop.onboardingTier === 'PLAN_1Y' || existingShop.planBillingCycle === 'PLAN_1Y');
+
   const plan =
-    alreadyCompletedFirstCycle || requestedPlan === 'SECOND_6M' ? 'SECOND_6M' : 'FIRST_6M';
+    reqNorm === 'PLAN_1Y' || reqNorm === '1_YEAR' || reqNorm === 'YEARLY'
+      ? 'PLAN_1Y'
+      : reqNorm === 'PLAN_6M' || reqNorm === 'SECOND_6M' || reqNorm === 'FIRST_6M'
+      ? 'PLAN_6M'
+      : existingIs1Y
+      ? 'PLAN_1Y'
+      : 'PLAN_6M';
+
   return {
     plan,
     amountInr: TIER_FEE[plan],
-    standardAmountInr: STANDARD_6M_FEE,
-    days: SIX_MONTH_DAYS,
+    standardAmountInr: TIER_FEE[plan],
+    days: plan === 'PLAN_1Y' ? ONE_YEAR_DAYS : SIX_MONTH_DAYS,
   };
 }
 
@@ -187,8 +208,10 @@ async function verifyRazorpayPayment({
 }
 
 module.exports = {
+  REGISTRATION_FEE,
   STANDARD_6M_FEE,
   SIX_MONTH_DAYS,
+  ONE_YEAR_DAYS,
   TIER_FEE,
   PLAN_ADDON_FEE,
   resolveVendorPlan,

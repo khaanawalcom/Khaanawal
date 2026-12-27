@@ -28,7 +28,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
   const [description, setDescription] = useState("");
   const [dishName, setDishName] = useState("Daily Homely Thali");
   const [dishPrice, setDishPrice] = useState("140");
-  const onboardingTier = "FIRST_6M" as const;
+  const onboardingTier = "PLAN_6M" as const;
   const marketingPlan = "NONE" as const;
   const [isNotHotelConfirmed, setIsNotHotelConfirmed] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -109,8 +109,8 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khaanawal 6-Month Registration",
-          description: `First 6 Months Offer Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
+          title: "Khaanawal Vendor Registration",
+          description: `One-time Registration Fee (₹${orderRes.amountInr ?? 200})`,
           prefill: {
             name: name.trim(),
             contact: phone.trim(),
@@ -345,33 +345,35 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               />
             </div>
 
-            {/* Khaanawal 6-Month Pricing Plan */}
+            {/* Khaanawal Registration & Plans */}
             <div className="bg-[#f8f8f1] border border-[#e7e9e2] rounded-[14px] p-3.5 space-y-2.5">
-              <div className="text-[13px] font-semibold">Khaanawal 6-Month Listing Fee</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[13px] font-semibold">Registration Fee + Subscription Plans</div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439] text-[11px] font-bold">
+                  Reg. Fee: ₹200
+                </span>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="p-3 rounded-[10px] border-2 border-[#617947] bg-[#edf1e6] text-left">
+                <div className="p-3 rounded-[10px] border border-[#c6d3b6] bg-[#edf1e6] text-left">
                   <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#617947]">
-                    First-Time Offer · Active Now
+                    6 Months Plan
                   </div>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="font-extrabold text-[18px] text-[#202b24]">₹200</span>
-                    <span className="text-[12px] line-through text-[#738078]">₹1,200</span>
-                    <span className="text-[11px] font-bold text-[#617947]">Save ₹1,000</span>
+                    <span className="font-extrabold text-[18px] text-[#202b24]">₹1,000</span>
                   </div>
                   <div className="text-[12px] text-[#536058] mt-0.5">
-                    First 6 months registration &amp; full dashboard access
+                    6 months full listing &amp; dashboard access (choose after registration)
                   </div>
                 </div>
                 <div className="p-3 rounded-[10px] border border-[#e7e9e2] bg-white text-left">
                   <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#738078]">
-                    Second 6 Months Renewal
+                    1 Year Plan
                   </div>
                   <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="font-extrabold text-[18px] text-[#202b24]">₹1,000</span>
-                    <span className="text-[12px] line-through text-[#738078]">₹1,200</span>
+                    <span className="font-extrabold text-[18px] text-[#202b24]">₹2,000</span>
                   </div>
                   <div className="text-[12px] text-[#536058] mt-0.5">
-                    Renewal fee for your second 6-month cycle (months 7–12)
+                    12 months full listing &amp; dashboard access (choose after registration)
                   </div>
                 </div>
               </div>
@@ -407,7 +409,7 @@ export default function VendorEnrollModal({ open, onClose, onEnrolled }: VendorE
               disabled={submitting}
               className="bg-[#617947] text-white rounded-[11px] px-[17px] py-3 font-bold w-full cursor-pointer disabled:opacity-60"
             >
-              {submitting ? "Submitting..." : "Submit"}
+              {submitting ? "Processing ₹200 Registration..." : "Pay ₹200 Registration & Submit →"}
             </button>
           </form>
         )}

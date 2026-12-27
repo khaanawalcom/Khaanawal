@@ -27,7 +27,10 @@ interface VendorOnboardingGateProps {
   shop: Khanawal;
   lang: LangCode;
   onSubmitted: () => Promise<void>;
-  onPayFeeApproved?: (requestedPlan?: "FIRST_6M" | "SECOND_6M", promoCode?: string) => Promise<void>;
+  onPayFeeApproved?: (
+    requestedPlan?: "PLAN_6M" | "PLAN_1Y" | "FIRST_6M" | "SECOND_6M",
+    promoCode?: string
+  ) => Promise<void>;
 }
 
 const PROMO_COPY: Record<
@@ -46,34 +49,34 @@ const PROMO_COPY: Record<
 > = {
   en: {
     title: "Have an Admin Promo Code?",
-    subtitle: "If Admin shared a special promo code with you, apply it here to get the First 6 Months plan FREE (₹0 instead of ₹200).",
+    subtitle: "If Admin shared a special promo code with you, apply it here to get your selected subscription plan FREE (₹0).",
     placeholder: "Enter promo code (e.g. KHW-XXXX-XXXX)",
     applyBtn: "Apply Code",
     applyingBtn: "Checking...",
     removeBtn: "Remove",
-    appliedMsg: (code) => `Promo ${code} applied — First 6 Months Plan is FREE (₹0)!`,
+    appliedMsg: (code) => `Promo ${code} applied — Subscription plan is FREE (₹0)!`,
     freeSubmitBtn: "Apply Promo & Submit Free (₹0) for Verification →",
     freeUnlockBtn: "Apply Promo & Unlock Dashboard Free (₹0) →",
   },
   mr: {
     title: "अ‍ॅडमिन प्रोमो कोड आहे का?",
-    subtitle: "अ‍ॅडमिनने दिलेला विशेष प्रोमो कोड येथे टाकल्यास पहिले ६ महिने प्लॅन पूर्णपणे मोफत (₹0, ₹200 ऐवजी) मिळेल.",
+    subtitle: "अ‍ॅडमिनने दिलेला विशेष प्रोमो कोड येथे टाकल्यास तुमचा निवडलेला प्लॅन मोफत (₹0) मिळेल.",
     placeholder: "प्रोमो कोड टाका (उदा. KHW-XXXX-XXXX)",
     applyBtn: "कोड लावा",
     applyingBtn: "तपासत आहे...",
     removeBtn: "काढा",
-    appliedMsg: (code) => `प्रोमो ${code} लागू — पहिले ६ महिने प्लॅन मोफत (₹0)!`,
+    appliedMsg: (code) => `प्रोमो ${code} लागू — प्लॅन मोफत (₹0)!`,
     freeSubmitBtn: "प्रोमो लागू करा व मोफत (₹0) पडताळणीसाठी सबमिट करा →",
     freeUnlockBtn: "प्रोमो लागू करा व डॅशबोर्ड मोफत (₹0) उघडा →",
   },
   hi: {
     title: "क्या आपके पास एडमिन प्रोमो कोड है?",
-    subtitle: "यदि एडमिन ने आपको विशेष प्रोमो कोड दिया है, तो यहाँ लागू करें और पहले 6 महीने का प्लान मुफ़्त (₹200 के बजाय ₹0) पाएं।",
+    subtitle: "यदि एडमिन ने आपको विशेष प्रोमो कोड दिया है, तो यहाँ लागू करें और अपना चुना हुआ प्लान मुफ़्त (₹0) पाएं।",
     placeholder: "प्रोमो कोड दर्ज करें (जैसे KHW-XXXX-XXXX)",
     applyBtn: "कोड लागू करें",
     applyingBtn: "जाँच हो रही है...",
     removeBtn: "हटाएं",
-    appliedMsg: (code) => `प्रोमो ${code} लागू — पहले 6 महीने का प्लान मुफ़्त (₹0)!`,
+    appliedMsg: (code) => `प्रोमो ${code} लागू — प्लान मुफ़्त (₹0)!`,
     freeSubmitBtn: "प्रोमो लागू करें और मुफ़्त (₹0) सत्यापन के लिए सबमिट करें →",
     freeUnlockBtn: "प्रोमो लागू करें और डैशबोर्ड मुफ़्त (₹0) खोलें →",
   },
@@ -165,29 +168,29 @@ const ONBOARD_I18N: Record<
   }
 > = {
   en: {
-    stepEyebrow: "Vendor Registration & Setup",
-    chooseModeTitle: "Complete Your Khaanawal Setup",
-    chooseModeSub: "Regular 6-month fee is ₹1,200 — first-time registration is only ₹200 for the first 6 months (and ₹1,000 for the second 6 months).",
-    firstPlanBadge: "First-Time Registration Offer",
-    firstPlanTitle: "First 6 Months",
-    firstPlanPrice: "₹200",
-    standardPrice: "₹1,200",
-    firstPlanOfferNote: "Save ₹1,000 on 1st registration",
+    stepEyebrow: "Vendor Registration & Plan Setup",
+    chooseModeTitle: "Choose Your Plan & Complete Setup",
+    chooseModeSub: "Your ₹200 registration is complete. Select 6 Months (₹1,000) or 1 Year (₹2,000) plan and complete your kitchen KYC.",
+    firstPlanBadge: "6 Months Plan",
+    firstPlanTitle: "6 Months",
+    firstPlanPrice: "₹1,000",
+    standardPrice: "180 Days",
+    firstPlanOfferNote: "180 days full listing & order access",
     firstPlanDesc: "Full Khaanawal listing, dashboard & order management for 6 months.",
     firstPlanBullets: [
       "Upload FSSAI, PAN & Aadhaar documents",
       "Add kitchen photos, shifts, map pin & menu",
-      "Dashboard opens after Admin approval",
+      "Live after Admin approval",
     ],
-    secondPlanBadge: "Renewal (Months 7–12)",
-    secondPlanTitle: "Second 6 Months",
-    secondPlanPrice: "₹1,000",
-    secondPlanDesc: "Discounted renewal for your second 6-month cycle instead of ₹1,200.",
+    secondPlanBadge: "1 Year Plan · Best Value",
+    secondPlanTitle: "1 Year",
+    secondPlanPrice: "₹2,000",
+    secondPlanDesc: "Full year Khaanawal listing, dashboard & order management (365 days).",
     secondPlanBullets: [
-      "Payable only after your first 6 months",
-      "Saves ₹200 off standard ₹1,200 fee",
+      "365 days uninterrupted listing & orders",
+      "No mid-year renewal needed",
     ],
-    selectedLabel: "Active Plan",
+    selectedLabel: "Selected",
     step2ShopProfile: "2. Kitchen Profile, Contact & Serving Shifts",
     step3MediaGallery: "3. Shop Cover Photo (Required *) & Kitchen Gallery",
     step4MapCoords: "4. Discovery Map Pin, Google Maps & Travel Info",
@@ -241,7 +244,7 @@ const ONBOARD_I18N: Record<
     waitingEyebrow: "Verification & Setup Status",
     waitingTitle: "Application Under Admin Review",
     waitingDesc:
-      "Your First 6 Months registration (₹200 offer, reg. ₹1,200), KYC documents, and full shop details are submitted. Once Admin verifies and approves your shop, your full Vendor Dashboard opens (second 6 months renewal is ₹1,000).",
+      "Your subscription plan, KYC documents, and full shop details are submitted. Once Admin verifies and approves your shop, your full Vendor Dashboard opens.",
     planLabel: "Selected Plan",
     paymentStatusLabel: "Fee & Payment",
     kycChecklistLabel: "Submitted KYC Documents",
@@ -250,35 +253,35 @@ const ONBOARD_I18N: Record<
     aadhaarDocWord: "Aadhaar Card",
     refreshBtn: "↻ Check Approval Status",
     editResubmitBtn: "Edit / Update Submission",
-    approvedFeeTitle: "Application Approved — Unlock Your Dashboard",
+    approvedFeeTitle: "Application Approved — Activate Your Plan",
     approvedFeeDesc:
-      "Admin approved your verification! Confirm your First 6 Months fee (₹200, regular ₹1,200) to unlock full Vendor Dashboard access and go LIVE.",
-    payAndUnlockBtn: "Confirm ₹200 & Open Full Dashboard →",
+      "Admin approved your verification! Choose 6 Months (₹1,000) or 1 Year (₹2,000) to unlock full Vendor Dashboard access and go LIVE.",
+    payAndUnlockBtn: "Pay Plan Fee & Go Live →",
   },
   mr: {
-    stepEyebrow: "विक्रेता नोंदणी व सेटअप",
-    chooseModeTitle: "तुमच्या खानावळीचा सेटअप पूर्ण करा",
-    chooseModeSub: "नियमित ६ महिन्यांचे शुल्क ₹1,200 आहे — पहिल्यांदा नोंदणीसाठी पहिले ६ महिने फक्त ₹200 (आणि दुसरे ६ महिने नूतनीकरण ₹1,000).",
-    firstPlanBadge: "पहिली नोंदणी विशेष सवलत",
-    firstPlanTitle: "पहिले ६ महिने",
-    firstPlanPrice: "₹200",
-    standardPrice: "₹1,200",
-    firstPlanOfferNote: "पहिल्या नोंदणीवर ₹1,000 बचत",
+    stepEyebrow: "विक्रेता नोंदणी व प्लॅन सेटअप",
+    chooseModeTitle: "तुमचा प्लॅन निवडा व सेटअप पूर्ण करा",
+    chooseModeSub: "तुमची ₹200 नोंदणी पूर्ण झाली आहे. आता ६ महिने (₹1,000) किंवा १ वर्ष (₹2,000) प्लॅन निवडा आणि KYC भरा.",
+    firstPlanBadge: "६ महिने प्लॅन",
+    firstPlanTitle: "६ महिने",
+    firstPlanPrice: "₹1,000",
+    standardPrice: "१८० दिवस",
+    firstPlanOfferNote: "१८० दिवस संपूर्ण खानावळ लिस्टिंग व ऑर्डर सुविधा",
     firstPlanDesc: "६ महिन्यांसाठी संपूर्ण खानावळ लिस्टिंग, डॅशबोर्ड आणि ऑर्डर सुविधा.",
     firstPlanBullets: [
       "FSSAI, PAN आणि आधार कागदपत्रे अपलोड करा",
       "फोटो, शिफ्ट, नकाशा पिन आणि मेन्यू भरा",
       "अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल",
     ],
-    secondPlanBadge: "नूतनीकरण (७ ते १२ महिने)",
-    secondPlanTitle: "दुसरे ६ महिने",
-    secondPlanPrice: "₹1,000",
-    secondPlanDesc: "पहिल्या ६ महिन्यांनंतर ₹1,200 ऐवजी फक्त ₹1,000 मध्ये नूतनीकरण.",
+    secondPlanBadge: "१ वर्ष प्लॅन",
+    secondPlanTitle: "१ वर्ष",
+    secondPlanPrice: "₹2,000",
+    secondPlanDesc: "संपूर्ण ३६५ दिवसांसाठी खानावळ लिस्टिंग, डॅशबोर्ड व ऑर्डर सुविधा.",
     secondPlanBullets: [
-      "फक्त पहिल्या ६ महिन्यांनंतर लागू",
-      "नियमित ₹1,200 शुल्कावर ₹200 बचत",
+      "संपूर्ण वर्षभर अखंड लिस्टिंग आणि ऑर्डर्स",
+      "वर्षभर पुन्हा नूतनीकरणाची गरज नाही",
     ],
-    selectedLabel: "सक्रिय योजना",
+    selectedLabel: "निवडलेले",
     step2ShopProfile: "२. खानावळ प्रोफाइल, संपर्क आणि जेवणाच्या शिफ्ट्स",
     step3MediaGallery: "३. दुकानाचा कव्हर फोटो (अनिवार्य *) आणि गॅलरी",
     step4MapCoords: "४. नकाशा पिन, Google Maps आणि अंतर माहिती",
@@ -332,8 +335,8 @@ const ONBOARD_I18N: Record<
     waitingEyebrow: "पडताळणी व सेटअप स्थिती",
     waitingTitle: "अर्ज अ‍ॅडमिन पडताळणीखाली आहे",
     waitingDesc:
-      "तुमची पहिल्या ६ महिन्यांची नोंदणी (₹200 सवलत, नियमित ₹1,200), KYC कागदपत्रे आणि दुकानाची माहिती प्राप्त झाली आहे. अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल (पुढील ६ महिने नूतनीकरण ₹1,000).",
-    planLabel: "निवडलेली योजना",
+      "तुमचा निवडलेला प्लॅन, KYC कागदपत्रे आणि दुकानाची माहिती प्राप्त झाली आहे. अ‍ॅडमिन मंजुरीनंतर डॅशबोर्ड सुरू होईल.",
+    planLabel: "निवडलेला प्लॅन",
     paymentStatusLabel: "शुल्क व पेमेंट",
     kycChecklistLabel: "सबमिट केलेली KYC कागदपत्रे",
     fssaiDocWord: "FSSAI / अन्न सुरक्षा",
@@ -341,35 +344,35 @@ const ONBOARD_I18N: Record<
     aadhaarDocWord: "आधार कार्ड",
     refreshBtn: "↻ मंजुरी स्थिती तपासा",
     editResubmitBtn: "माहिती बदला / पुन्हा पाठवा",
-    approvedFeeTitle: "अर्ज मंजूर झाला — डॅशबोर्ड सुरू करा",
+    approvedFeeTitle: "अर्ज मंजूर झाला — तुमचा प्लॅन सुरू करा",
     approvedFeeDesc:
-      "अ‍ॅडमिनने तुमची पडताळणी मंजूर केली आहे! पूर्ण डॅशबोर्ड सुरू करण्यासाठी पहिल्या ६ महिन्यांचे ₹200 शुल्क निश्चित करा.",
-    payAndUnlockBtn: "₹200 निश्चित करा व डॅशबोर्ड उघडा →",
+      "अ‍ॅडमिनने तुमची पडताळणी मंजूर केली आहे! डॅशबोर्ड सुरू करण्यासाठी ६ महिने (₹1,000) किंवा १ वर्ष (₹2,000) प्लॅन निवडा.",
+    payAndUnlockBtn: "प्लॅन शुल्क भरा व लाईव्ह व्हा →",
   },
   hi: {
-    stepEyebrow: "विक्रेता पंजीकरण और सेटअप",
-    chooseModeTitle: "अपनी खानावळ का सेटअप पूरा करें",
-    chooseModeSub: "नियमित 6 महीने का शुल्क ₹1,200 है — पहली बार पंजीकरण पर पहले 6 महीने सिर्फ ₹200 (और दूसरे 6 महीने नवीनीकरण ₹1,000)।",
-    firstPlanBadge: "पहली बार पंजीकरण ऑफर",
-    firstPlanTitle: "पहले 6 महीने",
-    firstPlanPrice: "₹200",
-    standardPrice: "₹1,200",
-    firstPlanOfferNote: "पहले पंजीकरण पर ₹1,000 की बचत",
+    stepEyebrow: "विक्रेता पंजीकरण और प्लान सेटअप",
+    chooseModeTitle: "अपना प्लान चुनें और सेटअप पूरा करें",
+    chooseModeSub: "आपका ₹200 पंजीकरण पूरा हो गया है। अब 6 महीने (₹1,000) या 1 साल (₹2,000) का प्लान चुनें और KYC भरें।",
+    firstPlanBadge: "6 महीने प्लान",
+    firstPlanTitle: "6 महीने",
+    firstPlanPrice: "₹1,000",
+    standardPrice: "180 दिन",
+    firstPlanOfferNote: "180 दिनों तक पूर्ण लिस्टिंग और ऑर्डर सुविधा",
     firstPlanDesc: "6 महीनों के लिए पूर्ण खानावळ लिस्टिंग, डैशबोर्ड और ऑर्डर प्रबंधन।",
     firstPlanBullets: [
       "FSSAI, PAN और आधार दस्तावेज़ अपलोड करें",
       "फ़ोटो, शिफ्ट, मैप पिन और मेन्यू भरें",
       "एडमिन की मंजूरी के बाद डैशबोर्ड खुलेगा",
     ],
-    secondPlanBadge: "नवीनीकरण (7–12 महीने)",
-    secondPlanTitle: "दूसरे 6 महीने",
-    secondPlanPrice: "₹1,000",
-    secondPlanDesc: "पहले 6 महीनों के बाद ₹1,200 के बजाय ₹1,000 में नवीनीकरण।",
+    secondPlanBadge: "1 साल प्लान",
+    secondPlanTitle: "1 साल",
+    secondPlanPrice: "₹2,000",
+    secondPlanDesc: "पूरे 365 दिनों के लिए पूर्ण खानावळ लिस्टिंग, डैशबोर्ड और ऑर्डर प्रबंधन।",
     secondPlanBullets: [
-      "केवल पहले 6 महीनों के बाद लागू",
-      "नियमित ₹1,200 शुल्क पर ₹200 की बचत",
+      "365 दिनों तक बिना रुकावट लिस्टिंग और ऑर्डर",
+      "साल के बीच में रिन्यूअल की आवश्यकता नहीं",
     ],
-    selectedLabel: "सक्रिय प्लान",
+    selectedLabel: "चयनित",
     step2ShopProfile: "2. रसोई प्रोफ़ाइल, संपर्क और शिफ्ट का समय",
     step3MediaGallery: "3. दुकान की कवर फ़ोटो (अनिवार्य *) और गैलरी",
     step4MapCoords: "4. मैप पिन, Google Maps और दूरी की जानकारी",
@@ -423,7 +426,7 @@ const ONBOARD_I18N: Record<
     waitingEyebrow: "सत्यापन और सेटअप स्थिति",
     waitingTitle: "आवेदन एडमिन सत्यापन में है",
     waitingDesc:
-      "आपका पहले 6 महीनों का पंजीकरण (₹200 ऑफर, नियमित ₹1,200), KYC दस्तावेज़ और दुकान का विवरण मिल गया है। एडमिन मंजूरी के बाद पूरा डैशबोर्ड खुल जाएगा (दूसरे 6 महीने नवीनीकरण ₹1,000)।",
+      "आपका चयनित प्लान, KYC दस्तावेज़ और दुकान का विवरण मिल गया है। एडमिन की मंजूरी के बाद पूरा डैशबोर्ड खुल जाएगा।",
     planLabel: "चयनित प्लान",
     paymentStatusLabel: "शुल्क और भुगतान",
     kycChecklistLabel: "सबमिट किए गए KYC दस्तावेज़",
@@ -432,10 +435,10 @@ const ONBOARD_I18N: Record<
     aadhaarDocWord: "आधार कार्ड",
     refreshBtn: "↻ स्वीकृति स्थिति जांचें",
     editResubmitBtn: "विवरण बदलें / पुनः भेजें",
-    approvedFeeTitle: "आवेदन स्वीकृत — डैशबोर्ड अनलॉक करें",
+    approvedFeeTitle: "आवेदन स्वीकृत — अपना प्लान सक्रिय करें",
     approvedFeeDesc:
-      "एडमिन ने आपका सत्यापन स्वीकृत कर दिया है! डैशबोर्ड खोलने के लिए पहले 6 महीनों का ₹200 शुल्क कन्फर्म करें।",
-    payAndUnlockBtn: "₹200 कन्फर्म करें व डैशबोर्ड खोलें →",
+      "एडमिन ने आपका सत्यापन स्वीकृत कर दिया है! डैशबोर्ड खोलने के लिए 6 महीने (₹1,000) या 1 साल (₹2,000) प्लान चुनें।",
+    payAndUnlockBtn: "प्लान शुल्क भुगतान करें व लाइव हों →",
   },
 };
 
@@ -470,8 +473,11 @@ export default function VendorOnboardingGate({
     );
 
   const [editingAgain, setEditingAgain] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<"PLAN_6M" | "PLAN_1Y">(
+    shop.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M"
+  );
 
-  // Admin-issued First 6 Months FREE promo code state
+  // Admin-issued FREE promo code state
   const [promoInput, setPromoInput] = useState("");
   const [appliedPromoCode, setAppliedPromoCode] = useState("");
   const [promoFeedback, setPromoFeedback] = useState("");
@@ -498,7 +504,7 @@ export default function VendorOnboardingGate({
         body: JSON.stringify({
           promoCode: clean,
           khanawalId: shop.id,
-          onboardingTier: "FIRST_6M",
+          onboardingTier: selectedPlan,
         }),
       });
       setAppliedPromoCode(res.code);
@@ -533,7 +539,7 @@ export default function VendorOnboardingGate({
     aadhaarNumber: shop.aadhaarNumber || "",
     aadhaarDocName: shop.aadhaarDocName || "",
     aadhaarDocUrl: shop.aadhaarDocUrl || "",
-    onboardingTier: shop.onboardingTier === "SECOND_6M" ? "SECOND_6M" : "FIRST_6M",
+    onboardingTier: shop.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M",
   });
 
   // Self-fill end-to-end startup state
@@ -706,7 +712,7 @@ export default function VendorOnboardingGate({
         method: "POST",
         body: JSON.stringify({
           flow: "ONBOARDING",
-          onboardingTier: "FIRST_6M",
+          onboardingTier: selectedPlan,
           promoCode: appliedPromoCode || undefined,
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocUrl: kyc.foodSafetyDocUrl,
@@ -729,15 +735,18 @@ export default function VendorOnboardingGate({
           orderId: orderRes.orderId,
           amountPaise: orderRes.amount,
           currency: orderRes.currency || "INR",
-          title: "Khaanawal First 6 Months Offer",
-          description: `First-Time Registration Fee (₹${orderRes.amountInr}, reg. ₹1,200)`,
+          title: selectedPlan === "PLAN_1Y" ? "Khaanawal 1 Year Plan" : "Khaanawal 6 Months Plan",
+          description:
+            selectedPlan === "PLAN_1Y"
+              ? `1 Year Plan Fee (₹${orderRes.amountInr})`
+              : `6 Months Plan Fee (₹${orderRes.amountInr})`,
           prefill: {
             name: name.trim(),
             contact: phone.trim(),
           },
           notes: {
             khanawalId: shop.id,
-            onboardingTier: "FIRST_6M",
+            onboardingTier: selectedPlan,
           },
         });
       }
@@ -752,7 +761,7 @@ export default function VendorOnboardingGate({
       await apiFetch(`/api/vendor/onboarding/${shop.id}`, {
         method: "POST",
         body: JSON.stringify({
-          onboardingTier: "FIRST_6M",
+          onboardingTier: selectedPlan,
           promoCode: appliedPromoCode || undefined,
           licenseNumber: kyc.licenseNumber,
           foodSafetyDocName: kyc.foodSafetyDocName,
@@ -807,7 +816,7 @@ export default function VendorOnboardingGate({
 
   // Case A: Approved by Admin, waiting only for final fee confirmation
   if (shop.status === "APPROVED_FEE_PENDING" && onPayFeeApproved) {
-    const isFirstPlan = shop.onboardingTier !== "SECOND_6M";
+    const activePlanFee = selectedPlan === "PLAN_1Y" ? 2000 : 1000;
     return (
       <section className="bg-white border border-[#c6d3b6] rounded-[22px] p-6 sm:p-8 max-w-3xl mx-auto space-y-4 shadow-[0_14px_38px_rgba(97,121,71,0.1)]">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[11.5px] font-bold uppercase tracking-wider">
@@ -815,63 +824,93 @@ export default function VendorOnboardingGate({
         </div>
         <h2 className="font-playfair font-bold text-[28px] m-0">{o.approvedFeeTitle}</h2>
         <p className="text-[14px] text-[#536058] m-0 leading-[1.6]">{o.approvedFeeDesc}</p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setSelectedPlan("PLAN_6M")}
+            className={`text-left p-4 rounded-[14px] border-2 cursor-pointer transition ${
+              selectedPlan === "PLAN_6M"
+                ? "border-[#617947] bg-[#f4f7ef]"
+                : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[15px] text-[#202b24]">{o.firstPlanTitle}</span>
+              <span className="font-extrabold text-[18px] text-[#617947]">₹1,000</span>
+            </div>
+            <div className="text-[12px] text-[#536058] mt-1">{o.firstPlanDesc}</div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedPlan("PLAN_1Y")}
+            className={`text-left p-4 rounded-[14px] border-2 cursor-pointer transition ${
+              selectedPlan === "PLAN_1Y"
+                ? "border-[#617947] bg-[#f4f7ef]"
+                : "border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[15px] text-[#202b24]">{o.secondPlanTitle}</span>
+              <span className="font-extrabold text-[18px] text-[#617947]">₹2,000</span>
+            </div>
+            <div className="text-[12px] text-[#536058] mt-1">{o.secondPlanDesc}</div>
+          </button>
+        </div>
+
         <div className="p-3.5 rounded-[12px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap justify-between items-center gap-3 text-[13px]">
           <span>
             <b>{o.planLabel}:</b>{" "}
-            {shop.onboardingTier === "SECOND_6M"
-              ? "Second 6 Months Renewal (₹1,000)"
-              : "First 6 Months Offer (₹200 · reg. ₹1,200)"}
+            {selectedPlan === "PLAN_1Y" ? "1 Year Plan (₹2,000)" : "6 Months Plan (₹1,000)"}
           </span>
           <span className="font-bold text-[#617947]">
-            {appliedPromoCode && isFirstPlan ? (
+            {appliedPromoCode ? (
               <>
-                <span className="line-through text-[#738078] mr-1.5">₹200</span> ₹0 FREE
+                <span className="line-through text-[#738078] mr-1.5">₹{activePlanFee}</span> ₹0 FREE
               </>
             ) : (
-              `₹${shop.onboardingTier === "SECOND_6M" ? 1000 : 200}`
+              `₹${activePlanFee.toLocaleString("en-IN")}`
             )}
           </span>
         </div>
 
-        {isFirstPlan && (
-          <div className="p-4 rounded-[14px] border border-[#dce4d0] bg-[#fbfcf9] space-y-2.5">
-            <div className="text-[13px] font-bold text-[#202b24]">{promoText.title}</div>
-            <p className="text-[12px] text-[#536058] m-0">{promoText.subtitle}</p>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={promoInput}
-                onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
-                placeholder={promoText.placeholder}
-                disabled={Boolean(appliedPromoCode) || checkingPromo}
-                className="flex-1 min-w-[200px] p-2.5 border border-[#c6d3b6] rounded-[10px] text-[13px] font-mono uppercase bg-white"
-              />
-              {appliedPromoCode ? (
-                <button
-                  type="button"
-                  onClick={handleClearPromoCode}
-                  className="px-4 py-2 rounded-[10px] border border-[#e7b9b2] bg-[#fdf2f0] text-[#a73c31] text-[12.5px] font-bold cursor-pointer"
-                >
-                  {promoText.removeBtn}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={checkingPromo}
-                  onClick={handleApplyPromoCode}
-                  className="px-4 py-2 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] text-[12.5px] font-bold cursor-pointer disabled:opacity-60"
-                >
-                  {checkingPromo ? promoText.applyingBtn : promoText.applyBtn}
-                </button>
-              )}
-            </div>
-            {promoFeedback && (
-              <div className="text-[12.5px] font-bold text-[#4f6439]">✓ {promoFeedback}</div>
-            )}
-            {promoError && (
-              <div className="text-[12.5px] font-semibold text-[#a73c31]">{promoError}</div>
+        <div className="p-4 rounded-[14px] border border-[#dce4d0] bg-[#fbfcf9] space-y-2.5">
+          <div className="text-[13px] font-bold text-[#202b24]">{promoText.title}</div>
+          <p className="text-[12px] text-[#536058] m-0">{promoText.subtitle}</p>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={promoInput}
+              onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+              placeholder={promoText.placeholder}
+              disabled={Boolean(appliedPromoCode) || checkingPromo}
+              className="flex-1 min-w-[200px] p-2.5 border border-[#c6d3b6] rounded-[10px] text-[13px] font-mono uppercase bg-white"
+            />
+            {appliedPromoCode ? (
+              <button
+                type="button"
+                onClick={handleClearPromoCode}
+                className="px-4 py-2 rounded-[10px] border border-[#e7b9b2] bg-[#fdf2f0] text-[#a73c31] text-[12.5px] font-bold cursor-pointer"
+              >
+                {promoText.removeBtn}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={checkingPromo}
+                onClick={handleApplyPromoCode}
+                className="px-4 py-2 rounded-[10px] bg-[#edf1e6] hover:bg-[#e1e8d5] border border-[#c6d3b6] text-[#4f6439] text-[12.5px] font-bold cursor-pointer disabled:opacity-60"
+              >
+                {checkingPromo ? promoText.applyingBtn : promoText.applyBtn}
+              </button>
             )}
           </div>
-        )}
+          {promoFeedback && (
+            <div className="text-[12.5px] font-bold text-[#4f6439]">✓ {promoFeedback}</div>
+          )}
+          {promoError && (
+            <div className="text-[12.5px] font-semibold text-[#a73c31]">{promoError}</div>
+          )}
+        </div>
 
         {error && (
           <div className="p-3 rounded-[11px] bg-[#fdf2f0] border border-[#e7b9b2] text-[#a73c31] text-[13px]">
@@ -886,13 +925,13 @@ export default function VendorOnboardingGate({
             setSubmitting(true);
             try {
               await onPayFeeApproved(
-                isFirstPlan ? "FIRST_6M" : "SECOND_6M",
-                isFirstPlan && appliedPromoCode ? appliedPromoCode : undefined
+                selectedPlan,
+                appliedPromoCode ? appliedPromoCode : undefined
               );
               showToast.success(
-                appliedPromoCode && isFirstPlan
+                appliedPromoCode
                   ? "Promo applied! Your Khaanawal is now LIVE."
-                  : "Platform fee confirmed! Your Khaanawal is now LIVE."
+                  : `${selectedPlan === "PLAN_1Y" ? "1 Year" : "6 Months"} plan activated! Your Khaanawal is now LIVE.`
               );
             } catch (err: unknown) {
               const errMsg = err instanceof Error ? err.message : "Payment failed.";
@@ -906,9 +945,11 @@ export default function VendorOnboardingGate({
         >
           {submitting
             ? o.submittingBtn
-            : appliedPromoCode && isFirstPlan
+            : appliedPromoCode
             ? promoText.freeUnlockBtn
-            : o.payAndUnlockBtn}
+            : `Pay ₹${activePlanFee.toLocaleString("en-IN")} (${
+                selectedPlan === "PLAN_1Y" ? "1 Year" : "6 Months"
+              }) & Go Live →`}
         </button>
       </section>
     );
@@ -916,7 +957,7 @@ export default function VendorOnboardingGate({
 
   // Case B: Seller already submitted onboarding and awaits Admin verification
   if (hasAlreadySubmitted && !editingAgain) {
-    const isSecond = shop.onboardingTier === "SECOND_6M";
+    const isOneYear = shop.onboardingTier === "PLAN_1Y";
     return (
       <section className="bg-white border border-[#e7e9e2] rounded-[22px] p-6 sm:p-8 max-w-3xl mx-auto space-y-5 shadow-[0_14px_38px_rgba(97,121,71,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -924,9 +965,7 @@ export default function VendorOnboardingGate({
             ⏳ {o.waitingEyebrow} · {shop.status}
           </span>
           <span className="px-3 py-1 rounded-full bg-[#edf1e6] text-[#617947] text-[12px] font-bold">
-            {isSecond
-              ? "🔄 Second 6 Months · ₹1,000"
-              : "📅 First 6 Months Offer · ₹200 (reg. ₹1,200)"}
+            {isOneYear ? "🗓️ 1 Year Plan · ₹2,000" : "📅 6 Months Plan · ₹1,000"}
           </span>
         </div>
 
@@ -941,7 +980,7 @@ export default function VendorOnboardingGate({
           <div className="p-3.5 rounded-[12px] bg-[#fbfcf9] border border-[#e7e9e2]">
             <div className="text-[11px] font-bold uppercase text-[#738078]">{o.planLabel}</div>
             <div className="font-bold text-[#202b24] mt-1">
-              {isSecond ? o.secondPlanTitle : o.firstPlanTitle}
+              {isOneYear ? "1 Year (₹2,000)" : "6 Months (₹1,000)"}
             </div>
           </div>
           <div className="p-3.5 rounded-[12px] bg-[#fbfcf9] border border-[#e7e9e2]">
@@ -1024,25 +1063,30 @@ export default function VendorOnboardingGate({
         </p>
       </div>
 
-      {/* Clear 6-Month Plan Pricing Cards */}
+      {/* Interactive Subscription Plan Picker: 6 Months (₹1,000) vs 1 Year (₹2,000) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="text-left p-5 rounded-[18px] border-2 border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)] space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setSelectedPlan("PLAN_6M")}
+          className={`text-left p-5 rounded-[18px] cursor-pointer transition space-y-2.5 ${
+            selectedPlan === "PLAN_6M"
+              ? "border-2 border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
+              : "border border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947]">
               {o.firstPlanBadge}
             </span>
-            <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
+            {selectedPlan === "PLAN_6M" && (
+              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
+            )}
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
               {o.firstPlanTitle}
             </h3>
-            <div className="flex items-baseline gap-2">
-              <span className="text-[14px] line-through text-[#738078] font-semibold">
-                {o.standardPrice}
-              </span>
-              <span className="font-bold text-[24px] text-[#617947]">{o.firstPlanPrice}</span>
-            </div>
+            <span className="font-bold text-[24px] text-[#617947]">{o.firstPlanPrice}</span>
           </div>
           <div className="inline-block text-[11px] font-bold text-[#4f6439] bg-white px-2.5 py-0.5 rounded-full border border-[#c6d3b6]">
             {o.firstPlanOfferNote}
@@ -1053,24 +1097,30 @@ export default function VendorOnboardingGate({
               <li key={b}>{b}</li>
             ))}
           </ul>
-        </div>
+        </button>
 
-        <div className="text-left p-5 rounded-[18px] border border-[#e7e9e2] bg-white space-y-2.5">
+        <button
+          type="button"
+          onClick={() => setSelectedPlan("PLAN_1Y")}
+          className={`text-left p-5 rounded-[18px] cursor-pointer transition space-y-2.5 ${
+            selectedPlan === "PLAN_1Y"
+              ? "border-2 border-[#617947] bg-[#f4f7ef] shadow-[0_12px_28px_rgba(97,121,71,0.14)]"
+              : "border border-[#e7e9e2] bg-white hover:border-[#c6d3b6]"
+          }`}
+        >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#f8f9f5] text-[#536058] border border-[#e7e9e2]">
+            <span className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947]">
               {o.secondPlanBadge}
             </span>
+            {selectedPlan === "PLAN_1Y" && (
+              <span className="text-[11px] font-bold text-[#617947]">✓ {o.selectedLabel}</span>
+            )}
           </div>
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-playfair font-bold text-[21px] m-0 text-[#202b24]">
               {o.secondPlanTitle}
             </h3>
-            <div className="flex items-baseline gap-2">
-              <span className="text-[14px] line-through text-[#738078] font-semibold">
-                {o.standardPrice}
-              </span>
-              <span className="font-bold text-[24px] text-[#202b24]">{o.secondPlanPrice}</span>
-            </div>
+            <span className="font-bold text-[24px] text-[#617947]">{o.secondPlanPrice}</span>
           </div>
           <p className="text-[12.5px] text-[#536058] m-0 leading-[1.5]">{o.secondPlanDesc}</p>
           <ul className="text-[12px] text-[#35423a] space-y-1 pl-4 m-0 list-disc">
@@ -1078,7 +1128,7 @@ export default function VendorOnboardingGate({
               <li key={b}>{b}</li>
             ))}
           </ul>
-        </div>
+        </button>
       </div>
 
       {error && (
@@ -1681,7 +1731,7 @@ export default function VendorOnboardingGate({
             ? o.submittingBtn
             : appliedPromoCode
             ? promoText.freeSubmitBtn
-            : o.submitFirstPlanBtn}
+            : `Pay ₹${selectedPlan === "PLAN_1Y" ? "2,000 (1 Year)" : "1,000 (6 Months)"} & Submit Setup →`}
         </button>
       </form>
     </section>

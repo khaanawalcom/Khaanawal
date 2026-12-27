@@ -14,7 +14,7 @@ export interface VendorKycTierValues {
   aadhaarNumber: string;
   aadhaarDocName: string;
   aadhaarDocUrl: string;
-  onboardingTier: "FIRST_6M" | "SECOND_6M";
+  onboardingTier: "PLAN_6M" | "PLAN_1Y" | "FIRST_6M" | "SECOND_6M";
 }
 
 interface VendorKycAndTierFieldsProps {
@@ -182,8 +182,7 @@ export default function VendorKycAndTierFields({
             <div className="text-[11px] text-[#536058]">{a.tierSelfDesc}</div>
           </div>
           <div className="text-right shrink-0">
-            <span className="text-[11px] line-through text-[#738078] mr-1.5">₹1,200</span>
-            <span className="font-extrabold text-[15px] text-[#617947]">₹200</span>
+            <span className="font-extrabold text-[15px] text-[#617947]">₹1,000</span>
           </div>
         </div>
       )}

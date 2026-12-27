@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, setStoredAuth } from "@/lib/api";
+import { openRazorpayCheckout } from "@/lib/razorpay";
 import { showToast } from "@/components/Toaster";
 import { AUTH_I18N } from "@/lib/authI18n";
 import { LangCode } from "@/lib/i18n";
@@ -385,6 +386,57 @@ export function AuthPanel({
     setError("");
     setLoading(true);
     try {
+      let paymentProof: {
+        razorpay_payment_id?: string;
+        razorpay_order_id?: string;
+        razorpay_signature?: string;
+      } = {};
+
+      if (role === "VENDOR") {
+        const orderRes = await apiFetch<{
+          paymentSkipped?: boolean;
+          keyId?: string;
+          orderId?: string;
+          amount?: number;
+          amountInr?: number;
+          currency?: string;
+        }>("/api/payments/razorpay/vendor-order", {
+          method: "POST",
+          body: JSON.stringify({
+            flow: "SIGNUP",
+            name,
+            phone,
+            email: email || undefined,
+            password,
+            businessName,
+            area,
+            isNotHotelConfirmed,
+            termsAccepted,
+          }),
+        });
+
+        if (!orderRes.paymentSkipped && orderRes.keyId && orderRes.orderId && orderRes.amount) {
+          paymentProof = await openRazorpayCheckout({
+            keyId: orderRes.keyId,
+            orderId: orderRes.orderId,
+            amountPaise: orderRes.amount,
+            currency: orderRes.currency || "INR",
+            title: "Khaanawal Vendor Registration",
+            description: `One-time Registration Fee (₹${orderRes.amountInr ?? 200})`,
+            prefill: {
+              name: name.trim(),
+              email: email.trim() || undefined,
+              contact: phone.trim(),
+            },
+            notes: {
+              flow: "VENDOR_SIGNUP",
+              businessName: businessName.trim(),
+              city,
+            },
+          });
+        }
+      }
+
       const payload = {
         role,
         name,
@@ -398,9 +450,10 @@ export function AuthPanel({
         area: role === "VENDOR" ? area : undefined,
         address: role === "VENDOR" ? address : undefined,
         kind: role === "VENDOR" ? kind : undefined,
-        onboardingTier: role === "VENDOR" ? "FIRST_6M" : undefined,
+        onboardingTier: role === "VENDOR" ? "PLAN_6M" : undefined,
         isNotHotelConfirmed,
         termsAccepted,
+        ...paymentProof,
       };
 
       const res = await apiFetch<{
@@ -1098,6 +1151,16 @@ export function AuthPanel({
                   placeholder={a.shopAddressPlaceholder}
                   className="w-full p-2.5 border border-[#e7e9e2] rounded-[10px] text-[13px]"
                 />
+              </div>
+
+              <div className="p-3 rounded-[10px] border border-[#c6d3b6] bg-[#f4f7ef] flex items-center justify-between gap-3 text-[12.5px]">
+                <div>
+                  <div className="font-bold text-[#202b24]">Registration Fee (Razorpay)</div>
+                  <div className="text-[11px] text-[#536058]">
+                    After registration, select <b>6 Months (₹1,000)</b> or <b>1 Year (₹2,000)</b> inside your portal.
+                  </div>
+                </div>
+                <span className="font-extrabold text-[16px] text-[#4f6439] shrink-0">₹200</span>
               </div>
 
               <div className="space-y-1.5 text-[12px] bg-[#fff7ed] border border-[#f2cca8] rounded-[10px] p-2.5">

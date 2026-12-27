@@ -31,7 +31,13 @@ const {
   logAudit,
 } = require('../middleware/auth');
 
-const { TIER_FEE } = require('../lib/razorpay');
+const {
+  REGISTRATION_FEE,
+  TIER_FEE,
+  isRazorpayEnabled,
+  verifyRazorpayPayment,
+} = require('../lib/razorpay');
+const { redeemPromoForShop, validatePromoForShop } = require('../lib/promo');
 
 const router = express.Router();
 
@@ -63,6 +69,10 @@ router.post('/register', async (req, res) => {
       aadhaarDocUrl = '',
       isNotHotelConfirmed,
       termsAccepted,
+      promoCode = '',
+      razorpay_payment_id,
+      razorpay_order_id,
+      razorpay_signature,
     } = req.body;
 
     if (role === 'ADMIN') {
@@ -97,6 +107,24 @@ router.post('/register', async (req, res) => {
     const existing = await findUserByPhoneOrEmail(cleanPhone, cleanEmail);
     if (existing) {
       return res.status(409).json({ error: 'An account with this phone or email already exists. Please log in.' });
+    }
+
+    // Place 1: Razorpay ₹200 Vendor Registration Fee (or Admin Promo Code) before creating vendor account
+    let verifiedRegistrationPayment = null;
+    if (role === 'VENDOR') {
+      if (promoCode && String(promoCode).trim()) {
+        await validatePromoForShop({
+          code: promoCode,
+          requestedPlan: 'REGISTRATION',
+        });
+      } else if (isRazorpayEnabled()) {
+        verifiedRegistrationPayment = await verifyRazorpayPayment({
+          razorpay_order_id,
+          razorpay_payment_id,
+          razorpay_signature,
+          expectedAmountInr: REGISTRATION_FEE,
+        });
+      }
     }
 
     const user = await prisma.orm.public.User.create({
@@ -166,10 +194,10 @@ router.post('/register', async (req, res) => {
           aadhaarNumber: encryptField(String(aadhaarNumber || '').trim() || null),
           aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : null),
           aadhaarDocUrl: encryptField(aadhaarDocUrl || null),
-          onboardingTier: 'FIRST_6M',
+          onboardingTier: 'PLAN_6M',
           marketingPlan: 'NONE',
-          feeAmount: TIER_FEE.FIRST_6M,
-          planBillingCycle: 'FIRST_6M',
+          feeAmount: verifiedRegistrationPayment ? verifiedRegistrationPayment.amountInr : promoCode ? 0 : REGISTRATION_FEE,
+          planBillingCycle: 'PLAN_6M',
           feeStatus: 'UNPAID',
           status: 'PENDING_REVIEW',
           isNotHotelConfirmed: true,
@@ -177,9 +205,7 @@ router.post('/register', async (req, res) => {
           aiCheckStatus: hasBlocked ? 'NEEDS_REVIEW' : 'PASSED',
           aiCheckNotes: hasBlocked
             ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
-            : foodSafetyDocUrl
-            ? 'Food safety document & homely kitchen declaration received. Awaiting Admin approval.'
-            : '[FIRST_6M_PENDING] Account created. Complete KYC & kitchen setup on First 6 Months Plan (₹200 First-Time Offer, reg. ₹1,200).',
+            : `[REGISTRATION_PAID] Vendor registration fee (${verifiedRegistrationPayment ? `₹${verifiedRegistrationPayment.amountInr} Razorpay: ${verifiedRegistrationPayment.paymentId}` : promoCode ? `Promo: ${String(promoCode).trim().toUpperCase()}` : `₹${REGISTRATION_FEE}`}) completed. Select 6 Months (₹1,000) or 1 Year (₹2,000) plan after login.`,
         });
         await tx.orm.public.MenuItem.create({
           khanawalId: khanawal.id,
@@ -191,6 +217,15 @@ router.post('/register', async (req, res) => {
         });
         return tx.orm.public.Khanawal.include('menuItems').first({ id: khanawal.id });
       });
+      if (promoCode && String(promoCode).trim()) {
+        await redeemPromoForShop({
+          code: promoCode,
+          user,
+          khanawal: createdKhanawal,
+          shop: createdKhanawal,
+          requestedPlan: 'REGISTRATION',
+        });
+      }
     }
 
     await logAudit({
@@ -203,6 +238,8 @@ router.post('/register', async (req, res) => {
         hasEmail: Boolean(cleanEmail),
         khanawalId: createdKhanawal?.id || null,
         hasFoodSafetyDoc: Boolean(foodSafetyDocUrl),
+        registrationFeePaid: Boolean(verifiedRegistrationPayment),
+        razorpayPaymentId: verifiedRegistrationPayment?.paymentId || null,
       },
     });
 
@@ -212,7 +249,7 @@ router.post('/register', async (req, res) => {
         pendingApproval: true,
         message: foodSafetyDocUrl
           ? 'Your Khanawal & Food Safety Document request has been sent to the Admin Panel! Once Admin approves your application, you can log in with your email/mobile and password.'
-          : 'Your Khanawal account is created! Log in now to complete your setup on the First 6 Months Plan (₹200 First-Time Offer, reg. ₹1,200) and unlock your dashboard.',
+          : 'Registration fee (₹200) received and your Khanawal account is created! Log in now to choose your plan (6 Months ₹1,000 or 1 Year ₹2,000) and complete setup.',
         user: sanitizeUser(user),
         khanawal: decryptKhanawalFields(createdKhanawal, { includeKyc: true, maskSensitiveIds: true }),
       });
@@ -688,10 +725,10 @@ router.post('/verify-otp', async (req, res) => {
           aadhaarNumber: encryptField(String(aadhaarNumber || '').trim() || null),
           aadhaarDocName: aadhaarDocName || (aadhaarDocUrl ? 'Aadhaar_Card_Document' : null),
           aadhaarDocUrl: encryptField(aadhaarDocUrl || null),
-          onboardingTier: 'FIRST_6M',
+          onboardingTier: 'PLAN_6M',
           marketingPlan: 'NONE',
-          feeAmount: TIER_FEE.FIRST_6M,
-          planBillingCycle: 'FIRST_6M',
+          feeAmount: REGISTRATION_FEE,
+          planBillingCycle: 'PLAN_6M',
           feeStatus: 'UNPAID',
           status: 'PENDING_REVIEW',
           isNotHotelConfirmed: true,
@@ -699,7 +736,7 @@ router.post('/verify-otp', async (req, res) => {
           aiCheckStatus: hasBlocked ? 'NEEDS_REVIEW' : 'PASSED',
           aiCheckNotes: hasBlocked
             ? 'AI Policy Flag: Name contains hotel/commercial keyword. Admin review required.'
-            : '[FIRST_6M_PENDING] Mobile-verified vendor created. Complete KYC & kitchen setup on First 6 Months Plan (₹200 First-Time Offer, reg. ₹1,200).',
+            : '[REGISTRATION_PAID] Mobile-verified vendor created. Choose 6 Months (₹1,000) or 1 Year (₹2,000) plan after login.',
         });
         await tx.orm.public.MenuItem.create({
           khanawalId: khanawal.id,
