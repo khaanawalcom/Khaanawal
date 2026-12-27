@@ -16,6 +16,19 @@ declare global {
 
 let loadPromise: Promise<any> | null = null;
 let authFailed = false;
+const authErrorMessage =
+  "Google Maps API key was rejected (Billing, Referrer restriction, or quota limit). Enable Billing & Maps JavaScript API in Google Cloud Console.";
+const authFailureListeners = new Set<(msg: string) => void>();
+
+export function subscribeGoogleMapsAuthError(listener: (msg: string) => void): () => void {
+  authFailureListeners.add(listener);
+  if (authFailed) {
+    listener(authErrorMessage);
+  }
+  return () => {
+    authFailureListeners.delete(listener);
+  };
+}
 
 export function getGoogleMapsBrowserKey(): string {
   return String(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "").trim();
@@ -48,9 +61,7 @@ export function loadGoogleMaps(): Promise<any> {
   }
 
   if (authFailed) {
-    return Promise.reject(
-      new Error("Google Maps authentication failed. Check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY restrictions and billing.")
-    );
+    return Promise.reject(new Error(authErrorMessage));
   }
 
   if (loadPromise) return loadPromise;
@@ -59,11 +70,8 @@ export function loadGoogleMaps(): Promise<any> {
     window.gm_authFailure = () => {
       authFailed = true;
       loadPromise = null;
-      reject(
-        new Error(
-          "Google Maps API key was rejected (billing or API restrictions). Enable Maps JavaScript API, Places API, Geocoding API, and Routes API."
-        )
-      );
+      authFailureListeners.forEach((cb) => cb(authErrorMessage));
+      reject(new Error(authErrorMessage));
     };
 
     const existing = document.getElementById("khanawal-gmaps-sdk") as HTMLScriptElement | null;

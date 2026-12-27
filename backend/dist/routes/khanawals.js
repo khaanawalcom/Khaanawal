@@ -201,6 +201,7 @@ router.get('/', optionalAuth, async (req, res) => {
           destLng: k.lng,
           mode: 'driving',
           includePolyline: false,
+          preferOsrmForBulk: true,
         });
         if (route) {
           roadMetricsById.set(k.id, route);

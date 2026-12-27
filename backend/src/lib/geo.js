@@ -350,9 +350,67 @@ async function reverseGeocodeCoords(lat, lng) {
 
 const routeMetricsCache = new Map();
 const ROUTE_CACHE_TTL_MS = 10 * 60 * 1000;
+let googleRoutesBlockedUntil = 0;
 
 /**
- * Compute live road/walking route via Google Routes API v2 (traffic-aware for DRIVE).
+ * Real street/bridge routing via OSRM (used for quota-free list road distances and Google 429 fallback).
+ */
+async function computeOsrmRoute({
+  originLat,
+  originLng,
+  destLat,
+  destLng,
+  mode = 'driving',
+  includePolyline = true,
+}) {
+  const isWalk = mode === 'foot' || mode === 'WALK';
+  const cacheKey = `${Number(originLat).toFixed(3)},${Number(originLng).toFixed(3)}->${Number(
+    destLat
+  ).toFixed(4)},${Number(destLng).toFixed(4)}:${isWalk ? 'foot' : 'drive'}`;
+
+  if (!includePolyline) {
+    const cached = routeMetricsCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value;
+    }
+  }
+
+  try {
+    const profile = isWalk ? 'foot' : 'driving';
+    const url = `https://router.project-osrm.org/route/v1/${profile}/${Number(
+      originLng
+    )},${Number(originLat)};${Number(destLng)},${Number(destLat)}?overview=${
+      includePolyline ? 'full' : 'false'
+    }&geometries=geojson`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const route = Array.isArray(data?.routes) ? data.routes[0] : null;
+    if (!route || (includePolyline && !Array.isArray(route?.geometry?.coordinates))) return null;
+
+    const distanceKm = Math.max(0.1, Math.round((Number(route.distance || 0) / 1000) * 10) / 10);
+    // Use realistic walking speed (~4.8 km/h) because public OSRM demo server often returns car speed for foot
+    const durationMin = isWalk
+      ? Math.max(2, Math.round((distanceKm / 4.8) * 60))
+      : Math.max(2, Math.round((Number(route.duration || 0) * 1.35) / 60));
+    const path = includePolyline
+      ? route.geometry.coordinates.map(([lng, lat]) => [lat, lng])
+      : [];
+
+    if (routeMetricsCache.size > 500) routeMetricsCache.clear();
+    routeMetricsCache.set(cacheKey, {
+      expiresAt: Date.now() + ROUTE_CACHE_TTL_MS,
+      value: { distanceKm, durationMin, mode: isWalk ? 'foot' : 'driving' },
+    });
+
+    return { distanceKm, durationMin, path, mode: isWalk ? 'foot' : 'driving', provider: 'osrm' };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compute live road/walking route via Google Routes API v2 with OSRM real-street fallback.
  */
 async function computeGoogleRoute({
   originLat,
@@ -361,9 +419,16 @@ async function computeGoogleRoute({
   destLng,
   mode = 'driving',
   includePolyline = true,
+  preferOsrmForBulk = false,
 }) {
+  if (preferOsrmForBulk) {
+    return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
+  }
+
   const apiKey = getGoogleMapsApiKey();
-  if (!apiKey) return null;
+  if (!apiKey || Date.now() < googleRoutesBlockedUntil) {
+    return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
+  }
 
   const isWalk = mode === 'foot' || mode === 'WALK';
   const cacheKey = `${Number(originLat).toFixed(3)},${Number(originLng).toFixed(3)}->${Number(
@@ -400,10 +465,18 @@ async function computeGoogleRoute({
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(4500),
     });
-    if (!res.ok) return null;
+    if (res.status === 429) {
+      googleRoutesBlockedUntil = Date.now() + 15 * 60 * 1000;
+      return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
+    }
+    if (!res.ok) {
+      return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
+    }
     const data = await res.json();
     const route = Array.isArray(data?.routes) ? data.routes[0] : null;
-    if (!route || (includePolyline && !route?.polyline?.encodedPolyline)) return null;
+    if (!route || (includePolyline && !route?.polyline?.encodedPolyline)) {
+      return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
+    }
 
     const durationSec = parseInt(String(route.duration || '0').replace(/\D/g, ''), 10) || 0;
     const distanceKm = Math.max(0.1, Math.round((Number(route.distanceMeters || 0) / 1000) * 10) / 10);
@@ -416,9 +489,9 @@ async function computeGoogleRoute({
       value: { distanceKm, durationMin, mode: isWalk ? 'foot' : 'driving' },
     });
 
-    return { distanceKm, durationMin, path, mode: isWalk ? 'foot' : 'driving' };
+    return { distanceKm, durationMin, path, mode: isWalk ? 'foot' : 'driving', provider: 'google' };
   } catch {
-    return null;
+    return computeOsrmRoute({ originLat, originLng, destLat, destLng, mode, includePolyline });
   }
 }
 

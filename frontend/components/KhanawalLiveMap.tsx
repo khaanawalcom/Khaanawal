@@ -3,7 +3,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { createHtmlMapOverlay, HtmlOverlayHandle, loadGoogleMaps } from "@/lib/googleMaps";
+import {
+  createHtmlMapOverlay,
+  HtmlOverlayHandle,
+  loadGoogleMaps,
+  subscribeGoogleMapsAuthError,
+} from "@/lib/googleMaps";
 import { getShopOpenStatus } from "@/lib/shifts";
 import { Khanawal } from "@/lib/types";
 
@@ -305,6 +310,13 @@ export default function KhanawalLiveMap({
     clearRouteRef.current = clearRoute;
   }, [clearRoute]);
 
+  useEffect(() => {
+    return subscribeGoogleMapsAuthError((errMsg) => {
+      setMapError(errMsg);
+      setMapReady(false);
+    });
+  }, []);
+
   // Initialize Google Map once client-side
   useEffect(() => {
     let active = true;
@@ -587,11 +599,58 @@ export default function KhanawalLiveMap({
   return (
     <div className="relative h-[340px] sm:h-[400px] min-[851px]:h-full w-full border-b min-[851px]:border-b-0 min-[851px]:border-r border-[#dfe5d9] overflow-hidden bg-[#edf0e8]">
       {mapError ? (
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-2 bg-[#fffaf0] text-[#7a5418]">
-          <div className="text-[15px] font-bold text-[#202b24]">Google Maps Key Required</div>
-          <p className="text-[12.5px] max-w-md m-0">{mapError}</p>
-          <div className="text-[11.5px] text-[#536058]">
-            Enable <b>Maps JavaScript API</b>, <b>Places API</b>, <b>Geocoding API</b>, and <b>Routes API</b> in Google Cloud Console.
+        <div className="relative w-full h-full khanawal-map overflow-hidden">
+          <div className="khanawal-road" />
+          <div className="khanawal-road r2" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-transparent to-white/75 pointer-events-none" />
+
+          {/* Interactive Fallback Kitchen Pins (usable even when Google Maps Billing/Quota blocks tiles) */}
+          {khanawals.map((k) => {
+            const isActive = k.id === hoveredId || k.id === selectedKitchenId;
+            return (
+              <button
+                key={k.id}
+                type="button"
+                onMouseEnter={() => onHover(k.id)}
+                onMouseLeave={() => onHover(null)}
+                onClick={() => setSelectedKitchenId(k.id)}
+                style={{ left: `${k.mapX ?? 50}%`, top: `${k.mapY ?? 50}%` }}
+                className={`absolute -translate-x-1/2 -translate-y-full z-[15] inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-bold whitespace-nowrap shadow-md transition cursor-pointer ${
+                  isActive
+                    ? "bg-[#617947] text-white border border-[#617947] scale-105 z-[30]"
+                    : "bg-white/95 text-[#202b24] border border-[#dfe5d9] hover:scale-105"
+                }`}
+              >
+                <span
+                  style={{
+                    color: isActive
+                      ? "#ffffff"
+                      : k.kind === "nonveg"
+                      ? "#c75143"
+                      : k.kind === "both"
+                      ? "#bd8243"
+                      : "#617947",
+                  }}
+                >
+                  ●
+                </span>
+                <span>
+                  {k.name} · {k.distanceKm} km
+                </span>
+              </button>
+            );
+          })}
+
+          {userLat !== null && userLng !== null && (
+            <div
+              style={{ left: "53%", top: "49%" }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-[20] w-4 h-4 rounded-full bg-[#3282db] border-2 border-white shadow-md"
+              title={userLocationLabel || "Your location"}
+            />
+          )}
+
+          <div className="absolute top-14 left-3 right-3 z-[350] max-w-md rounded-[12px] bg-[#fffaf0]/95 backdrop-blur-xs border border-[#f2cca8] px-3 py-2 text-[11px] text-[#7a5418] shadow-sm">
+            <b>Google Maps Notice:</b> {mapError}
           </div>
         </div>
       ) : (

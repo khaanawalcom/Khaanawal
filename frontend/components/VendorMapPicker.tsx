@@ -2,7 +2,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { useEffect, useRef, useState } from "react";
-import { createHtmlMapOverlay, HtmlOverlayHandle, loadGoogleMaps } from "@/lib/googleMaps";
+import {
+  createHtmlMapOverlay,
+  HtmlOverlayHandle,
+  loadGoogleMaps,
+  subscribeGoogleMapsAuthError,
+} from "@/lib/googleMaps";
 
 interface VendorMapPickerProps {
   lat: number;
@@ -35,6 +40,10 @@ export default function VendorMapPicker({
   const onPickRef = useRef(onPickCoords);
   const initialRef = useRef({ lat, lng, shopName });
   const [mapError, setMapError] = useState<string | null>(null);
+
+  useEffect(() => {
+    return subscribeGoogleMapsAuthError((errMsg) => setMapError(errMsg));
+  }, []);
 
   useEffect(() => {
     onPickRef.current = onPickCoords;
