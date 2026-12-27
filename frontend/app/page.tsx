@@ -876,7 +876,7 @@ export default function HomePage() {
         {/* Workspace: Illustrative Map + Scrollable List */}
         <section
           ref={mapWorkspaceRef}
-          className="grid grid-cols-1 min-[851px]:grid-cols-2 min-[851px]:h-[660px] border border-[#dfe5d9] rounded-[24px] max-[520px]:rounded-[18px] overflow-hidden shadow-[0_20px_55px_-16px_rgba(32,43,36,0.12)] mb-[56px]"
+          className="grid grid-cols-1 min-[851px]:grid-cols-2 min-[851px]:h-[560px] border border-[#dfe5d9] rounded-[24px] max-[520px]:rounded-[18px] overflow-hidden shadow-[0_20px_55px_-16px_rgba(32,43,36,0.12)] mb-[40px]"
         >
           {/* Live Interactive Street Map (Google Maps JS API + Live Traffic) */}
           <KhanawalLiveMap

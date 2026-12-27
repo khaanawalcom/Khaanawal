@@ -585,7 +585,7 @@ export default function KhanawalLiveMap({
     : null;
 
   return (
-    <div className="relative h-[430px] max-[920px]:h-[340px] rounded-[20px] border border-[#dfe5d9] overflow-hidden bg-[#edf0e8] shadow-[0_8px_24px_rgba(32,43,36,0.06)]">
+    <div className="relative h-[340px] sm:h-[400px] min-[851px]:h-full w-full border-b min-[851px]:border-b-0 min-[851px]:border-r border-[#dfe5d9] overflow-hidden bg-[#edf0e8]">
       {mapError ? (
         <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-2 bg-[#fffaf0] text-[#7a5418]">
           <div className="text-[15px] font-bold text-[#202b24]">Google Maps Key Required</div>
