@@ -108,11 +108,9 @@ export default function KhanawalLiveMap({
   onStopLiveLocation,
 }: KhanawalLiveMapProps) {
   const [selectedKitchenId, setSelectedKitchenId] = useState<string | null>(null);
-  const [routeMode, setRouteMode] = useState<"driving" | "foot">("driving");
   const [routeStats, setRouteStats] = useState<{
     distanceKm: number;
     durationMin: number;
-    mode: "driving" | "foot";
     isFallbackLine?: boolean;
     trafficAware?: boolean;
   } | null>(null);
@@ -185,13 +183,12 @@ export default function KhanawalLiveMap({
   );
 
   const handleShowDirections = useCallback(
-    async (k: Khanawal, mode: "driving" | "foot" = routeMode) => {
+    async (k: Khanawal) => {
       const gmaps = gmapsRef.current;
       const map = mapRef.current;
       if (!gmaps || !map) return;
 
       clearRoute();
-      setRouteMode(mode);
       setRouteLoading(true);
 
       const hasUserOrigin =
@@ -205,21 +202,20 @@ export default function KhanawalLiveMap({
       const destination = { lat: k.lat, lng: k.lng };
 
       try {
-        // 1. Primary: Backend Google Routes API v2 proxy (traffic-aware DRIVE & WALK routes)
+        // 1. Primary: Backend Google Routes API v2 proxy (accurate live traffic route from user's starting point)
         const backendRoute = await apiFetch<{
           fallback?: boolean;
           distanceKm?: number;
           durationMin?: number;
           path?: [number, number][];
-          mode?: "driving" | "foot";
         }>("/api/khanawals/route", {
           method: "POST",
           body: JSON.stringify({
-            originLat: centerLat,
-            originLng: centerLng,
+            originLat: origin.lat,
+            originLng: origin.lng,
             destLat: k.lat,
             destLng: k.lng,
-            mode,
+            mode: "driving",
           }),
         }).catch(() => null);
 
@@ -228,10 +224,9 @@ export default function KhanawalLiveMap({
           drawPolyline(path, false);
           setRouteStats({
             distanceKm: Number(backendRoute.distanceKm) || k.distanceKm,
-            durationMin: Number(backendRoute.durationMin) || Math.max(3, Math.round(k.distanceKm * (mode === "foot" ? 12 : 3))),
-            mode,
+            durationMin: Number(backendRoute.durationMin) || Math.max(3, Math.round(k.distanceKm * 3)),
             isFallbackLine: false,
-            trafficAware: mode === "driving",
+            trafficAware: true,
           });
           setRouteLoading(false);
           return;
@@ -248,15 +243,11 @@ export default function KhanawalLiveMap({
             {
               origin,
               destination,
-              travelMode: mode === "foot" ? gmaps.TravelMode.WALKING : gmaps.TravelMode.DRIVING,
-              ...(mode === "driving"
-                ? {
-                    drivingOptions: {
-                      departureTime: new Date(),
-                      trafficModel: gmaps.TrafficModel?.BEST_GUESS || "bestguess",
-                    },
-                  }
-                : {}),
+              travelMode: gmaps.TravelMode.DRIVING,
+              drivingOptions: {
+                departureTime: new Date(),
+                trafficModel: gmaps.TrafficModel?.BEST_GUESS || "bestguess",
+              },
             },
             (res: any, status: string) => {
               if (status === "OK" && res?.routes?.[0]?.overview_path?.length) {
@@ -280,7 +271,6 @@ export default function KhanawalLiveMap({
           setRouteStats({
             distanceKm: Math.max(0.1, Math.round((distMeters / 1000) * 10) / 10),
             durationMin: Math.max(1, Math.round(durSec / 60)),
-            mode,
             isFallbackLine: false,
             trafficAware: Boolean(leg?.duration_in_traffic),
           });
@@ -293,16 +283,14 @@ export default function KhanawalLiveMap({
 
       // 3. Direct geodesic line fallback if Routes/Directions API quota/restriction applies
       drawPolyline([origin, destination], true);
-      const speedKmPerHr = mode === "foot" ? 4.8 : 24;
       setRouteStats({
         distanceKm: k.distanceKm,
-        durationMin: Math.max(2, Math.round((k.distanceKm / speedKmPerHr) * 60)),
-        mode,
+        durationMin: Math.max(2, Math.round((k.distanceKm / 24) * 60)),
         isFallbackLine: true,
       });
       setRouteLoading(false);
     },
-    [centerLat, centerLng, userLat, userLng, clearRoute, drawPolyline, routeMode]
+    [centerLat, centerLng, userLat, userLng, clearRoute, drawPolyline]
   );
 
   const clearRouteRef = useRef(clearRoute);
@@ -756,7 +744,7 @@ export default function KhanawalLiveMap({
           {routeStats && (
             <div className="px-2.5 py-1.5 rounded-[10px] bg-[#edf1e6] border border-[#c6d3b6] text-[11px] font-semibold text-[#4f6439] flex items-center justify-between gap-2">
               <span>
-                {routeStats.mode === "foot" ? "Walk" : "Drive"} · {routeStats.distanceKm} km · ~{routeStats.durationMin} min
+                Route · {routeStats.distanceKm} km · ~{routeStats.durationMin} min
                 {routeStats.trafficAware ? " (live traffic)" : routeStats.isFallbackLine ? " (est.)" : ""}
               </span>
               <button
@@ -773,21 +761,17 @@ export default function KhanawalLiveMap({
             <button
               type="button"
               disabled={routeLoading}
-              onClick={() => handleShowDirections(selectedKitchen, "driving")}
-              className="px-2.5 py-1.5 rounded-[9px] bg-[#edf1e6] hover:bg-[#e1e8d5] text-[#4f6439] border border-[#c6d3b6] text-[11px] font-bold cursor-pointer disabled:opacity-60"
+              onClick={() => handleShowDirections(selectedKitchen)}
+              className="px-3 py-1.5 rounded-[9px] bg-[#edf1e6] hover:bg-[#e1e8d5] text-[#4f6439] border border-[#c6d3b6] text-[11px] font-bold cursor-pointer disabled:opacity-60"
             >
-              {routeLoading ? "Routing..." : "Drive"}
-            </button>
-            <button
-              type="button"
-              disabled={routeLoading}
-              onClick={() => handleShowDirections(selectedKitchen, "foot")}
-              className="px-2.5 py-1.5 rounded-[9px] bg-[#f7f8f4] hover:bg-[#edf1e6] text-[#35423a] border border-[#dfe5d9] text-[11px] font-bold cursor-pointer disabled:opacity-60"
-            >
-              Walk
+              {routeLoading ? "Finding route..." : "Get Directions"}
             </button>
             <a
-              href={`https://www.google.com/maps/dir/?api=1&origin=${centerLat},${centerLng}&destination=${selectedKitchen.lat},${selectedKitchen.lng}&travelmode=${routeMode === "foot" ? "walking" : "driving"}`}
+              href={`https://www.google.com/maps/dir/?api=1&origin=${
+                userLat !== null && userLng !== null && Number.isFinite(Number(userLat)) && Number.isFinite(Number(userLng))
+                  ? `${userLat},${userLng}`
+                  : `${centerLat},${centerLng}`
+              }&destination=${selectedKitchen.lat},${selectedKitchen.lng}&travelmode=driving`}
               target="_blank"
               rel="noreferrer"
               className="px-2.5 py-1.5 rounded-[9px] bg-white border border-[#dfe5d9] hover:border-[#617947] text-[#35423a] text-[11px] font-semibold"

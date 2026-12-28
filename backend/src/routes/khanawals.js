@@ -52,6 +52,7 @@ router.get('/', optionalAuth, async (req, res) => {
     const useExactGps = gpsActive === '1' || gpsActive === 'true';
     const isExplicitCityBrowse = browseCity === '1' || browseCity === 'true';
     const queryLower = useExactGps ? '' : String(q).trim().toLowerCase();
+    const queryPrimaryToken = queryLower.split(',')[0].trim();
     const userLat = lat !== undefined && lat !== '' ? Number(lat) : null;
     const userLng = lng !== undefined && lng !== '' ? Number(lng) : null;
     const hasExplicitGeo =
@@ -100,7 +101,8 @@ router.get('/', optionalAuth, async (req, res) => {
       const menuText = (k.menuItems || []).map((m) => m.name).join(' ');
       const haystack =
         `${k.name} ${k.area} ${k.city} ${k.address} ${k.typeLabel} ${k.todaysSpecial || ''} ${menuText}`.toLowerCase();
-      return haystack.includes(queryLower);
+      if (haystack.includes(queryLower)) return true;
+      return Boolean(queryPrimaryToken && queryPrimaryToken.length >= 2 && haystack.includes(queryPrimaryToken));
     };
 
     // Match searched query against explicit searchCoords, active Cities, or localities — avoid hijacking direct kitchen/dish searches
@@ -115,6 +117,7 @@ router.get('/', optionalAuth, async (req, res) => {
       const citySearchMatch = dbCities.find(
         (c) =>
           c.name.toLowerCase() === queryLower ||
+          (queryPrimaryToken && c.name.toLowerCase() === queryPrimaryToken) ||
           (c.defaultArea && c.defaultArea.toLowerCase().includes(queryLower))
       );
       if (citySearchMatch) {
@@ -201,7 +204,7 @@ router.get('/', optionalAuth, async (req, res) => {
           destLng: k.lng,
           mode: 'driving',
           includePolyline: false,
-          preferOsrmForBulk: true,
+          preferOsrmForBulk: false,
         });
         if (route) {
           roadMetricsById.set(k.id, route);
@@ -222,8 +225,9 @@ router.get('/', optionalAuth, async (req, res) => {
 
     let items = enrichedMealFiltered.filter((k) => {
       if (queryLower) {
-        // Match direct text (kitchen/dish/city) OR nearby within radius of searched locality
-        return matchesText(k) || (Boolean(searchedLocality) && k._viewDist <= maxDist);
+        // Match direct text (kitchen/dish/city) OR nearby searched locality (wider span when browsing a remote city/state)
+        const searchAreaRadius = isRemoteBrowse ? Math.max(maxDist, 25) : maxDist;
+        return matchesText(k) || (Boolean(searchedLocality) && k._viewDist <= searchAreaRadius);
       }
       if (isRemoteBrowse) {
         // User is in City A (e.g. Pune) browsing City B (e.g. Nashik): show kitchens in/near City B!

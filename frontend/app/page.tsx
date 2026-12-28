@@ -8,6 +8,7 @@ import AdCarousel from "@/components/AdCarousel";
 import HowItWorksRoad from "@/components/HowItWorksRoad";
 import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
+import { showToast } from "@/components/Toaster";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { loadGoogleMaps } from "@/lib/googleMaps";
 import { TRANSLATIONS, usePersistedLang } from "@/lib/i18n";
@@ -42,6 +43,9 @@ export default function HomePage() {
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsDisplayLabel, setGpsDisplayLabel] = useState<string | null>(null);
   const [gpsAccuracyNote, setGpsAccuracyNote] = useState<string | null>(null);
+  const [locationGateOpen, setLocationGateOpen] = useState(false);
+  const [locationGateRequesting, setLocationGateRequesting] = useState(false);
+  const [locationGateError, setLocationGateError] = useState<string | null>(null);
   const { cities, setCities } = useCities();
   const [mapCenter, setMapCenter] = useState<{ lat: number; lng: number }>({
     lat: FALLBACK_CITIES[0].lat,
@@ -448,57 +452,78 @@ export default function HomePage() {
     [scrollToMapAndResults]
   );
 
-  function handleUseLocation() {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      alert("Geolocation is not supported in your browser.");
-      return;
-    }
+  const requestLiveLocation = useCallback(
+    (options?: { scrollToResults?: boolean; fromGate?: boolean; silentToast?: boolean }) => {
+      const scrollToResults = options?.scrollToResults ?? true;
+      const fromGate = options?.fromGate ?? false;
+      const silentToast = options?.silentToast ?? false;
 
-    if (watchIdRef.current !== null) {
-      navigator.geolocation.clearWatch(watchIdRef.current);
-      watchIdRef.current = null;
-    }
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        const msg = "Geolocation is not supported in your browser.";
+        if (fromGate) {
+          setLocationGateRequesting(false);
+          setLocationGateError(msg);
+        } else {
+          showToast.error(msg, "Location unavailable");
+        }
+        return;
+      }
 
-    manualLocationLockRef.current = false;
-    shouldScrollOnGpsRef.current = true;
-    setLocatingGps(true);
-    setLocationMode("gps");
-    setSearchedCoords(null);
-    setBrowsingCityExplicitly(false);
-    setIsRemoteBrowse(false);
-    setLocationLabel("Locating GPS...");
-    setUserLocationLabel("Locating GPS...");
-    setGpsDisplayLabel("Locating GPS...");
-    setSearchQuery("Detecting your location...");
-    setDebouncedQuery("");
-    setSortBy("nearest");
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
 
-    const startWatch = () => {
-      watchIdRef.current = navigator.geolocation.watchPosition(
-        (watchPos) => {
-          const next = {
-            lat: Number(watchPos.coords.latitude.toFixed(6)),
-            lng: Number(watchPos.coords.longitude.toFixed(6)),
-          };
-          if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
-            applyResolvedCoordinates(
-              watchPos.coords.latitude,
-              watchPos.coords.longitude,
-              false,
-              watchPos.coords.accuracy
-            );
-          }
-        },
-        () => {
-          // Keep current fix if background watch times out
-        },
-        { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
-      );
-    };
+      manualLocationLockRef.current = false;
+      shouldScrollOnGpsRef.current = scrollToResults;
+      setLocatingGps(true);
+      if (fromGate) {
+        setLocationGateRequesting(true);
+        setLocationGateError(null);
+      }
+      setLocationMode("gps");
+      setSearchedCoords(null);
+      setBrowsingCityExplicitly(false);
+      setIsRemoteBrowse(false);
+      setLocationLabel("Locating GPS...");
+      setUserLocationLabel("Locating GPS...");
+      setGpsDisplayLabel("Locating GPS...");
+      setSearchQuery("Detecting your location...");
+      setDebouncedQuery("");
+      setSortBy("nearest");
 
-    // High accuracy first so desktop/mobile don't jump to coarse ISP tower cities (like Nashik)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      const startWatch = () => {
+        watchIdRef.current = navigator.geolocation.watchPosition(
+          (watchPos) => {
+            const next = {
+              lat: Number(watchPos.coords.latitude.toFixed(6)),
+              lng: Number(watchPos.coords.longitude.toFixed(6)),
+            };
+            if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
+              applyResolvedCoordinates(
+                watchPos.coords.latitude,
+                watchPos.coords.longitude,
+                false,
+                watchPos.coords.accuracy
+              );
+            }
+          },
+          () => {
+            // Keep current fix if background watch times out
+          },
+          { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+        );
+      };
+
+      const onGpsSuccess = (pos: GeolocationPosition) => {
+        if (typeof window !== "undefined") {
+          window.sessionStorage.setItem("khanawal_loc_gate_done", "1");
+        }
+        if (fromGate) {
+          setLocationGateRequesting(false);
+          setLocationGateError(null);
+          setLocationGateOpen(false);
+        }
         applyResolvedCoordinates(
           pos.coords.latitude,
           pos.coords.longitude,
@@ -506,44 +531,84 @@ export default function HomePage() {
           pos.coords.accuracy
         );
         startWatch();
-      },
-      (err) => {
-        if (err?.code === 1) {
-          setLocatingGps(false);
-          shouldScrollOnGpsRef.current = false;
-          setSearchQuery("");
-          stopLiveLocation(city);
-          alert(
-            "Location permission was denied. Allow location access in browser settings or click directly on the map to drop a pin."
+        if (!silentToast) {
+          showToast.success(
+            "Your live location is set as your starting point on the map.",
+            "Live Location Enabled"
           );
-          return;
         }
-        // Retry once without high-accuracy timeout; avoid unreliable IP geolocation hubs
-        navigator.geolocation.getCurrentPosition(
-          (fallbackPos) => {
-            applyResolvedCoordinates(
-              fallbackPos.coords.latitude,
-              fallbackPos.coords.longitude,
-              shouldScrollOnGpsRef.current,
-              fallbackPos.coords.accuracy
+      };
+
+      const handleFinalFailure = (message: string) => {
+        setLocatingGps(false);
+        shouldScrollOnGpsRef.current = false;
+        setSearchQuery("");
+        stopLiveLocation(city);
+        if (fromGate) {
+          setLocationGateRequesting(false);
+          setLocationGateError(message);
+          setLocationGateOpen(true);
+        } else {
+          showToast.error(message, "Location Access");
+        }
+      };
+
+      // High accuracy first so desktop/mobile don't jump to coarse ISP tower cities (like Nashik)
+      navigator.geolocation.getCurrentPosition(
+        onGpsSuccess,
+        (err) => {
+          if (err?.code === 1) {
+            handleFinalFailure(
+              "Location permission was denied. Please allow location access in your browser settings and try again."
             );
-            startWatch();
-          },
-          () => {
-            setLocatingGps(false);
-            shouldScrollOnGpsRef.current = false;
-            setSearchQuery("");
-            stopLiveLocation(city);
-            alert(
-              "Unable to read device GPS automatically. Please allow location access or click anywhere on the map to pin your exact spot."
-            );
-          },
-          { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 }
-        );
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
-    );
+            return;
+          }
+          // Retry once without high-accuracy timeout; avoid unreliable IP geolocation hubs
+          navigator.geolocation.getCurrentPosition(
+            onGpsSuccess,
+            () => {
+              handleFinalFailure(
+                "Unable to read device GPS right now. Try again or continue and pick any area on the map."
+              );
+            },
+            { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 }
+          );
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+      );
+    },
+    [applyResolvedCoordinates, city, stopLiveLocation]
+  );
+
+  function handleUseLocation() {
+    requestLiveLocation({ scrollToResults: true, fromGate: false });
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const alreadyHandled = window.sessionStorage.getItem("khanawal_loc_gate_done") === "1";
+
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((perm) => {
+          if (perm.state === "granted") {
+            requestLiveLocation({ scrollToResults: false, fromGate: true, silentToast: true });
+          } else if (!alreadyHandled) {
+            setLocationGateOpen(true);
+          }
+        })
+        .catch(() => {
+          if (!alreadyHandled) {
+            setLocationGateOpen(true);
+          }
+        });
+    } else if (!alreadyHandled) {
+      queueMicrotask(() => setLocationGateOpen(true));
+    }
+    // Run once on initial page entry
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleLogout() {
     clearStoredAuth();
@@ -1135,6 +1200,77 @@ export default function HomePage() {
       </footer>
 
       {/* Modals */}
+      {locationGateOpen && (
+        <div
+          className="fixed inset-0 z-[1200] bg-[#141c17]/60 backdrop-blur-xs grid place-items-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="location-gate-title"
+        >
+          <div className="w-full max-w-[420px] rounded-[24px] bg-white border border-[#dfe5d9] p-6 shadow-[0_24px_60px_rgba(20,28,23,0.28)] space-y-4 text-center">
+            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#edf1e6] text-[#617947] grid place-items-center">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-7 h-7"
+                aria-hidden="true"
+              >
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
+              </svg>
+            </div>
+
+            <div className="space-y-1.5">
+              <h2
+                id="location-gate-title"
+                className="font-playfair font-bold text-[22px] text-[#202b24] m-0"
+              >
+                Allow Live Location Access
+              </h2>
+              <p className="text-[13.5px] leading-relaxed text-[#58645d] m-0">
+                Share your live location so we can pin you on the map and show accurate distances &amp; directions from where you are — even when browsing shops in other cities.
+              </p>
+            </div>
+
+            {locationGateError && (
+              <div className="rounded-[12px] border border-[#e7b9b2] bg-[#fdf2f0] px-3.5 py-2.5 text-[12px] text-[#8d2e25] text-left">
+                {locationGateError}
+              </div>
+            )}
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                disabled={locationGateRequesting}
+                onClick={() => requestLiveLocation({ scrollToResults: false, fromGate: true })}
+                className="w-full rounded-full bg-[#617947] hover:bg-[#4f6439] text-white py-3 px-5 text-[14px] font-bold shadow-[0_8px_20px_rgba(97,121,71,0.28)] cursor-pointer transition disabled:opacity-65"
+              >
+                {locationGateRequesting ? "Detecting Your Live Location..." : "Allow Location & Enter"}
+              </button>
+
+              <button
+                type="button"
+                disabled={locationGateRequesting}
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.sessionStorage.setItem("khanawal_loc_gate_done", "1");
+                  }
+                  setLocationGateOpen(false);
+                }}
+                className="w-full rounded-full border border-[#dfe5d9] bg-[#fafbf8] hover:bg-[#f1f4ed] text-[#536058] py-2.5 px-4 text-[12.5px] font-semibold cursor-pointer transition"
+              >
+                Continue with City Selection
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <LoginModal
         open={loginOpen}
         lang={lang}
