@@ -262,14 +262,175 @@ function haversineKm(lat1, lng1, lat2, lng2) {
 /** Extract lat/lng coordinates from common Google Maps URL formats. */
 function extractCoordsFromGoogleMapsUrl(url) {
   if (!url) return null;
-  const text = String(url);
-  const match = text.match(/(?:@|[?&](?:q|ll)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
-  if (!match) return null;
-  const lat = Number(match[1]);
-  const lng = Number(match[2]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-  return { lat, lng };
+  const text = String(url).trim();
+  const match = text.match(/(?:@|[?&](?:q|ll|query)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+  if (match) {
+    const lat = Number(match[1]);
+    const lng = Number(match[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+  }
+  const pbMatch = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (pbMatch) {
+    const lat = Number(pbMatch[1]);
+    const lng = Number(pbMatch[2]);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      return { lat, lng };
+    }
+  }
+  return null;
+}
+
+/**
+ * Expand Google Maps / GMB short links (maps.app.goo.gl, goo.gl) and resolve exact coordinates
+ * either from URL coordinates (@lat,lng, !3d!4d, ?q=) or from the expanded GMB Place name/address.
+ */
+async function resolveGoogleMapsUrlCoords(rawUrl) {
+  const input = String(rawUrl || '').trim();
+  if (!input) return null;
+
+  const direct = extractCoordsFromGoogleMapsUrl(input);
+  if (direct) {
+    return { ...direct, resolvedUrl: input, label: null };
+  }
+
+  let finalUrl = input;
+  const isShortOrHttp = /^https?:\/\//i.test(input);
+  if (isShortOrHttp) {
+    try {
+      const res = await fetch(input, {
+        method: 'GET',
+        redirect: 'follow',
+        headers: { 'User-Agent': 'Mozilla/5.0 KhaanawalBot/1.0' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.url) finalUrl = res.url;
+      const expandedDirect = extractCoordsFromGoogleMapsUrl(finalUrl);
+      if (expandedDirect) {
+        return { ...expandedDirect, resolvedUrl: finalUrl, label: null };
+      }
+      // Fallback: some Google Maps share responses embed !3d..!4d.. or @lat,lng in page HTML/meta
+      const html = await res.text().catch(() => '');
+      const htmlCoords = extractCoordsFromGoogleMapsUrl(html.slice(0, 20000));
+      if (htmlCoords) {
+        return { ...htmlCoords, resolvedUrl: finalUrl, label: null };
+      }
+    } catch {
+      // Fall back to parsing place text below
+    }
+  }
+
+  // Extract readable place/address query from /maps/place/<Place+Name+Address>/ or ?q=<text>
+  let placeQuery = '';
+  try {
+    const parsed = new URL(finalUrl);
+    const placeMatch = parsed.pathname.match(/\/maps\/place\/([^/]+)/i);
+    if (placeMatch && placeMatch[1]) {
+      placeQuery = decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim();
+    } else if (parsed.searchParams.get('q')) {
+      placeQuery = String(parsed.searchParams.get('q')).trim();
+    } else if (parsed.searchParams.get('query')) {
+      placeQuery = String(parsed.searchParams.get('query')).trim();
+    }
+  } catch {
+    // Non-URL text fallback
+  }
+
+  if (placeQuery && !/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(placeQuery)) {
+    const resolved = await resolveLocalityCoords(placeQuery, '').catch(() => null);
+    if (resolved && Number.isFinite(resolved.lat) && Number.isFinite(resolved.lng)) {
+      return {
+        lat: Number(resolved.lat),
+        lng: Number(resolved.lng),
+        resolvedUrl: finalUrl,
+        label: placeQuery,
+      };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Strictly resolve a kitchen's coordinates following user-provided GMB link FIRST,
+ * then explicit map pin coordinates, then filled address + area + city.
+ */
+async function resolveKhanawalCoordinates({
+  googleMapsUrl,
+  lat,
+  lng,
+  address,
+  area,
+  city,
+  name,
+  preferGmbOverPin = false,
+}) {
+  const cleanCity = String(city || '').trim();
+  const cleanArea = String(area || '').trim();
+  const cleanAddress = String(address || '').trim();
+  const isDefaultPuneCoords = (testLat, testLng) =>
+    Math.abs(testLat - 18.5074) < 0.0006 && Math.abs(testLng - 73.8077) < 0.0006;
+
+  const explicitLat = lat !== undefined && lat !== '' && lat !== null ? Number(lat) : NaN;
+  const explicitLng = lng !== undefined && lng !== '' && lng !== null ? Number(lng) : NaN;
+  const hasExplicitValid =
+    Number.isFinite(explicitLat) &&
+    Number.isFinite(explicitLng) &&
+    !(isDefaultPuneCoords(explicitLat, explicitLng) && cleanCity && cleanCity.toLowerCase() !== 'pune');
+
+  const gmbStr = String(googleMapsUrl || '').trim();
+  const isGmbDefaultPuneStub =
+    Boolean(gmbStr) &&
+    cleanCity &&
+    cleanCity.toLowerCase() !== 'pune' &&
+    Boolean(extractCoordsFromGoogleMapsUrl(gmbStr)) &&
+    isDefaultPuneCoords(
+      extractCoordsFromGoogleMapsUrl(gmbStr).lat,
+      extractCoordsFromGoogleMapsUrl(gmbStr).lng
+    );
+
+  // 1. Strict GMB / Google Maps link priority when present (and not stale Pune stub for non-Pune city)
+  if (gmbStr && !isGmbDefaultPuneStub) {
+    const isRichGmbLink =
+      !extractCoordsFromGoogleMapsUrl(gmbStr) ||
+      /maps\.app\.goo\.gl|goo\.gl|\/maps\/place\//i.test(gmbStr) ||
+      preferGmbOverPin;
+    if (isRichGmbLink || !hasExplicitValid) {
+      const gmbCoords = await resolveGoogleMapsUrlCoords(gmbStr).catch(() => null);
+      if (gmbCoords) {
+        return { lat: gmbCoords.lat, lng: gmbCoords.lng, source: 'gmb' };
+      }
+    }
+  }
+
+  // 2. Explicit custom pin filled on VendorMapPicker / form
+  if (hasExplicitValid) {
+    return { lat: explicitLat, lng: explicitLng, source: 'pin' };
+  }
+
+  // 3. Geocode exact address + area + city filled by the vendor/admin
+  const queries = [
+    [cleanAddress, cleanArea, cleanCity].filter(Boolean).join(', '),
+    [cleanArea, cleanCity].filter(Boolean).join(', '),
+    [name, cleanArea, cleanCity].filter(Boolean).join(', '),
+    cleanCity,
+  ].filter((q, idx, arr) => q && arr.indexOf(q) === idx);
+
+  for (const q of queries) {
+    const geo = await resolveLocalityCoords(q, cleanCity).catch(() => null);
+    if (geo && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
+      return { lat: Number(geo.lat), lng: Number(geo.lng), source: 'address' };
+    }
+  }
+
+  const cityKey = Object.keys(CITY_CENTERS).find(
+    (k) => k.toLowerCase() === cleanCity.toLowerCase()
+  );
+  if (cityKey) {
+    return { ...CITY_CENTERS[cityKey], source: 'city_center' };
+  }
+  return { ...CITY_CENTERS.Pune, source: 'fallback' };
 }
 
 /** Project shop coordinates around the centered user pin (53%, 49%) for the map view. */
@@ -591,5 +752,7 @@ module.exports = {
   clamp,
   haversineKm,
   extractCoordsFromGoogleMapsUrl,
+  resolveGoogleMapsUrlCoords,
+  resolveKhanawalCoordinates,
   computeRelativeMapPin,
 };

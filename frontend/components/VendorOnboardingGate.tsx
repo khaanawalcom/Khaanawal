@@ -631,6 +631,28 @@ export default function VendorOnboardingGate({
     }
   }
 
+  async function handleResolveGmbUrl(rawUrl: string) {
+    const clean = rawUrl.trim();
+    if (!clean) return;
+    try {
+      const res = await apiFetch<{ lat: number; lng: number; label?: string }>(
+        `/api/khanawals/resolve-gmb?url=${encodeURIComponent(clean)}`
+      );
+      setLat(res.lat.toFixed(6));
+      setLng(res.lng.toFixed(6));
+      setError("");
+      showToast.success(
+        res.label ? `GMB pin synced: ${res.label}` : "Exact GMB coordinates synced on map."
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not resolve coordinates from that Google Maps link."
+      );
+    }
+  }
+
   function handleUseGps() {
     if (!navigator.geolocation) {
       setError("Browser GPS is unavailable on this device.");
@@ -1493,12 +1515,21 @@ export default function VendorOnboardingGate({
                 <label className="block text-[11.5px] font-semibold mb-1">
                   {o.googleMapsUrlLabel}
                 </label>
-                <input
-                  value={googleMapsUrl}
-                  onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                  placeholder="https://maps.google.com/?q=..."
-                  className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    value={googleMapsUrl}
+                    onChange={(e) => setGoogleMapsUrl(e.target.value)}
+                    placeholder="https://maps.app.goo.gl/... or https://maps.google.com/?q=..."
+                    className="flex-1 min-w-0 p-2 border border-[#e7e9e2] rounded-[9px] text-[12.5px] bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleResolveGmbUrl(googleMapsUrl)}
+                    className="px-3 rounded-[9px] bg-[#f4f7ef] hover:bg-[#edf1e6] border border-[#c6d3b6] text-[#617947] text-[11px] font-bold cursor-pointer shrink-0"
+                  >
+                    Sync GMB Pin
+                  </button>
+                </div>
               </div>
             </div>
 

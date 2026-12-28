@@ -4,9 +4,7 @@ const prisma = require('../lib/prisma');
 const { optionalAuth, requireRole, logAudit } = require('../middleware/auth');
 const {
   clamp,
-  CITY_CENTERS,
-  extractCoordsFromGoogleMapsUrl,
-  resolveLocalityCoords,
+  resolveKhanawalCoordinates,
 } = require('../lib/geo');
 const {
   resolveVendorPlan,
@@ -189,26 +187,18 @@ router.post('/enroll', optionalAuth, async (req, res) => {
             },
           ];
 
-    const extractedCoords = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
-    const explicitLat = parseFloat(lat);
-    const explicitLng = parseFloat(lng);
-    const hasCustomCoords =
-      Number.isFinite(explicitLat) &&
-      Number.isFinite(explicitLng) &&
-      !(Math.abs(explicitLat - 18.5074) < 0.0005 && Math.abs(explicitLng - 73.8077) < 0.0005);
-    const areaGeo =
-      !extractedCoords && !hasCustomCoords
-        ? await resolveLocalityCoords(`${area}, ${city}`, city).catch(() => null)
-        : null;
-    const cityKey = Object.keys(CITY_CENTERS).find(
-      (k) => k.toLowerCase() === String(city || '').trim().toLowerCase()
-    );
-    const resolvedLat =
-      extractedCoords?.lat ??
-      (hasCustomCoords ? explicitLat : areaGeo?.lat ?? CITY_CENTERS[cityKey || 'Pune'].lat);
-    const resolvedLng =
-      extractedCoords?.lng ??
-      (hasCustomCoords ? explicitLng : areaGeo?.lng ?? CITY_CENTERS[cityKey || 'Pune'].lng);
+    const resolvedLoc = await resolveKhanawalCoordinates({
+      googleMapsUrl,
+      lat,
+      lng,
+      address,
+      area,
+      city,
+      name,
+      preferGmbOverPin: Boolean(googleMapsUrl && String(googleMapsUrl).trim()),
+    });
+    const resolvedLat = resolvedLoc.lat;
+    const resolvedLng = resolvedLoc.lng;
 
     const khanawal = await prisma.transaction(async (tx) => {
       const created = await tx.orm.public.Khanawal.create({
@@ -417,11 +407,36 @@ router.post('/onboarding/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) 
     const typeLabel =
       kind === 'nonveg' ? 'Non-Veg' : kind === 'both' ? 'Veg & Non-Veg' : kind === 'veg' ? 'Pure Veg' : undefined;
 
-    const extracted = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
-    const parsedLat =
-      lat !== undefined && lat !== '' && Number.isFinite(Number(lat)) ? Number(lat) : extracted?.lat;
-    const parsedLng =
-      lng !== undefined && lng !== '' && Number.isFinite(Number(lng)) ? Number(lng) : extracted?.lng;
+    const effectiveGmbUrl =
+      googleMapsUrl !== undefined ? String(googleMapsUrl).trim() : check.shop.googleMapsUrl;
+    const gmbChanged =
+      googleMapsUrl !== undefined &&
+      String(googleMapsUrl).trim() &&
+      String(googleMapsUrl).trim() !== String(check.shop.googleMapsUrl || '').trim();
+    const shouldResolveCoords =
+      gmbChanged ||
+      lat !== undefined ||
+      lng !== undefined ||
+      address !== undefined ||
+      area !== undefined ||
+      city !== undefined;
+
+    let parsedLat;
+    let parsedLng;
+    if (shouldResolveCoords) {
+      const resolvedLoc = await resolveKhanawalCoordinates({
+        googleMapsUrl: effectiveGmbUrl,
+        lat: lat !== undefined && lat !== '' ? lat : check.shop.lat,
+        lng: lng !== undefined && lng !== '' ? lng : check.shop.lng,
+        address: address !== undefined ? address : check.shop.address,
+        area: area !== undefined ? area : check.shop.area,
+        city: city !== undefined ? city : check.shop.city,
+        name: name !== undefined ? name : check.shop.name,
+        preferGmbOverPin: Boolean(gmbChanged || (effectiveGmbUrl && !String(effectiveGmbUrl).includes('maps.google.com/?q='))),
+      });
+      parsedLat = resolvedLoc.lat;
+      parsedLng = resolvedLoc.lng;
+    }
     const parsedDistance =
       distanceKm !== undefined && distanceKm !== '' && !Number.isNaN(Number(distanceKm))
         ? Math.max(0.1, Number(distanceKm))
@@ -662,15 +677,36 @@ router.patch('/listing/:id', requireRole('VENDOR', 'ADMIN'), async (req, res) =>
         ? Math.max(1, Math.round(Number(travelTimeMin)))
         : undefined;
 
-    const extracted = extractCoordsFromGoogleMapsUrl(googleMapsUrl);
-    const parsedLat =
-      lat !== undefined && lat !== '' && Number.isFinite(Number(lat))
-        ? Number(lat)
-        : extracted?.lat;
-    const parsedLng =
-      lng !== undefined && lng !== '' && Number.isFinite(Number(lng))
-        ? Number(lng)
-        : extracted?.lng;
+    const effectiveGmbUrl =
+      googleMapsUrl !== undefined ? String(googleMapsUrl).trim() : check.shop.googleMapsUrl;
+    const gmbChanged =
+      googleMapsUrl !== undefined &&
+      String(googleMapsUrl).trim() &&
+      String(googleMapsUrl).trim() !== String(check.shop.googleMapsUrl || '').trim();
+    const shouldResolveCoords =
+      gmbChanged ||
+      lat !== undefined ||
+      lng !== undefined ||
+      address !== undefined ||
+      area !== undefined ||
+      city !== undefined;
+
+    let parsedLat;
+    let parsedLng;
+    if (shouldResolveCoords) {
+      const resolvedLoc = await resolveKhanawalCoordinates({
+        googleMapsUrl: effectiveGmbUrl,
+        lat: lat !== undefined && lat !== '' ? lat : check.shop.lat,
+        lng: lng !== undefined && lng !== '' ? lng : check.shop.lng,
+        address: address !== undefined ? address : check.shop.address,
+        area: area !== undefined ? area : check.shop.area,
+        city: city !== undefined ? city : check.shop.city,
+        name: name !== undefined ? name : check.shop.name,
+        preferGmbOverPin: Boolean(gmbChanged || (effectiveGmbUrl && !String(effectiveGmbUrl).includes('maps.google.com/?q='))),
+      });
+      parsedLat = resolvedLoc.lat;
+      parsedLng = resolvedLoc.lng;
+    }
     const parsedMapX =
       mapX !== undefined && mapX !== '' && Number.isFinite(Number(mapX))
         ? Math.round(clamp(Number(mapX), 8, 88))

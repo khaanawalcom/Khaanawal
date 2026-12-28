@@ -10,6 +10,7 @@ const {
   resolveLocalityCoords,
   reverseGeocodeCoords,
   computeGoogleRoute,
+  resolveGoogleMapsUrlCoords,
 } = require('../lib/geo');
 
 const router = express.Router();
@@ -348,6 +349,25 @@ router.get('/cities', async (_req, res) => {
       .all();
     cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
     res.json({ cities });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/khanawals/resolve-gmb?url=... -> Expand GMB short links & extract exact lat/lng
+router.get('/resolve-gmb', async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!rawUrl) {
+      return res.status(400).json({ error: 'Google Maps URL is required.' });
+    }
+    const resolved = await resolveGoogleMapsUrlCoords(rawUrl);
+    if (!resolved) {
+      return res.status(422).json({
+        error: 'Could not resolve coordinates from this Google Maps link. Try pasting the full place URL or picking your shop on the map.',
+      });
+    }
+    res.json(resolved);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

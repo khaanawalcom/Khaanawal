@@ -422,15 +422,39 @@ export default function VendorDashboardPage() {
     await loadDashboard(false);
   }
 
-  function handleExtractCoordsFromUrl() {
-    const match = googleMapsUrl.match(/(?:@|[?&](?:q|ll)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
-    if (!match) {
-      setErrorMsg("Could not find coordinates in that Google Maps link (expected @lat,lng or ?q=lat,lng).");
+  async function handleExtractCoordsFromUrl() {
+    const cleanUrl = googleMapsUrl.trim();
+    if (!cleanUrl) {
+      setErrorMsg("Please paste a Google Maps / GMB link first.");
       return;
     }
-    setErrorMsg("");
-    setLat(match[1]);
-    setLng(match[2]);
+    const match = cleanUrl.match(/(?:@|[?&](?:q|ll|query)=)(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+    if (match) {
+      setErrorMsg("");
+      setLat(match[1]);
+      setLng(match[2]);
+      showToast.success("Extracted exact map coordinates from Google Maps link.");
+      return;
+    }
+    try {
+      setErrorMsg("");
+      const resolved = await apiFetch<{ lat: number; lng: number; label?: string }>(
+        `/api/khanawals/resolve-gmb?url=${encodeURIComponent(cleanUrl)}`
+      );
+      setLat(String(resolved.lat));
+      setLng(String(resolved.lng));
+      showToast.success(
+        resolved.label
+          ? `GMB pin synced to ${resolved.label}`
+          : "Exact GMB location coordinates synced to map."
+      );
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Could not resolve coordinates from this Google Maps link."
+      );
+    }
   }
 
   function handleUseVendorGps() {
