@@ -187,14 +187,41 @@ async function resolveLocalityCoords(query, cityHint = '') {
         }),
         signal: AbortSignal.timeout(3500),
       });
-      if (!pRes.ok) return null;
-      const pData = await pRes.json();
-      const firstPlace = Array.isArray(pData?.places) ? pData.places[0] : null;
-      const lat = Number(firstPlace?.location?.latitude);
-      const lng = Number(firstPlace?.location?.longitude);
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        const firstPlace = Array.isArray(pData?.places) ? pData.places[0] : null;
+        const lat = Number(firstPlace?.location?.latitude);
+        const lng = Number(firstPlace?.location?.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+          const parts = pickGoogleAddressParts(firstPlace);
+          return { label: parts.label || firstPlace?.displayName?.text || clean, lat, lng };
+        }
+      }
+    } catch {
+      // Fall through to Nominatim
+    }
+
+    // OpenStreetMap Nominatim fallback if Google Geocoding/Places permissions are pending
+    try {
+      const nRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=${encodeURIComponent(
+          addressText
+        )}`,
+        {
+          headers: { 'User-Agent': 'KhaanawalPlatform/1.0 (https://khaanawal.com)' },
+          signal: AbortSignal.timeout(3500),
+        }
+      );
+      if (!nRes.ok) return null;
+      const nData = await nRes.json();
+      const first = Array.isArray(nData) ? nData[0] : null;
+      const lat = Number(first?.lat);
+      const lng = Number(first?.lon);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-      const parts = pickGoogleAddressParts(firstPlace);
-      return { label: parts.label || firstPlace?.displayName?.text || clean, lat, lng };
+      const label = first?.display_name
+        ? String(first.display_name).split(',').slice(0, 2).join(', ').trim()
+        : clean;
+      return { label, lat, lng };
     } catch {
       return null;
     }
@@ -325,8 +352,47 @@ async function reverseGeocodeCoords(lat, lng) {
         }
       }
     } catch {
-      // Fall back to nearest built-in area below
+      // Fall through to Nominatim
     }
+  }
+
+  // OpenStreetMap Nominatim reverse-geocode fallback if Google Geocoding/Places is unavailable
+  try {
+    const nRes = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
+        cleanLat
+      )}&lon=${encodeURIComponent(cleanLng)}`,
+      {
+        headers: { 'User-Agent': 'KhaanawalPlatform/1.0 (https://khaanawal.com)' },
+        signal: AbortSignal.timeout(3500),
+      }
+    );
+    if (nRes.ok) {
+      const nData = await nRes.json();
+      const addr = nData?.address || {};
+      const area =
+        addr.suburb ||
+        addr.neighbourhood ||
+        addr.quarter ||
+        addr.road ||
+        addr.village ||
+        addr.town ||
+        '';
+      const city = addr.city || addr.town || addr.state_district || addr.county || '';
+      const parts = [...new Set([area, city].filter(Boolean).map((s) => String(s).trim()))];
+      const label =
+        parts.join(', ') ||
+        (nData?.display_name
+          ? String(nData.display_name).split(',').slice(0, 2).join(', ').trim()
+          : '');
+      if (label) {
+        const parsed = { label, area: area || label, city };
+        reverseGeocodeCache.set(cacheKey, parsed);
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall back to nearest built-in area below
   }
 
   if (nearestArea && nearestDist <= 25) {
