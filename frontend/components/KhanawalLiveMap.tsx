@@ -12,6 +12,78 @@ import {
 import { getShopOpenStatus } from "@/lib/shifts";
 import { Khanawal } from "@/lib/types";
 
+interface RouteStep {
+  instruction: string;
+  maneuver: string;
+  distanceMeters: number;
+  durationSec: number;
+  endLat: number | null;
+  endLng: number | null;
+}
+
+function approxMetersCoords(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const dLat = (lat1 - lat2) * 111320;
+  const dLng = (lng1 - lng2) * 111320 * Math.cos((lat1 * Math.PI) / 180);
+  return Math.hypot(dLat, dLng);
+}
+
+function formatDistanceLabel(distanceMeters: number | undefined, fallbackKm: number): string {
+  if (typeof distanceMeters === "number" && Number.isFinite(distanceMeters) && distanceMeters > 0) {
+    if (distanceMeters < 1000) {
+      return `${Math.max(10, Math.round(distanceMeters / 10) * 10)} m`;
+    }
+    return `${(Math.round((distanceMeters / 1000) * 10) / 10).toFixed(1)} km`;
+  }
+  return `${fallbackKm} km`;
+}
+
+function stripHtmlTags(raw: string): string {
+  return String(raw || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function formatEtaClock(durationMin: number): string {
+  const eta = new Date(Date.now() + Math.max(1, durationMin) * 60_000);
+  return eta.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function renderManeuverArrow(maneuver: string) {
+  const m = String(maneuver || "").toUpperCase();
+  if (m.includes("LEFT")) {
+    return (
+      <svg viewBox="0 0 24 24" className="w-7 h-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10a4 4 0 0 1 4 4v7" />
+      </svg>
+    );
+  }
+  if (m.includes("RIGHT")) {
+    return (
+      <svg viewBox="0 0 24 24" className="w-7 h-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m15 14 5-5-5-5" />
+        <path d="M20 9H10a4 4 0 0 0-4 4v7" />
+      </svg>
+    );
+  }
+  if (m.includes("UTURN")) {
+    return (
+      <svg viewBox="0 0 24 24" className="w-7 h-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10.5a4.5 4.5 0 0 1 0 9H11" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" className="w-7 h-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m12 5 6 6" />
+      <path d="m12 5-6 6" />
+      <path d="M12 5v14" />
+    </svg>
+  );
+}
+
 interface KhanawalLiveMapProps {
   khanawals: Khanawal[];
   centerLat: number;
@@ -31,7 +103,7 @@ interface KhanawalLiveMapProps {
   focusRequest?: { id: string; seq: number } | null;
   onHover: (id: string | null) => void;
   onSelectKhanawal: (slug: string) => void;
-  onDropLocation: (lat: number, lng: number) => void;
+  onDropLocation?: (lat: number, lng: number) => void;
   onRequestLiveLocation: () => void;
   onStopLiveLocation: () => void;
 }
@@ -129,11 +201,16 @@ export default function KhanawalLiveMap({
   const [selectedKitchenId, setSelectedKitchenId] = useState<string | null>(null);
   const [routeStats, setRouteStats] = useState<{
     distanceKm: number;
+    distanceMeters?: number;
     durationMin: number;
+    steps: RouteStep[];
     isFallbackLine?: boolean;
     trafficAware?: boolean;
   } | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [navPausedFollow, setNavPausedFollow] = useState(false);
+  const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [showTraffic, setShowTraffic] = useState(true);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -162,6 +239,9 @@ export default function KhanawalLiveMap({
       routePolylineRef.current = null;
     }
     setRouteStats(null);
+    setIsNavigating(false);
+    setNavPausedFollow(false);
+    setActiveStepIndex(0);
   }, []);
 
   const drawPolyline = useCallback(
@@ -203,12 +283,16 @@ export default function KhanawalLiveMap({
   );
 
   const handleShowDirections = useCallback(
-    async (k: Khanawal) => {
+    async (k: Khanawal, options?: { startNav?: boolean }) => {
       const gmaps = gmapsRef.current;
       const map = mapRef.current;
       if (!gmaps || !map) return;
 
-      clearRoute();
+      const shouldStartNav = Boolean(options?.startNav);
+      if (routePolylineRef.current) {
+        routePolylineRef.current.setMap(null);
+        routePolylineRef.current = null;
+      }
       setRouteLoading(true);
 
       const hasUserOrigin =
@@ -221,13 +305,26 @@ export default function KhanawalLiveMap({
         : { lat: centerLat, lng: centerLng };
       const destination = { lat: k.lat, lng: k.lng };
 
+      const finishNavigationCenter = () => {
+        if (!shouldStartNav) return;
+        setActiveStepIndex(0);
+        setNavPausedFollow(false);
+        setIsNavigating(true);
+        map.panTo(origin);
+        if ((map.getZoom?.() || 13) < 17) {
+          map.setZoom(17);
+        }
+      };
+
       try {
-        // 1. Primary: Backend Google Routes API v2 proxy (accurate live traffic route from user's starting point)
+        // 1. Primary: Backend Google Routes API v2 proxy (accurate live traffic route + turn-by-turn steps)
         const backendRoute = await apiFetch<{
           fallback?: boolean;
           distanceKm?: number;
+          distanceMeters?: number;
           durationMin?: number;
           path?: [number, number][];
+          steps?: RouteStep[];
         }>("/api/khanawals/route", {
           method: "POST",
           body: JSON.stringify({
@@ -244,11 +341,14 @@ export default function KhanawalLiveMap({
           drawPolyline(path, false);
           setRouteStats({
             distanceKm: Number(backendRoute.distanceKm) || k.distanceKm,
-            durationMin: Number(backendRoute.durationMin) || Math.max(3, Math.round(k.distanceKm * 3)),
+            distanceMeters: Number(backendRoute.distanceMeters) || undefined,
+            durationMin: Number(backendRoute.durationMin) || Math.max(1, Math.round(k.distanceKm * 3)),
+            steps: Array.isArray(backendRoute.steps) ? backendRoute.steps : [],
             isFallbackLine: false,
             trafficAware: true,
           });
           setRouteLoading(false);
+          finishNavigationCenter();
           return;
         }
 
@@ -287,14 +387,27 @@ export default function KhanawalLiveMap({
           }));
           const distMeters = Number(leg?.distance?.value || 0);
           const durSec = Number(leg?.duration_in_traffic?.value || leg?.duration?.value || 0);
+          const parsedSteps: RouteStep[] = Array.isArray(leg?.steps)
+            ? leg.steps.map((s: any) => ({
+                instruction: stripHtmlTags(s?.instructions || ""),
+                maneuver: String(s?.maneuver || "STRAIGHT").toUpperCase(),
+                distanceMeters: Number(s?.distance?.value || 0),
+                durationSec: Number(s?.duration?.value || 0),
+                endLat: s?.end_location?.lat?.() ?? null,
+                endLng: s?.end_location?.lng?.() ?? null,
+              }))
+            : [];
           drawPolyline(path, false);
           setRouteStats({
             distanceKm: Math.max(0.1, Math.round((distMeters / 1000) * 10) / 10),
+            distanceMeters: distMeters || undefined,
             durationMin: Math.max(1, Math.round(durSec / 60)),
+            steps: parsedSteps,
             isFallbackLine: false,
             trafficAware: Boolean(leg?.duration_in_traffic),
           });
           setRouteLoading(false);
+          finishNavigationCenter();
           return;
         }
       } catch {
@@ -303,14 +416,37 @@ export default function KhanawalLiveMap({
 
       // 3. Direct geodesic line fallback if Routes/Directions API quota/restriction applies
       drawPolyline([origin, destination], true);
+      const fallbackMeters = Math.round(approxMetersCoords(origin.lat, origin.lng, destination.lat, destination.lng));
       setRouteStats({
         distanceKm: k.distanceKm,
-        durationMin: Math.max(2, Math.round((k.distanceKm / 24) * 60)),
+        distanceMeters: fallbackMeters,
+        durationMin: Math.max(1, Math.round((k.distanceKm / 24) * 60)),
+        steps: [
+          {
+            instruction: `Head toward ${k.name}`,
+            maneuver: "STRAIGHT",
+            distanceMeters: fallbackMeters,
+            durationSec: Math.max(60, Math.round((k.distanceKm / 24) * 3600)),
+            endLat: destination.lat,
+            endLng: destination.lng,
+          },
+        ],
         isFallbackLine: true,
       });
       setRouteLoading(false);
+      finishNavigationCenter();
     },
-    [centerLat, centerLng, userLat, userLng, clearRoute, drawPolyline]
+    [centerLat, centerLng, userLat, userLng, drawPolyline]
+  );
+
+  const handleStartNavigation = useCallback(
+    async (k: Khanawal) => {
+      if (userLat === null || userLng === null) {
+        onRequestLiveLocation();
+      }
+      await handleShowDirections(k, { startNav: true });
+    },
+    [handleShowDirections, onRequestLiveLocation, userLat, userLng]
   );
 
   const clearRouteRef = useRef(clearRoute);
@@ -366,13 +502,14 @@ export default function KhanawalLiveMap({
         const trafficLayer = new gmaps.TrafficLayer();
         trafficLayer.setMap(map);
 
-        mapClickListener = map.addListener("click", (e: any) => {
-          const pickedLat = Number(e?.latLng?.lat?.().toFixed(6));
-          const pickedLng = Number(e?.latLng?.lng?.().toFixed(6));
-          if (!Number.isFinite(pickedLat) || !Number.isFinite(pickedLng)) return;
+        let mapDragListener: any = null;
+        mapClickListener = map.addListener("click", () => {
+          // Do not overwrite user's live GPS on accidental map tap; just close card if not navigating
           setSelectedKitchenId(null);
           clearRouteRef.current();
-          callbacksRef.current.onDropLocation(pickedLat, pickedLng);
+        });
+        mapDragListener = map.addListener("dragstart", () => {
+          setNavPausedFollow(true);
         });
 
         mapRef.current = map;
@@ -380,6 +517,12 @@ export default function KhanawalLiveMap({
         trafficLayerRef.current = trafficLayer;
         setMapError(null);
         setMapReady(true);
+
+        return () => {
+          if (mapDragListener && gmaps.event) {
+            gmaps.event.removeListener(mapDragListener);
+          }
+        };
       } catch (err: unknown) {
         if (!active) return;
         setMapError(
@@ -548,6 +691,12 @@ export default function KhanawalLiveMap({
       circleRef.current.setRadius(radiusKm * 1000);
     }
 
+    // Continuous live turn-by-turn follow during active Start navigation
+    if (isNavigating && hasValidUserPin && !navPausedFollow) {
+      map.panTo({ lat: Number(userLat), lng: Number(userLng) });
+      return;
+    }
+
     fitMapToArea();
   }, [
     mapReady,
@@ -560,9 +709,22 @@ export default function KhanawalLiveMap({
     radiusKm,
     fallbackApplied,
     isRemoteBrowse,
+    isNavigating,
+    navPausedFollow,
     khanawals.length,
     fitMapToArea,
   ]);
+
+  // Auto-advance navigation step as the user's live GPS approaches each step endpoint
+  useEffect(() => {
+    if (!isNavigating || !routeStats?.steps?.length || userLat === null || userLng === null) return;
+    const step = routeStats.steps[activeStepIndex];
+    if (!step || step.endLat === null || step.endLng === null) return;
+    const distToEnd = approxMetersCoords(Number(userLat), Number(userLng), step.endLat, step.endLng);
+    if (distToEnd <= 35 && activeStepIndex < routeStats.steps.length - 1) {
+      queueMicrotask(() => setActiveStepIndex((idx) => Math.min(idx + 1, routeStats.steps.length - 1)));
+    }
+  }, [isNavigating, routeStats, activeStepIndex, userLat, userLng]);
 
   // Sync kitchen pins (spiral offset when multiple kitchens share identical coordinates)
   useEffect(() => {
@@ -703,12 +865,43 @@ export default function KhanawalLiveMap({
         <div key="gmaps-canvas" ref={containerRef} className="w-full h-full z-0" />
       )}
 
-      {/* Top Left Status Pill */}
+      {/* Top Live Turn-by-Turn Navigation Banner (active after clicking Start) */}
+      {isNavigating && selectedKitchen && (
+        <div className="absolute top-3 left-3 right-3 z-[450] rounded-[16px] bg-[#0f5132] text-white px-4 py-3 shadow-[0_12px_32px_rgba(15,81,50,0.42)] flex items-center gap-3">
+          <div className="w-11 h-11 rounded-[12px] bg-white/15 grid place-items-center shrink-0">
+            {renderManeuverArrow(routeStats?.steps?.[activeStepIndex]?.maneuver || "STRAIGHT")}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 text-[12px] font-bold text-[#a8e6c1]">
+              <span>
+                {formatDistanceLabel(
+                  routeStats?.steps?.[activeStepIndex]?.distanceMeters,
+                  routeStats?.distanceKm ?? selectedKitchen.distanceKm
+                )}
+              </span>
+              {routeStats?.steps && routeStats.steps.length > 0 && (
+                <span className="opacity-85">
+                  · Step {activeStepIndex + 1}/{routeStats.steps.length}
+                </span>
+              )}
+            </div>
+            <div className="text-[15px] font-bold leading-snug truncate">
+              {routeStats?.steps?.[activeStepIndex]?.instruction || `Head toward ${selectedKitchen.name}`}
+            </div>
+            <div className="text-[11px] text-white/80 truncate">
+              Destination: {selectedKitchen.name}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top Left Status Pill (hidden while turn-by-turn banner is open) */}
+      {!isNavigating && (
       <div className="absolute top-3 left-3 z-[400] max-w-[66%] pointer-events-none">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/95 backdrop-blur-sm border border-[#dfe5d9] shadow-sm text-[11.5px] font-semibold text-[#202b24]">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
-              isLiveGps ? "bg-[#3282db] animate-pulse" : "bg-[#617947]"
+              isLiveGps ? "bg-[#4285F4] animate-pulse" : "bg-[#617947]"
             }`}
           />
           <span className="truncate">
@@ -722,8 +915,10 @@ export default function KhanawalLiveMap({
           </span>
         </div>
       </div>
+      )}
 
-      {/* Top Right Map Controls: Fit + Traffic + Live/Reset */}
+      {/* Top Right Map Controls: Fit + Traffic + Live/Reset (hidden during Start navigation) */}
+      {!isNavigating && (
       <div className="absolute top-3 right-3 z-[400] flex items-center gap-1.5">
         {!mapError && (
           <>
@@ -768,10 +963,77 @@ export default function KhanawalLiveMap({
           </button>
         )}
       </div>
+      )}
 
-      {/* Selected Kitchen Floating Google Maps Card (with Live Traffic Route + Navigation) */}
-      {selectedKitchen && (
-        <div className="absolute bottom-9 left-3 right-3 sm:right-auto sm:w-[330px] z-[420] bg-white border border-[#c6d3b6] rounded-[16px] p-3.5 shadow-[0_16px_40px_rgba(20,40,26,0.22)] space-y-2">
+      {/* Active Navigation Bottom Bar (like Google Maps screenshot: Exit, Live Duration · Distance · ETA, Google App, Re-center) */}
+      {isNavigating && selectedKitchen && routeStats && (() => {
+        const directRemainMeters =
+          userLat !== null && userLng !== null
+            ? Math.round(approxMetersCoords(Number(userLat), Number(userLng), selectedKitchen.lat, selectedKitchen.lng))
+            : routeStats.distanceMeters ?? Math.round(routeStats.distanceKm * 1000);
+        const remainMeters = routeStats.steps?.length
+          ? routeStats.steps.slice(activeStepIndex).reduce((sum, s) => sum + (s.distanceMeters || 0), 0) || directRemainMeters
+          : directRemainMeters;
+        const remainMin = routeStats.steps?.length
+          ? Math.max(
+              1,
+              Math.round(
+                routeStats.steps.slice(activeStepIndex).reduce((sum, s) => sum + (s.durationSec || 0), 0) / 60
+              )
+            )
+          : routeStats.durationMin;
+        return (
+          <>
+            {navPausedFollow && userLat !== null && userLng !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNavPausedFollow(false);
+                  if (mapRef.current) {
+                    mapRef.current.panTo({ lat: Number(userLat), lng: Number(userLng) });
+                    mapRef.current.setZoom(17);
+                  }
+                }}
+                className="absolute bottom-[74px] left-3 z-[450] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#dfe5d9] shadow-[0_6px_18px_rgba(20,28,23,0.22)] text-[#0f5132] text-[12px] font-bold cursor-pointer"
+              >
+                ▲ Re-center
+              </button>
+            )}
+            <div className="absolute bottom-3 left-3 right-3 z-[450] rounded-[18px] bg-white border border-[#c6d3b6] px-4 py-3 shadow-[0_14px_36px_rgba(20,40,26,0.24)] flex items-center justify-between gap-3">
+              <button
+                type="button"
+                aria-label="Stop navigation"
+                onClick={clearRoute}
+                className="w-9 h-9 rounded-full bg-[#f1f3ed] hover:bg-[#e5e9df] text-[#202b24] text-[18px] font-bold grid place-items-center shrink-0 cursor-pointer"
+              >
+                ×
+              </button>
+              <div className="min-w-0 text-center flex-1">
+                <div className="text-[17px] font-bold text-[#0f5132] leading-tight">
+                  {remainMin} min
+                </div>
+                <div className="text-[12px] font-medium text-[#536058]">
+                  {formatDistanceLabel(remainMeters, routeStats.distanceKm)} · ETA {formatEtaClock(remainMin)}
+                </div>
+              </div>
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&origin=${
+                  userLat !== null && userLng !== null ? `${userLat},${userLng}` : `${centerLat},${centerLng}`
+                }&destination=${selectedKitchen.lat},${selectedKitchen.lng}&travelmode=driving`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-2 rounded-full bg-[#edf1e6] hover:bg-[#dfe8d3] text-[#4f6439] text-[11px] font-bold shrink-0"
+              >
+                Maps App ↗
+              </a>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* Selected Kitchen Floating Google Maps Card (with Get Directions + ▲ Start Live Navigation) */}
+      {selectedKitchen && !isNavigating && (
+        <div className="absolute bottom-9 left-3 right-3 sm:right-auto sm:w-[345px] z-[420] bg-white border border-[#c6d3b6] rounded-[16px] p-3.5 shadow-[0_16px_40px_rgba(20,40,26,0.22)] space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[14px] font-bold text-[#202b24] truncate">
@@ -806,7 +1068,7 @@ export default function KhanawalLiveMap({
           {routeStats && (
             <div className="px-2.5 py-1.5 rounded-[10px] bg-[#edf1e6] border border-[#c6d3b6] text-[11px] font-semibold text-[#4f6439] flex items-center justify-between gap-2">
               <span>
-                Route · {routeStats.distanceKm} km · ~{routeStats.durationMin} min
+                Route · {formatDistanceLabel(routeStats.distanceMeters, routeStats.distanceKm)} · ~{routeStats.durationMin} min
                 {routeStats.trafficAware ? " (live traffic)" : routeStats.isFallbackLine ? " (est.)" : ""}
               </span>
               <button
@@ -823,10 +1085,19 @@ export default function KhanawalLiveMap({
             <button
               type="button"
               disabled={routeLoading}
-              onClick={() => handleShowDirections(selectedKitchen)}
-              className="px-3 py-1.5 rounded-[9px] bg-[#edf1e6] hover:bg-[#e1e8d5] text-[#4f6439] border border-[#c6d3b6] text-[11px] font-bold cursor-pointer disabled:opacity-60"
+              onClick={() => handleStartNavigation(selectedKitchen)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0f5132] hover:bg-[#0c4229] text-white text-[11px] font-bold cursor-pointer shadow-xs disabled:opacity-60"
             >
-              {routeLoading ? "Finding route..." : "Get Directions"}
+              <span>▲</span>
+              <span>{routeLoading ? "Starting..." : "Start"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={routeLoading}
+              onClick={() => handleShowDirections(selectedKitchen)}
+              className="px-2.5 py-1.5 rounded-[9px] bg-[#edf1e6] hover:bg-[#e1e8d5] text-[#4f6439] border border-[#c6d3b6] text-[11px] font-bold cursor-pointer disabled:opacity-60"
+            >
+              {routeLoading ? "Routing..." : "Get Directions"}
             </button>
             <a
               href={`https://www.google.com/maps/dir/?api=1&origin=${
@@ -836,7 +1107,7 @@ export default function KhanawalLiveMap({
               }&destination=${selectedKitchen.lat},${selectedKitchen.lng}&travelmode=driving`}
               target="_blank"
               rel="noreferrer"
-              className="px-2.5 py-1.5 rounded-[9px] bg-white border border-[#dfe5d9] hover:border-[#617947] text-[#35423a] text-[11px] font-semibold"
+              className="px-2 py-1.5 rounded-[9px] bg-white border border-[#dfe5d9] hover:border-[#617947] text-[#35423a] text-[11px] font-semibold"
             >
               Google Maps ↗
             </a>
@@ -852,7 +1123,7 @@ export default function KhanawalLiveMap({
       )}
 
       {/* Subtle Bottom Hint + Google Maps My Location Recenter Button */}
-      {!mapError && userLat !== null && userLng !== null && (
+      {!isNavigating && !mapError && userLat !== null && userLng !== null && (
         <button
           type="button"
           title="Center on my live location"
@@ -892,11 +1163,13 @@ export default function KhanawalLiveMap({
         </button>
       )}
 
+      {!isNavigating && (
       <div className="absolute bottom-2.5 left-3 z-[400] pointer-events-none">
         <div className="px-2.5 py-1 rounded-full bg-white/90 border border-[#e2e7dc] text-[10.5px] font-medium text-[#536058] shadow-sm">
-          Click any kitchen pin for traffic route · Click map to move pin
+          Tap any kitchen pin for Start navigation &amp; route
         </div>
       </div>
+      )}
     </div>
   );
 }

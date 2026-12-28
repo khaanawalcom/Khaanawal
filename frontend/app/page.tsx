@@ -64,6 +64,7 @@ export default function HomePage() {
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
   const lastGeocodedGpsRef = useRef<{ lat: number; lng: number } | null>(null);
   const lastHeadingRef = useRef<number | null>(null);
+  const lastAccuracyRef = useRef<number | null>(null);
   const shouldScrollOnGpsRef = useRef(false);
   const fetchSeqRef = useRef(0);
   const manualLocationLockRef = useRef(false);
@@ -385,6 +386,9 @@ export default function HomePage() {
         lng: Number(lng.toFixed(6)),
       };
       lastGpsRef.current = next;
+      if (typeof accuracyMeters === "number" && Number.isFinite(accuracyMeters)) {
+        lastAccuracyRef.current = accuracyMeters;
+      }
       const validHeading =
         headingDeg !== null && headingDeg !== undefined && Number.isFinite(headingDeg)
           ? headingDeg
@@ -555,13 +559,18 @@ export default function HomePage() {
               lng: Number(watchPos.coords.longitude.toFixed(6)),
             };
             const movedEnough =
-              !lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 10;
+              !lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 5;
+            const accuracyImproved =
+              typeof watchPos.coords.accuracy === "number" &&
+              Number.isFinite(watchPos.coords.accuracy) &&
+              (lastAccuracyRef.current === null ||
+                watchPos.coords.accuracy < lastAccuracyRef.current * 0.75);
             const headingChanged =
               watchPos.coords.heading !== null &&
               Number.isFinite(watchPos.coords.heading) &&
               (lastHeadingRef.current === null ||
-                Math.abs(watchPos.coords.heading - lastHeadingRef.current) >= 20);
-            if (movedEnough || headingChanged) {
+                Math.abs(watchPos.coords.heading - lastHeadingRef.current) >= 15);
+            if (movedEnough || accuracyImproved || headingChanged) {
               applyResolvedCoordinates(
                 watchPos.coords.latitude,
                 watchPos.coords.longitude,
@@ -575,7 +584,7 @@ export default function HomePage() {
           () => {
             // Keep current fix if background watch times out
           },
-          { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
         );
       };
 
