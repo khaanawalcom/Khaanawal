@@ -35,6 +35,8 @@ export default function HomePage() {
   const [sortBy, setSortBy] = useState("recommended");
   const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [userAccuracyMeters, setUserAccuracyMeters] = useState<number | null>(null);
+  const [userHeadingDeg, setUserHeadingDeg] = useState<number | null>(null);
   const [userLocationLabel, setUserLocationLabel] = useState<string | null>(null);
   const [searchedCoords, setSearchedCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [browsingCityExplicitly, setBrowsingCityExplicitly] = useState(false);
@@ -43,7 +45,7 @@ export default function HomePage() {
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsDisplayLabel, setGpsDisplayLabel] = useState<string | null>(null);
   const [gpsAccuracyNote, setGpsAccuracyNote] = useState<string | null>(null);
-  const [locationGateOpen, setLocationGateOpen] = useState(false);
+  const [locationGateOpen, setLocationGateOpen] = useState(true);
   const [locationGateRequesting, setLocationGateRequesting] = useState(false);
   const [locationGateError, setLocationGateError] = useState<string | null>(null);
   const { cities, setCities } = useCities();
@@ -60,9 +62,23 @@ export default function HomePage() {
   const focusSeqRef = useRef(0);
   const watchIdRef = useRef<number | null>(null);
   const lastGpsRef = useRef<{ lat: number; lng: number } | null>(null);
+  const lastGeocodedGpsRef = useRef<{ lat: number; lng: number } | null>(null);
+  const lastHeadingRef = useRef<number | null>(null);
   const shouldScrollOnGpsRef = useRef(false);
   const fetchSeqRef = useRef(0);
   const manualLocationLockRef = useRef(false);
+  const browseContextRef = useRef({
+    browsingCityExplicitly: false,
+    hasSearchedCoords: false,
+    hasQuery: false,
+  });
+  useEffect(() => {
+    browseContextRef.current = {
+      browsingCityExplicitly,
+      hasSearchedCoords: Boolean(searchedCoords),
+      hasQuery: Boolean(debouncedQuery),
+    };
+  }, [browsingCityExplicitly, searchedCoords, debouncedQuery]);
   const citiesRef = useRef(cities);
   useEffect(() => {
     citiesRef.current = cities;
@@ -355,17 +371,41 @@ export default function HomePage() {
   }, [scrollToMapAndResults]);
 
   const applyResolvedCoordinates = useCallback(
-    async (lat: number, lng: number, shouldScroll: boolean, accuracyMeters?: number) => {
+    async (
+      lat: number,
+      lng: number,
+      shouldScroll: boolean,
+      accuracyMeters?: number,
+      headingDeg?: number | null,
+      isMovementTick = false
+    ) => {
       if (manualLocationLockRef.current) return;
       const next = {
         lat: Number(lat.toFixed(6)),
         lng: Number(lng.toFixed(6)),
       };
       lastGpsRef.current = next;
+      const validHeading =
+        headingDeg !== null && headingDeg !== undefined && Number.isFinite(headingDeg)
+          ? headingDeg
+          : null;
+      lastHeadingRef.current = validHeading;
+      setUserAccuracyMeters(
+        typeof accuracyMeters === "number" && Number.isFinite(accuracyMeters) ? accuracyMeters : null
+      );
+      setUserHeadingDeg(validHeading);
       setLocationMode("gps");
       setUserCoords(next);
-      setMapCenter(next);
       setLocatingGps(false);
+
+      const isBrowsingElsewhere =
+        browseContextRef.current.browsingCityExplicitly ||
+        browseContextRef.current.hasSearchedCoords ||
+        browseContextRef.current.hasQuery;
+
+      if (!isMovementTick || !isBrowsingElsewhere) {
+        setMapCenter(next);
+      }
       if (typeof accuracyMeters === "number" && accuracyMeters > 5000) {
         setGpsAccuracyNote(
           `Approximate network location (±${Math.round(accuracyMeters / 1000)} km). Click map or search your area for exact distance.`
@@ -377,6 +417,15 @@ export default function HomePage() {
       if (shouldScroll) {
         shouldScrollOnGpsRef.current = false;
         scrollToMapAndResults();
+      }
+
+      // Skip reverse-geocode spam on small walking steps (< 100m) during live tracking
+      if (
+        isMovementTick &&
+        lastGeocodedGpsRef.current &&
+        approxMetersBetween(lastGeocodedGpsRef.current, next) < 100
+      ) {
+        return;
       }
 
       let readable = "";
@@ -430,9 +479,15 @@ export default function HomePage() {
       if (!readable) {
         readable = `GPS (${next.lat.toFixed(3)}, ${next.lng.toFixed(3)})`;
       }
+      lastGeocodedGpsRef.current = next;
+      setUserLocationLabel(readable);
+
+      // On background live-tracking steps while user is browsing Nashik/other areas, keep their view untouched
+      if (isMovementTick && isBrowsingElsewhere) {
+        return;
+      }
 
       setLocationLabel(readable);
-      setUserLocationLabel(readable);
       setGpsDisplayLabel(readable);
       setSearchedCoords(null);
       setBrowsingCityExplicitly(false);
@@ -499,26 +554,32 @@ export default function HomePage() {
               lat: Number(watchPos.coords.latitude.toFixed(6)),
               lng: Number(watchPos.coords.longitude.toFixed(6)),
             };
-            if (!lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 80) {
+            const movedEnough =
+              !lastGpsRef.current || approxMetersBetween(lastGpsRef.current, next) >= 10;
+            const headingChanged =
+              watchPos.coords.heading !== null &&
+              Number.isFinite(watchPos.coords.heading) &&
+              (lastHeadingRef.current === null ||
+                Math.abs(watchPos.coords.heading - lastHeadingRef.current) >= 20);
+            if (movedEnough || headingChanged) {
               applyResolvedCoordinates(
                 watchPos.coords.latitude,
                 watchPos.coords.longitude,
                 false,
-                watchPos.coords.accuracy
+                watchPos.coords.accuracy,
+                watchPos.coords.heading,
+                true
               );
             }
           },
           () => {
             // Keep current fix if background watch times out
           },
-          { enableHighAccuracy: true, maximumAge: 15000, timeout: 15000 }
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
         );
       };
 
       const onGpsSuccess = (pos: GeolocationPosition) => {
-        if (typeof window !== "undefined") {
-          window.sessionStorage.setItem("khanawal_loc_gate_done", "1");
-        }
         if (fromGate) {
           setLocationGateRequesting(false);
           setLocationGateError(null);
@@ -528,12 +589,14 @@ export default function HomePage() {
           pos.coords.latitude,
           pos.coords.longitude,
           shouldScrollOnGpsRef.current,
-          pos.coords.accuracy
+          pos.coords.accuracy,
+          pos.coords.heading,
+          false
         );
         startWatch();
         if (!silentToast) {
           showToast.success(
-            "Your live location is set as your starting point on the map.",
+            "Live Google-style location tracking is active on the map.",
             "Live Location Enabled"
           );
         }
@@ -559,7 +622,7 @@ export default function HomePage() {
         (err) => {
           if (err?.code === 1) {
             handleFinalFailure(
-              "Location permission was denied. Please allow location access in your browser settings and try again."
+              "Location permission was denied. Please allow location access in your browser bar (lock/location icon) and click Allow Live Location."
             );
             return;
           }
@@ -568,7 +631,7 @@ export default function HomePage() {
             onGpsSuccess,
             () => {
               handleFinalFailure(
-                "Unable to read device GPS right now. Try again or continue and pick any area on the map."
+                "Unable to read device GPS right now. Please tap Allow Live Location again or continue with city selection."
               );
             },
             { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 }
@@ -586,25 +649,34 @@ export default function HomePage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const alreadyHandled = window.sessionStorage.getItem("khanawal_loc_gate_done") === "1";
 
     if (navigator.permissions?.query) {
       navigator.permissions
         .query({ name: "geolocation" as PermissionName })
         .then((perm) => {
           if (perm.state === "granted") {
+            setLocationGateOpen(false);
             requestLiveLocation({ scrollToResults: false, fromGate: true, silentToast: true });
-          } else if (!alreadyHandled) {
+          } else if (perm.state === "prompt") {
+            // Immediately trigger browser's native Allow Location popup on entry behind the gate
             setLocationGateOpen(true);
+            requestLiveLocation({ scrollToResults: false, fromGate: true });
+          } else {
+            setLocationGateOpen(true);
+            setLocationGateError(
+              "Location access is blocked in your browser. Allow Location in your browser settings and tap Try Again, or continue with city selection."
+            );
           }
         })
         .catch(() => {
-          if (!alreadyHandled) {
-            setLocationGateOpen(true);
-          }
+          setLocationGateOpen(true);
+          requestLiveLocation({ scrollToResults: false, fromGate: true });
         });
-    } else if (!alreadyHandled) {
-      queueMicrotask(() => setLocationGateOpen(true));
+    } else {
+      queueMicrotask(() => {
+        setLocationGateOpen(true);
+        requestLiveLocation({ scrollToResults: false, fromGate: true });
+      });
     }
     // Run once on initial page entry
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -950,6 +1022,8 @@ export default function HomePage() {
             centerLng={mapCenter.lng}
             userLat={userCoords ? userCoords.lat : null}
             userLng={userCoords ? userCoords.lng : null}
+            userAccuracy={userAccuracyMeters}
+            userHeading={userHeadingDeg}
             radiusKm={radiusKm}
             fallbackApplied={fallbackApplied}
             isRemoteBrowse={isRemoteBrowse}
@@ -1199,16 +1273,16 @@ export default function HomePage() {
         </div>
       </footer>
 
-      {/* Modals */}
+      {/* Full-Screen Entry Location Gate — must resolve/allow live location before viewing website UI */}
       {locationGateOpen && (
         <div
-          className="fixed inset-0 z-[1200] bg-[#141c17]/60 backdrop-blur-xs grid place-items-center p-4"
+          className="fixed inset-0 z-[1300] bg-[#f7f9f4]/98 backdrop-blur-md grid place-items-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="location-gate-title"
         >
-          <div className="w-full max-w-[420px] rounded-[24px] bg-white border border-[#dfe5d9] p-6 shadow-[0_24px_60px_rgba(20,28,23,0.28)] space-y-4 text-center">
-            <div className="mx-auto w-14 h-14 rounded-2xl bg-[#edf1e6] text-[#617947] grid place-items-center">
+          <div className="w-full max-w-[440px] rounded-[26px] bg-white border border-[#dfe5d9] p-6 sm:p-7 shadow-[0_24px_70px_rgba(20,28,23,0.18)] space-y-5 text-center">
+            <div className="mx-auto w-16 h-16 rounded-2xl bg-[#edf1e6] text-[#4285F4] grid place-items-center relative">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox="0 0 24 24"
@@ -1217,23 +1291,30 @@ export default function HomePage() {
                 strokeWidth="2.1"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="w-7 h-7"
+                className="w-8 h-8"
                 aria-hidden="true"
               >
-                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                <circle cx="12" cy="10" r="3" />
+                <circle cx="12" cy="12" r="3" fill="currentColor" />
+                <circle cx="12" cy="12" r="7" />
+                <path d="M12 2v3" />
+                <path d="M12 19v3" />
+                <path d="M2 12h3" />
+                <path d="M19 12h3" />
               </svg>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
+              <span className="inline-block rounded-full bg-[#edf1e6] text-[#4f6439] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.8px]">
+                Khaanawal.com · Live Location
+              </span>
               <h2
                 id="location-gate-title"
-                className="font-playfair font-bold text-[22px] text-[#202b24] m-0"
+                className="font-playfair font-bold text-[24px] text-[#202b24] m-0"
               >
-                Allow Live Location Access
+                Allow Live Location to Enter
               </h2>
               <p className="text-[13.5px] leading-relaxed text-[#58645d] m-0">
-                Share your live location so we can pin you on the map and show accurate distances &amp; directions from where you are — even when browsing shops in other cities.
+                Please allow live location access when prompted by your browser so Khaanawal can track your live position on Google Maps and calculate real routes from where you are — even when exploring shops in other cities.
               </p>
             </div>
 
@@ -1248,24 +1329,23 @@ export default function HomePage() {
                 type="button"
                 disabled={locationGateRequesting}
                 onClick={() => requestLiveLocation({ scrollToResults: false, fromGate: true })}
-                className="w-full rounded-full bg-[#617947] hover:bg-[#4f6439] text-white py-3 px-5 text-[14px] font-bold shadow-[0_8px_20px_rgba(97,121,71,0.28)] cursor-pointer transition disabled:opacity-65"
+                className="w-full rounded-full bg-[#617947] hover:bg-[#4f6439] text-white py-3.5 px-5 text-[14.5px] font-bold shadow-[0_8px_22px_rgba(97,121,71,0.3)] cursor-pointer transition disabled:opacity-65"
               >
-                {locationGateRequesting ? "Detecting Your Live Location..." : "Allow Location & Enter"}
+                {locationGateRequesting
+                  ? "Waiting for Live Location Permission..."
+                  : "Allow Live Location & Enter"}
               </button>
 
-              <button
-                type="button"
-                disabled={locationGateRequesting}
-                onClick={() => {
-                  if (typeof window !== "undefined") {
-                    window.sessionStorage.setItem("khanawal_loc_gate_done", "1");
-                  }
-                  setLocationGateOpen(false);
-                }}
-                className="w-full rounded-full border border-[#dfe5d9] bg-[#fafbf8] hover:bg-[#f1f4ed] text-[#536058] py-2.5 px-4 text-[12.5px] font-semibold cursor-pointer transition"
-              >
-                Continue with City Selection
-              </button>
+              {locationGateError && (
+                <button
+                  type="button"
+                  disabled={locationGateRequesting}
+                  onClick={() => setLocationGateOpen(false)}
+                  className="w-full rounded-full border border-[#dfe5d9] bg-[#fafbf8] hover:bg-[#f1f4ed] text-[#536058] py-2.5 px-4 text-[12.5px] font-semibold cursor-pointer transition"
+                >
+                  Continue with City Selection
+                </button>
+              )}
             </div>
           </div>
         </div>

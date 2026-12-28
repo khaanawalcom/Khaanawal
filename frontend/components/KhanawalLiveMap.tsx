@@ -18,6 +18,8 @@ interface KhanawalLiveMapProps {
   centerLng: number;
   userLat?: number | null;
   userLng?: number | null;
+  userAccuracy?: number | null;
+  userHeading?: number | null;
   radiusKm: number;
   fallbackApplied?: boolean;
   isRemoteBrowse?: boolean;
@@ -60,26 +62,41 @@ function createPinElement(k: Khanawal, isHovered: boolean): HTMLElement {
   return pill;
 }
 
-function createUserBeaconElement(): HTMLElement {
+function createUserBeaconElement(headingDeg?: number | null): HTMLElement {
   const wrap = document.createElement("div");
   wrap.style.position = "relative";
-  wrap.style.width = "18px";
-  wrap.style.height = "18px";
+  wrap.style.width = "22px";
+  wrap.style.height = "22px";
+
+  if (headingDeg !== null && headingDeg !== undefined && Number.isFinite(headingDeg)) {
+    const beam = document.createElement("div");
+    beam.style.position = "absolute";
+    beam.style.left = "50%";
+    beam.style.top = "50%";
+    beam.style.width = "44px";
+    beam.style.height = "44px";
+    beam.style.transform = `translate(-50%, -50%) rotate(${Math.round(headingDeg)}deg)`;
+    beam.style.background =
+      "conic-gradient(from -32deg at 50% 50%, rgba(66,133,244,0.42) 0deg, rgba(66,133,244,0.42) 64deg, transparent 66deg)";
+    beam.style.borderRadius = "9999px";
+    beam.style.pointerEvents = "none";
+    wrap.appendChild(beam);
+  }
 
   const ring = document.createElement("span");
   ring.className = "user-beacon-ring";
   ring.style.position = "absolute";
-  ring.style.inset = "0";
+  ring.style.inset = "2px";
   ring.style.borderRadius = "9999px";
-  ring.style.background = "#3282db";
+  ring.style.background = "#4285F4";
 
   const core = document.createElement("span");
   core.style.position = "absolute";
-  core.style.inset = "0";
+  core.style.inset = "2px";
   core.style.borderRadius = "9999px";
-  core.style.background = "#3282db";
+  core.style.background = "#4285F4";
   core.style.border = "3px solid #ffffff";
-  core.style.boxShadow = "0 2px 10px rgba(50,130,219,0.5)";
+  core.style.boxShadow = "0 2px 10px rgba(66,133,244,0.55)";
 
   wrap.appendChild(ring);
   wrap.appendChild(core);
@@ -92,6 +109,8 @@ export default function KhanawalLiveMap({
   centerLng,
   userLat = null,
   userLng = null,
+  userAccuracy = null,
+  userHeading = null,
   radiusKm,
   fallbackApplied = false,
   isRemoteBrowse = false,
@@ -126,6 +145,7 @@ export default function KhanawalLiveMap({
   const trafficLayerRef = useRef<any>(null);
   const routePolylineRef = useRef<any>(null);
   const userMarkerRef = useRef<HtmlOverlayHandle | null>(null);
+  const userAccuracyCircleRef = useRef<any>(null);
   const kitchenMarkersRef = useRef<Map<string, HtmlOverlayHandle>>(new Map());
   const callbacksRef = useRef({ onHover, onSelectKhanawal, onDropLocation });
   const initialMapRef = useRef({ centerLat, centerLng, radiusKm });
@@ -391,6 +411,10 @@ export default function KhanawalLiveMap({
         userMarkerRef.current.remove();
         userMarkerRef.current = null;
       }
+      if (userAccuracyCircleRef.current) {
+        userAccuracyCircleRef.current.setMap(null);
+        userAccuracyCircleRef.current = null;
+      }
       for (const m of markersMap.values()) m.remove();
       markersMap.clear();
       mapRef.current = null;
@@ -468,16 +492,52 @@ export default function KhanawalLiveMap({
     if (hasValidUserPin) {
       const userPos = { lat: Number(userLat), lng: Number(userLng) };
       if (!userMarkerRef.current) {
-        userMarkerRef.current = createHtmlMapOverlay(gmaps, map, userPos, createUserBeaconElement(), {
-          zIndex: 50,
-          centered: true,
-        });
+        userMarkerRef.current = createHtmlMapOverlay(
+          gmaps,
+          map,
+          userPos,
+          createUserBeaconElement(userHeading),
+          {
+            zIndex: 50,
+            centered: true,
+          }
+        );
       } else {
         userMarkerRef.current.setPosition(userPos);
+        userMarkerRef.current.setContent(createUserBeaconElement(userHeading));
       }
-    } else if (userMarkerRef.current) {
-      userMarkerRef.current.remove();
-      userMarkerRef.current = null;
+
+      const accRadius =
+        userAccuracy !== null && Number.isFinite(Number(userAccuracy)) && Number(userAccuracy) > 0
+          ? Math.max(18, Math.min(Number(userAccuracy), 600))
+          : 45;
+      if (!userAccuracyCircleRef.current) {
+        userAccuracyCircleRef.current = new gmaps.Circle({
+          map,
+          center: userPos,
+          radius: accRadius,
+          strokeColor: "#4285F4",
+          strokeWeight: 1,
+          strokeOpacity: 0.4,
+          fillColor: "#4285F4",
+          fillOpacity: 0.14,
+          clickable: false,
+          zIndex: 45,
+        });
+      } else {
+        if (!userAccuracyCircleRef.current.getMap()) userAccuracyCircleRef.current.setMap(map);
+        userAccuracyCircleRef.current.setCenter(userPos);
+        userAccuracyCircleRef.current.setRadius(accRadius);
+      }
+    } else {
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
+      if (userAccuracyCircleRef.current) {
+        userAccuracyCircleRef.current.setMap(null);
+        userAccuracyCircleRef.current = null;
+      }
     }
 
     if (isRemoteBrowse) {
@@ -495,6 +555,8 @@ export default function KhanawalLiveMap({
     centerLng,
     userLat,
     userLng,
+    userAccuracy,
+    userHeading,
     radiusKm,
     fallbackApplied,
     isRemoteBrowse,
@@ -789,7 +851,47 @@ export default function KhanawalLiveMap({
         </div>
       )}
 
-      {/* Subtle Bottom Hint */}
+      {/* Subtle Bottom Hint + Google Maps My Location Recenter Button */}
+      {!mapError && userLat !== null && userLng !== null && (
+        <button
+          type="button"
+          title="Center on my live location"
+          aria-label="Center on my live location"
+          onClick={() => {
+            const map = mapRef.current;
+            if (!map) return;
+            if (isRemoteBrowse) {
+              onRequestLiveLocation();
+              return;
+            }
+            map.panTo({ lat: Number(userLat), lng: Number(userLng) });
+            if ((map.getZoom?.() || 13) < 15) {
+              map.setZoom(15);
+            }
+          }}
+          className="absolute bottom-9 right-3 z-[400] w-10 h-10 rounded-full bg-white hover:bg-[#f4f7ef] border border-[#dfe5d9] shadow-[0_4px_14px_rgba(20,28,23,0.18)] grid place-items-center text-[#4285F4] cursor-pointer transition"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="w-5 h-5"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+            <circle cx="12" cy="12" r="7" />
+            <path d="M12 2v3" />
+            <path d="M12 19v3" />
+            <path d="M2 12h3" />
+            <path d="M19 12h3" />
+          </svg>
+        </button>
+      )}
+
       <div className="absolute bottom-2.5 left-3 z-[400] pointer-events-none">
         <div className="px-2.5 py-1 rounded-full bg-white/90 border border-[#e2e7dc] text-[10.5px] font-medium text-[#536058] shadow-sm">
           Click any kitchen pin for traffic route · Click map to move pin
