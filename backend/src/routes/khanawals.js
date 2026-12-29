@@ -184,7 +184,8 @@ router.get('/', optionalAuth, async (req, res) => {
       };
     });
 
-    const maxDist = parseFloat(maxDistance) || 15;
+    const isWholeCityScope = String(maxDistance).toLowerCase() === 'city';
+    const maxDist = isWholeCityScope ? 50 : parseFloat(maxDistance) || 15;
     const mealFiltered = withDistances.filter(
       (k) => type === 'all' || k.kind === type || k.kind === 'both'
     );
@@ -225,6 +226,15 @@ router.get('/', optionalAuth, async (req, res) => {
     });
 
     let items = enrichedMealFiltered.filter((k) => {
+      if (isWholeCityScope) {
+        if (queryLower) {
+          return matchesText(k) || (Boolean(searchedLocality) && k._viewDist <= 50);
+        }
+        const targetCity = city && city !== 'All' ? String(city).trim().toLowerCase() : '';
+        return targetCity
+          ? String(k.city || '').trim().toLowerCase() === targetCity || k._viewDist <= 45
+          : k._viewDist <= 50;
+      }
       if (queryLower) {
         // Match direct text (kitchen/dish/city) OR nearby searched locality (wider span when browsing a remote city/state)
         const searchAreaRadius = isRemoteBrowse ? Math.max(maxDist, 25) : maxDist;
@@ -237,27 +247,8 @@ router.get('/', optionalAuth, async (req, res) => {
       return k.distanceKm <= maxDist;
     });
 
-    let fallbackApplied = false;
-    let nearestFallback = [];
-
-    if (items.length === 0 && enrichedMealFiltered.length > 0) {
-      fallbackApplied = true;
-      nearestFallback = [...enrichedMealFiltered]
-        .sort((a, b) =>
-          isRemoteBrowse
-            ? a._viewDist - b._viewDist || b.rating - a.rating
-            : a._geoSortDist - b._geoSortDist || b.rating - a.rating
-        )
-        .slice(0, 6)
-        .map(({ _geoSortDist, _viewDist, ...rest }) => {
-          void _viewDist;
-          return {
-            ...rest,
-            distanceKm: _geoSortDist,
-            travelTimeMin: rest.travelTimeMin || Math.max(2, Math.round(_geoSortDist * 4)),
-          };
-        });
-    }
+    const fallbackApplied = false;
+    const nearestFallback = [];
 
     items = sortKhanawals(items, sort, type).map(({ _geoSortDist, _viewDist, ...rest }) => {
       void _geoSortDist;

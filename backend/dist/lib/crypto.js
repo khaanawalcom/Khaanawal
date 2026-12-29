@@ -42,6 +42,18 @@ function getIndexKey() {
   return parseKey32(process.env.BLIND_INDEX_KEY || process.env.DATA_ENCRYPTION_KEY, 'khanawal-siv-index');
 }
 
+function getLegacyKeyPairs() {
+  const pairs = [{ dataKey: getDataKey(), indexKey: getIndexKey() }];
+  const jwtSeed = getSecretSource();
+  if (jwtSeed && (process.env.DATA_ENCRYPTION_KEY || process.env.BLIND_INDEX_KEY)) {
+    pairs.push({
+      dataKey: parseKey32('', 'khanawal-aes-256-gcm'),
+      indexKey: parseKey32('', 'khanawal-siv-index'),
+    });
+  }
+  return pairs;
+}
+
 function normalizeEmail(raw) {
   const clean = String(raw || '').trim().toLowerCase();
   return clean || null;
@@ -94,23 +106,27 @@ function encryptField(value) {
 }
 
 /** Deterministic synthetic-IV AES-256-GCM encryption for searchable unique identifiers (email, phone). */
-function encryptDeterministic(value, context) {
+function encryptDeterministicWith(value, context, dataKey, indexKey) {
   if (value === null || value === undefined) return null;
   const text = String(value);
   if (!text) return null;
   if (text.startsWith(DET_PREFIX) || text.startsWith(RANDOM_PREFIX)) return text;
 
   const iv = crypto
-    .createHmac('sha256', getIndexKey())
+    .createHmac('sha256', indexKey)
     .update(`${context}:${text}`)
     .digest()
     .subarray(0, 12);
 
-  const cipher = crypto.createCipheriv('aes-256-gcm', getDataKey(), iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', dataKey, iv);
   const encrypted = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
 
   return `${DET_PREFIX}${iv.toString('base64')}:${tag.toString('base64')}:${encrypted.toString('base64')}`;
+}
+
+function encryptDeterministic(value, context) {
+  return encryptDeterministicWith(value, context, getDataKey(), getIndexKey());
 }
 
 function encryptEmail(email) {
@@ -125,10 +141,13 @@ function encryptPhone(phone) {
 
 function phoneEncryptedCandidates(rawPhone) {
   const variants = phoneLookupVariants(rawPhone);
+  const pairs = getLegacyKeyPairs();
   const encrypted = new Set();
   for (const v of variants) {
     encrypted.add(v); // Backward compatibility if an unencrypted row remains
-    encrypted.add(encryptDeterministic(v, 'phone'));
+    for (const { dataKey, indexKey } of pairs) {
+      encrypted.add(encryptDeterministicWith(v, 'phone', dataKey, indexKey));
+    }
   }
   return [...encrypted];
 }
@@ -136,10 +155,15 @@ function phoneEncryptedCandidates(rawPhone) {
 function emailEncryptedCandidates(rawEmail) {
   const norm = normalizeEmail(rawEmail);
   if (!norm) return [];
-  return [norm, encryptDeterministic(norm, 'email')];
+  const pairs = getLegacyKeyPairs();
+  const encrypted = new Set([norm]);
+  for (const { dataKey, indexKey } of pairs) {
+    encrypted.add(encryptDeterministicWith(norm, 'email', dataKey, indexKey));
+  }
+  return [...encrypted];
 }
 
-/** Decrypt either enc:v1 (random-IV) or enc:s1 (deterministic-IV) AES-256-GCM payloads; passes legacy plaintext through. */
+/** Decrypt either enc:v1 (random-IV) or enc:s1 (deterministic-IV) AES-256-GCM payloads; supports legacy JWT_SECRET fallback key. */
 function decryptField(stored) {
   if (stored === null || stored === undefined) return stored;
   const text = String(stored);
@@ -151,16 +175,20 @@ function decryptField(stored) {
   const parts = text.slice(prefix.length).split(':');
   if (parts.length !== 3) return null;
 
-  try {
-    const iv = Buffer.from(parts[0], 'base64');
-    const tag = Buffer.from(parts[1], 'base64');
-    const data = Buffer.from(parts[2], 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-gcm', getDataKey(), iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
-  } catch {
-    return null;
+  const iv = Buffer.from(parts[0], 'base64');
+  const tag = Buffer.from(parts[1], 'base64');
+  const data = Buffer.from(parts[2], 'base64');
+
+  for (const { dataKey } of getLegacyKeyPairs()) {
+    try {
+      const decipher = crypto.createDecipheriv('aes-256-gcm', dataKey, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+    } catch {
+      // Try next key in rotation/legacy fallback list
+    }
   }
+  return null;
 }
 
 function isEncrypted(value) {

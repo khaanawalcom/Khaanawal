@@ -1,5 +1,5 @@
 const CITY_CENTERS = {
-  Pune: { lat: 18.5074, lng: 73.8077 },
+  Pune: { lat: 18.5204, lng: 73.8567 },
   Mumbai: { lat: 19.0178, lng: 72.8478 },
   Nashik: { lat: 20.0059, lng: 73.7611 },
   Kolhapur: { lat: 16.6956, lng: 74.2433 },
@@ -134,19 +134,18 @@ function findSearchedLocality(query) {
   return best;
 }
 
-/** Resolve locality coordinates using built-in index first, then Google Geocoding API (no forced city bias on cross-city searches). */
+/** Resolve locality or street address coordinates via Google Geocoding/Places API first, with built-in area fallback. */
 async function resolveLocalityCoords(query, cityHint = '') {
   const clean = String(query || '').trim();
   if (clean.length < 3) return null;
-
-  const builtIn = findSearchedLocality(clean);
-  if (builtIn) return builtIn;
 
   const cacheKey = `${clean.toLowerCase()}::${String(cityHint || '').toLowerCase()}`;
   if (geocodeCache.has(cacheKey)) return geocodeCache.get(cacheKey);
 
   const apiKey = getGoogleMapsApiKey();
-  if (!apiKey) return null;
+  if (!apiKey) {
+    return findSearchedLocality(clean);
+  }
 
   const tryGoogleGeocode = async (addressText) => {
     try {
@@ -228,14 +227,17 @@ async function resolveLocalityCoords(query, cityHint = '') {
   };
 
   try {
-    let result = await tryGoogleGeocode(`${clean}, India`);
+    let result = await tryGoogleGeocode(clean.toLowerCase().includes('india') ? clean : `${clean}, India`);
     if (!result && cityHint && !clean.toLowerCase().includes(cityHint.toLowerCase())) {
       result = await tryGoogleGeocode(`${clean}, ${cityHint}, India`);
+    }
+    if (!result) {
+      result = findSearchedLocality(clean);
     }
     geocodeCache.set(cacheKey, result || null);
     return result || null;
   } catch {
-    return null;
+    return findSearchedLocality(clean);
   }
 }
 
