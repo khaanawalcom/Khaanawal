@@ -184,8 +184,6 @@ export default function AdminDashboardPage() {
   const [vendorFilter, setVendorFilter] = useState<"ALL" | "PAYMENT_PENDING" | "FEE_PAID" | "PENDING_REVIEW" | "LIVE" | "CLOSED">("ALL");
   const [adminOrderFilter, setAdminOrderFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
   const [adminSearch, setAdminSearch] = useState("");
-  const [adminCityFilter, setAdminCityFilter] = useState("ALL");
-  const [adminKindFilter, setAdminKindFilter] = useState<"all" | "veg" | "nonveg" | "both">("all");
   const [cycles, setCycles] = useState<Record<string, string>>({});
 
   // Popular Cities Admin CRUD state
@@ -905,25 +903,51 @@ export default function AdminDashboardPage() {
         </main>
       ) : (
         <main className="w-full px-3 sm:px-5 py-6 space-y-6">
-          <div className="flex flex-wrap justify-between items-end gap-4">
-            <div>
-              <div className="text-[#617947] text-[12px] font-bold tracking-[1.8px] uppercase">
-                Admin Governance &amp; Pilot Operations
-              </div>
-              <h1 className="font-playfair font-bold text-[34px] m-0 mt-1">
-                Khaanawal Admin Panel
-              </h1>
-              <p className="text-[#738078] text-[14px] m-0 mt-1">
-                Review applications, confirm fee &amp; renewal cycles, check reviews/tags, and manage service status.
-              </p>
+          <div className="flex flex-wrap justify-between items-center gap-4">
+            <h1 className="font-playfair font-bold text-[38px] sm:text-[44px] m-0">
+              Admin Panel
+            </h1>
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 justify-end max-w-[640px]">
+              <label className="flex-1 min-w-[240px] h-[44px] rounded-full border border-[#dfe5d9] bg-white focus-within:border-[#617947] focus-within:ring-4 focus-within:ring-[#617947]/10 px-4 flex items-center gap-2 shadow-xs cursor-text">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="w-4 h-4 text-[#617947] shrink-0"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Search city, type (veg / non-veg), shop, phone, plan or status..."
+                  className="w-full min-w-0 border-0 outline-0 bg-transparent text-[13px] text-[#202b24] placeholder:text-[#8f9991]"
+                />
+                {adminSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => setAdminSearch("")}
+                    className="w-5 h-5 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#536058] text-[12px] font-bold grid place-items-center shrink-0 cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </label>
+              <button
+                type="button"
+                onClick={loadOverview}
+                className="h-[44px] px-4 rounded-full border border-[#e7e9e2] bg-white font-semibold text-[13px] cursor-pointer shrink-0"
+              >
+                ↻ Refresh metrics
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={loadOverview}
-              className="px-4 py-2 rounded-[10px] border border-[#e7e9e2] bg-white font-semibold text-[13px] cursor-pointer"
-            >
-              ↻ Refresh metrics
-            </button>
           </div>
 
           {toast && (
@@ -1067,119 +1091,6 @@ export default function AdminDashboardPage() {
                         </div>
                       </button>
                     ))}
-                  </section>
-                );
-              })()}
-
-              {/* Top-of-Dashboard Search Bar (Search by City, Meal Type & Keyword across Dashboard) */}
-              {(() => {
-                const uniqueCities = Array.from(
-                  new Set(
-                    [
-                      ...(data.cities || []).map((c) => c.name),
-                      ...(data.khanawals || []).map((k) => k.city),
-                    ]
-                      .map((c) => String(c || "").trim())
-                      .filter(Boolean)
-                  )
-                ).sort((a, b) => a.localeCompare(b));
-                const hasActiveFilter =
-                  Boolean(adminSearch.trim()) ||
-                  adminCityFilter !== "ALL" ||
-                  adminKindFilter !== "all";
-                return (
-                  <section
-                    aria-label="Admin Dashboard Search & Filters"
-                    className="bg-white border border-[#dfe5d9] rounded-[18px] p-3 sm:p-3.5 shadow-[0_6px_18px_rgba(37,56,42,0.05)] flex flex-wrap items-center gap-2.5"
-                  >
-                    <label className="flex-1 min-w-[220px] h-[42px] rounded-[12px] border border-[#dde3d7] bg-[#fbfcf9] focus-within:bg-white focus-within:border-[#617947] px-3 flex items-center gap-2 cursor-text">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="w-4 h-4 text-[#617947] shrink-0"
-                        aria-hidden="true"
-                      >
-                        <circle cx="11" cy="11" r="7" />
-                        <path d="m20 20-3.5-3.5" />
-                      </svg>
-                      <input
-                        value={adminSearch}
-                        onChange={(e) => setAdminSearch(e.target.value)}
-                        placeholder="Search shop name, city, area, phone, order code, plan, promo or status..."
-                        className="w-full min-w-0 border-0 outline-0 bg-transparent text-[13px] text-[#202b24] placeholder:text-[#8f9991]"
-                      />
-                      {adminSearch && (
-                        <button
-                          type="button"
-                          aria-label="Clear search"
-                          onClick={() => setAdminSearch("")}
-                          className="w-5 h-5 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#536058] text-[12px] font-bold grid place-items-center shrink-0 cursor-pointer"
-                        >
-                          ×
-                        </button>
-                      )}
-                    </label>
-
-                    <select
-                      aria-label="Filter by City"
-                      value={adminCityFilter}
-                      onChange={(e) => setAdminCityFilter(e.target.value)}
-                      className="h-[42px] rounded-[12px] border border-[#dde3d7] bg-[#fbfcf9] px-3 text-[12.5px] font-semibold text-[#202b24] outline-none focus:border-[#617947] cursor-pointer"
-                    >
-                      <option value="ALL">All Cities ({data.khanawals.length})</option>
-                      {uniqueCities.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-
-                    <div
-                      className="inline-flex items-center gap-1 bg-[#f0f3eb] p-1 rounded-[12px] overflow-x-auto max-w-full"
-                      role="group"
-                      aria-label="Filter by Meal Type"
-                    >
-                      {(
-                        [
-                          { id: "all", label: "All Types" },
-                          { id: "veg", label: "Pure Veg" },
-                          { id: "nonveg", label: "Non-Veg" },
-                          { id: "both", label: "Veg & Non-Veg" },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setAdminKindFilter(opt.id)}
-                          className={`px-2.5 py-1.5 rounded-[9px] text-[12px] font-bold whitespace-nowrap cursor-pointer transition ${
-                            adminKindFilter === opt.id
-                              ? "bg-[#617947] text-white shadow-xs"
-                              : "bg-transparent text-[#536058] hover:text-[#202b24]"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {hasActiveFilter && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAdminSearch("");
-                          setAdminCityFilter("ALL");
-                          setAdminKindFilter("all");
-                        }}
-                        className="h-[38px] px-3 rounded-[11px] border border-[#e7b9b2] bg-[#fdf2f0] hover:bg-[#fae3df] text-[#b9493f] text-[12px] font-bold cursor-pointer shrink-0"
-                      >
-                        Reset
-                      </button>
-                    )}
                   </section>
                 );
               })()}
@@ -1692,16 +1603,8 @@ export default function AdminDashboardPage() {
                     if (k.status !== "SUSPENDED" && k.status !== "NOT_APPROVED") return false;
                   }
 
-                  if (
-                    adminCityFilter !== "ALL" &&
-                    String(k.city || "").trim().toLowerCase() !== adminCityFilter.toLowerCase()
-                  ) {
-                    return false;
-                  }
-                  if (adminKindFilter !== "all" && k.kind !== adminKindFilter) {
-                    return false;
-                  }
                   if (q) {
+                    const tokens = q.split(/[\s,]+/).filter(Boolean);
                     const haystack = [
                       k.name,
                       k.city,
@@ -1710,7 +1613,6 @@ export default function AdminDashboardPage() {
                       k.phone,
                       k.status,
                       k.typeLabel,
-                      k.kind,
                       k.onboardingTier,
                       k.planBillingCycle,
                       k.feeStatus,
@@ -1720,7 +1622,17 @@ export default function AdminDashboardPage() {
                       .filter(Boolean)
                       .join(" ")
                       .toLowerCase();
-                    if (!haystack.includes(q)) return false;
+                    for (const tok of tokens) {
+                      if (tok === "veg") {
+                        if (k.kind !== "veg") return false;
+                      } else if (tok === "nonveg" || tok === "non-veg") {
+                        if (k.kind !== "nonveg" && k.kind !== "both") return false;
+                      } else if (tok === "both" || tok === "mix") {
+                        if (k.kind !== "both") return false;
+                      } else if (!haystack.includes(tok)) {
+                        return false;
+                      }
+                    }
                   }
                   return true;
                 });
@@ -2128,18 +2040,12 @@ export default function AdminDashboardPage() {
                 );
               })()}
 
-              {/* Advance Orders Tab (Filtered by Advance Requests / Paid Orders KPIs + Top Search/City) */}
+              {/* Advance Orders Tab (Filtered by Advance Requests / Paid Orders KPIs + Top Search) */}
               {adminTab === "orders" && (() => {
                 const q = adminSearch.trim().toLowerCase();
                 const filteredOrders = data.orders.filter((o) => {
                   if (adminOrderFilter === "PAID" && o.paymentStatus !== "PAID") return false;
                   if (adminOrderFilter === "PENDING" && o.paymentStatus === "PAID") return false;
-                  if (
-                    adminCityFilter !== "ALL" &&
-                    String(o.khanawal?.city || "").trim().toLowerCase() !== adminCityFilter.toLowerCase()
-                  ) {
-                    return false;
-                  }
                   if (q) {
                     const haystack = [
                       o.orderCode,
@@ -2260,17 +2166,6 @@ export default function AdminDashboardPage() {
               {adminTab === "reviews" && (() => {
                 const q = adminSearch.trim().toLowerCase();
                 const filteredReviews = data.reviews.filter((rev) => {
-                  if (
-                    adminCityFilter !== "ALL" &&
-                    !String(rev.khanawal.area || "")
-                      .toLowerCase()
-                      .includes(adminCityFilter.toLowerCase())
-                  ) {
-                    const shopCity = data.khanawals.find((x) => x.id === rev.khanawal.id)?.city;
-                    if (!shopCity || shopCity.toLowerCase() !== adminCityFilter.toLowerCase()) {
-                      return false;
-                    }
-                  }
                   if (q) {
                     const haystack = [
                       rev.khanawal.name,
