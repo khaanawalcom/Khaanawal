@@ -4,7 +4,6 @@ import { CSSProperties, Suspense, useCallback, useEffect, useState } from "react
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import Header from "@/components/Header";
-import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import KitchenMediaCarousel from "@/components/KitchenMediaCarousel";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
 import SmartVideoPlayer from "@/components/SmartVideoPlayer";
@@ -149,13 +148,10 @@ function KhanawalProfileContent() {
   const [authRole, setAuthRole] = useState<AuthRole>("CUSTOMER");
   const [authMode, setAuthMode] = useState<AuthMode>("LOGIN");
   const [viewerCoords, setViewerCoords] = useState<{ lat: number; lng: number } | null>(null);
-  const [viewerAccuracy, setViewerAccuracy] = useState<number | null>(null);
-  const [viewerHeading, setViewerHeading] = useState<number | null>(null);
   const [liveRouteDistanceKm, setLiveRouteDistanceKm] = useState<number | null>(null);
   const [liveRouteDurationMin, setLiveRouteDurationMin] = useState<number | null>(null);
-  const [innerFocusSeq, setInnerFocusSeq] = useState(0);
 
-  const requestViewerLocation = useCallback((silent = false) => {
+  const requestViewerLocation = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -163,14 +159,8 @@ function KhanawalProfileContent() {
           lat: Number(pos.coords.latitude.toFixed(6)),
           lng: Number(pos.coords.longitude.toFixed(6)),
         });
-        setViewerAccuracy(Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null);
-        setViewerHeading(pos.coords.heading !== null && Number.isFinite(pos.coords.heading) ? pos.coords.heading : null);
       },
-      () => {
-        if (!silent) {
-          showToast.error("Please allow location access to track distance from your live spot.", "Location Access");
-        }
-      },
+      () => {},
       { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
     );
   }, []);
@@ -183,19 +173,13 @@ function KhanawalProfileContent() {
         .query({ name: "geolocation" as PermissionName })
         .then((perm) => {
           if (perm.state === "granted") {
-            requestViewerLocation(true);
+            requestViewerLocation();
             watchId = navigator.geolocation.watchPosition(
               (pos) => {
                 setViewerCoords({
                   lat: Number(pos.coords.latitude.toFixed(6)),
                   lng: Number(pos.coords.longitude.toFixed(6)),
                 });
-                setViewerAccuracy(Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null);
-                setViewerHeading(
-                  pos.coords.heading !== null && Number.isFinite(pos.coords.heading)
-                    ? pos.coords.heading
-                    : null
-                );
               },
               () => {},
               { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
@@ -692,9 +676,9 @@ function KhanawalProfileContent() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {detail.isCallOrderEnabled && (
+                      {detail.isCallOrderEnabled && detail.phone && (
                         <a
-                          href={`tel:${detail.phone.replace(/\s+/g, "")}`}
+                          href={`tel:${String(detail.phone).replace(/\s+/g, "")}`}
                           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#617947]/30 bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] font-bold text-[13px] transition"
                         >
                           <svg
@@ -741,41 +725,6 @@ function KhanawalProfileContent() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Inner Map synced identically with Outer Map & GMB Location */}
-              <div className="mt-5 rounded-[18px] border border-[#dfe5d9] overflow-hidden h-[320px] sm:h-[360px]">
-                <KhanawalLiveMap
-                  khanawals={[
-                    {
-                      ...detail,
-                      distanceKm: liveRouteDistanceKm ?? detail.distanceKm,
-                      travelTimeMin: liveRouteDurationMin ?? detail.travelTimeMin,
-                    },
-                  ]}
-                  centerLat={detail.lat}
-                  centerLng={detail.lng}
-                  userLat={viewerCoords ? viewerCoords.lat : null}
-                  userLng={viewerCoords ? viewerCoords.lng : null}
-                  userAccuracy={viewerAccuracy}
-                  userHeading={viewerHeading}
-                  radiusKm={5}
-                  isRemoteBrowse={Boolean(
-                    viewerCoords &&
-                      liveRouteDistanceKm !== null &&
-                      liveRouteDistanceKm > 25
-                  )}
-                  isLiveGps={Boolean(viewerCoords)}
-                  isPinnedLocation={false}
-                  locationLabel={`${detail.area}, ${detail.city}`}
-                  userLocationLabel={viewerCoords ? "Your live location" : null}
-                  hoveredId={detail.id}
-                  focusRequest={{ id: detail.id, seq: innerFocusSeq }}
-                  onHover={() => {}}
-                  onSelectKhanawal={() => setInnerFocusSeq((s) => s + 1)}
-                  onRequestLiveLocation={() => requestViewerLocation(false)}
-                  onStopLiveLocation={() => setViewerCoords(null)}
-                />
               </div>
             </section>
 

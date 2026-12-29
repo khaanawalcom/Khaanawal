@@ -499,14 +499,25 @@ export default function HomePage() {
       setSearchQuery(readable);
       setDebouncedQuery("");
 
-      if (resolvedCity) {
-        const matched = citiesRef.current.find(
-          (c) =>
-            c.name.toLowerCase() === resolvedCity.toLowerCase() ||
-            resolvedCity.toLowerCase().includes(c.name.toLowerCase())
-        );
-        if (matched) setCity(matched.name);
+      let matchedCity = resolvedCity
+        ? citiesRef.current.find(
+            (c) =>
+              c.name.toLowerCase() === resolvedCity.toLowerCase() ||
+              resolvedCity.toLowerCase().includes(c.name.toLowerCase())
+          )
+        : undefined;
+
+      if (!matchedCity && citiesRef.current.length > 0) {
+        let bestDist = Infinity;
+        for (const c of citiesRef.current) {
+          const d = approxMetersBetween(next, { lat: c.lat, lng: c.lng });
+          if (d < bestDist && d <= 55_000) {
+            bestDist = d;
+            matchedCity = c;
+          }
+        }
       }
+      if (matchedCity) setCity(matchedCity.name);
     },
     [scrollToMapAndResults]
   );

@@ -131,7 +131,7 @@ export default function Header({
                 <span className="px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] text-[10px] font-bold uppercase">
                   {user.role}
                 </span>
-                <span>{user.name ? user.name.split(" ")[0] : user.phone.slice(-4)} · Log out</span>
+                <span>{user.name ? user.name.split(" ")[0] : (user.phone || "").slice(-4)} · Log out</span>
               </button>
             </div>
           ) : (

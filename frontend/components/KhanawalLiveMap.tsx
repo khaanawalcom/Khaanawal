@@ -586,7 +586,7 @@ export default function KhanawalLiveMap({
       Number.isFinite(Number(userLat)) &&
       Number.isFinite(Number(userLng));
 
-    if ((fallbackApplied || isRemoteBrowse) && khanawals.length > 0) {
+    if (isRemoteBrowse && khanawals.length > 0) {
       const bounds = new gmaps.LatLngBounds();
       bounds.extend({ lat: centerLat, lng: centerLng });
       for (const k of khanawals) {
@@ -596,6 +596,28 @@ export default function KhanawalLiveMap({
       }
       map.fitBounds(bounds, 48);
       return;
+    }
+
+    if (fallbackApplied && khanawals.length > 0) {
+      const bounds = new gmaps.LatLngBounds();
+      const anchor = hasValidUserPin
+        ? { lat: Number(userLat), lng: Number(userLng) }
+        : { lat: centerLat, lng: centerLng };
+      bounds.extend(anchor);
+      let addedLocalPin = false;
+      for (const k of khanawals) {
+        if (Number.isFinite(k.lat) && Number.isFinite(k.lng)) {
+          // Only fit pins within ~60km around the user's live city so distant cities never zoom out across the state
+          if (approxMetersCoords(anchor.lat, anchor.lng, k.lat, k.lng) <= 60_000) {
+            bounds.extend({ lat: k.lat, lng: k.lng });
+            addedLocalPin = true;
+          }
+        }
+      }
+      if (addedLocalPin) {
+        map.fitBounds(bounds, 48);
+        return;
+      }
     }
 
     if (!isRemoteBrowse && circle?.getBounds && circle.getMap()) {

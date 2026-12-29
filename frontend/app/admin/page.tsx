@@ -183,7 +183,6 @@ export default function AdminDashboardPage() {
   const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
   const [vendorFilter, setVendorFilter] = useState<"ALL" | "PAYMENT_PENDING" | "FEE_PAID" | "PENDING_REVIEW" | "LIVE" | "CLOSED">("ALL");
   const [adminOrderFilter, setAdminOrderFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
-  const [vendorCardTabs, setVendorCardTabs] = useState<Record<string, "payment" | "documents" | "other">>({});
   const [cycles, setCycles] = useState<Record<string, string>>({});
 
   // Popular Cities Admin CRUD state
@@ -1620,15 +1619,11 @@ export default function AdminDashboardPage() {
                       No vendors match this filter.
                     </div>
                   ) : filteredVendors.map((k) => {
-                    const cardTab = vendorCardTabs[k.id] || "payment";
-                    const hasAnyDoc = Boolean(
-                      k.licenseNumber ||
-                        k.foodSafetyDocUrl ||
-                        k.panNumber ||
-                        k.panDocUrl ||
-                        k.aadhaarNumber ||
-                        k.aadhaarDocUrl
-                    );
+                    const isPaid = k.feeStatus === "PAID_CONFIRMED";
+                    const selectedPlanLabel =
+                      k.planBillingCycle === "PLAN_1Y" || k.onboardingTier === "PLAN_1Y"
+                        ? "1 Year (₹2,000)"
+                        : "6 Months (₹1,000)";
                     let tags: string[] = [];
                     try {
                       tags = JSON.parse(k.adminTagsJson || "[]");
@@ -1638,283 +1633,180 @@ export default function AdminDashboardPage() {
                     return (
                       <div
                         key={k.id}
-                        className="p-4 rounded-[18px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-3"
+                        className="p-4 sm:p-5 rounded-[18px] border border-[#dfe5d9] bg-[#fbfcf9] space-y-3.5"
                       >
-                        {/* Top Header Row: Name + Status + Tier + Dashboard Link */}
-                        <div className="flex flex-wrap justify-between items-center gap-3">
-                          <div>
+                        {/* Row 1: Name + Status (Live/Stop) on Left | View Dashboard + Edit on Right */}
+                        <div className="flex flex-wrap justify-between items-start gap-3">
+                          <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className="font-bold text-[18px] m-0">{k.name}</h3>
+                              <h3 className="font-bold text-[18px] text-[#202b24] m-0">{k.name}</h3>
                               <span
-                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${k.status === "LIVE"
-                                  ? "bg-[#edf1e6] text-[#617947]"
-                                  : k.status === "PENDING_REVIEW"
-                                    ? "bg-[#fff7ed] text-[#9a4d17]"
-                                    : k.status === "SUSPENDED" || k.status === "NOT_APPROVED"
-                                      ? "bg-[#fdf2f0] text-[#b9493f]"
-                                      : "bg-[#eef4ff] text-[#3264b8]"
-                                  }`}
-                              >
-                                {k.status}
-                              </span>
-                              <span
-                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                                  k.onboardingTier === "PLAN_1Y"
-                                    ? "bg-[#edf1e6] border-[#c6d3b6] text-[#617947]"
-                                    : "bg-white border-[#e7e9e2] text-[#536058]"
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                  k.status === "LIVE"
+                                    ? "bg-[#edf1e6] text-[#4f6439] border border-[#c6d3b6]"
+                                    : k.status === "PENDING_REVIEW"
+                                      ? "bg-[#fff7ed] text-[#9a4d17] border border-[#f2cca8]"
+                                      : k.status === "SUSPENDED" || k.status === "NOT_APPROVED"
+                                        ? "bg-[#fdf2f0] text-[#b9493f] border border-[#e7b9b2]"
+                                        : "bg-[#eef4ff] text-[#3264b8] border border-[#c8daf8]"
                                 }`}
                               >
-                                {k.onboardingTier === "PLAN_1Y"
-                                  ? "🗓️ 1 Year (₹2,000)"
-                                  : "📅 6 Months (₹1,000)"}
+                                {k.status === "LIVE"
+                                  ? "Live"
+                                  : k.status === "SUSPENDED"
+                                    ? "Stopped / Paused"
+                                    : k.status}
                               </span>
                             </div>
-                            <div className="text-[12.5px] text-[#738078] mt-0.5">
-                              {k.area} · {k.phone} · ★ {k.rating} ({k.reviewCount} reviews)
+
+                            {/* Row 2 Left: Address + Phone */}
+                            <div className="text-[12.5px] text-[#58645d]">
+                              {k.address || k.area}
+                              {k.city && !(k.address || k.area || "").toLowerCase().includes(k.city.toLowerCase())
+                                ? `, ${k.city}`
+                                : ""}{" "}
+                              · {k.phone}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Link
-                              href={`/vendor?khanawalId=${k.id}`}
-                              title={`Open Seller Dashboard for ${k.name}`}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition shrink-0 bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#617947]"
-                            >
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.1"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
+                          {/* Row 1 & 2 Right: View Dashboard + Edit + Review */}
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/vendor?khanawalId=${k.id}`}
+                                title={`Open Seller Dashboard for ${k.name}`}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-[12px] font-bold transition bg-[#edf1e6] hover:bg-[#e2e9d6] border-[#c6d3b6] text-[#4f6439]"
                               >
-                                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                              <span>View Dashboard</span>
-                            </Link>
+                                <span>View Dashboard</span>
+                              </Link>
+                              <Link
+                                href={`/vendor?khanawalId=${k.id}#listing-profile`}
+                                title={`Edit details & menu for ${k.name}`}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#dfe5d9] bg-white hover:border-[#617947] text-[#35423a] text-[12px] font-bold transition"
+                              >
+                                <span>Edit</span>
+                              </Link>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => {
-                                setDeleteVendorOwner(false);
-                                setDeleteVendorTarget(k);
-                              }}
-                              title={`Delete ${k.name}`}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[#e7b9b2] bg-[#fdf2f0] hover:bg-[#fae3df] text-[#b9493f] text-[12px] font-bold cursor-pointer transition"
+                              onClick={() => setAdminTab("reviews")}
+                              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#617947] hover:underline cursor-pointer bg-transparent border-0 p-0"
                             >
-                              <span>Delete</span>
+                              <span>★ {k.rating} ({k.reviewCount} reviews) · Reviews →</span>
                             </button>
                           </div>
                         </div>
 
-                        {/* Top Payment Bar with Primary Payment & Approval Action Buttons */}
-                        <div className="p-3 rounded-[13px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap items-center justify-between gap-2.5">
-                          <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                            <span className="font-bold text-[#202b24]">💳 Fee: ₹{k.feeAmount}</span>
-                            {k.promoCodeUsed && (
-                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#edf1e6] border border-[#c6d3b6] text-[#4f6439]">
-                                🎟️ Promo: {k.promoCodeUsed} (Free ₹0)
-                              </span>
-                            )}
+                        {/* Row 3: Registration (Paid / Unpaid) on Left | Plan on Right */}
+                        <div className="p-3 rounded-[13px] bg-[#f4f7ef] border border-[#c6d3b6] flex flex-wrap items-center justify-between gap-2.5 text-[12.5px]">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#202b24]">
+                              Registration: ₹{k.feeAmount}
+                            </span>
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                                k.feeStatus === "PAID_CONFIRMED"
-                                  ? "bg-white border-[#c6d3b6] text-[#617947]"
+                                isPaid
+                                  ? "bg-white border-[#c6d3b6] text-[#4f6439]"
                                   : "bg-[#fff7ed] border-[#f2cca8] text-[#9a4d17]"
                               }`}
                             >
-                              {k.feeStatus}
+                              {isPaid ? "Paid" : "Unpaid"}
                             </span>
-                            <span className="text-[#536058]">
-                              · Plan:{" "}
-                              <b>
-                                {k.planBillingCycle === "PLAN_1Y"
-                                  ? "1 Year (₹2,000)"
-                                  : "6 Months (₹1,000)"}
-                              </b>
-                              {k.renewalDate &&
-                                ` · Valid till ${new Date(k.renewalDate).toLocaleDateString()}`}
-                            </span>
+                            {k.promoCodeUsed && (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white border border-[#c6d3b6] text-[#4f6439]">
+                                🎟️ Promo: {k.promoCodeUsed} (Free ₹0)
+                              </span>
+                            )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-[#35423a]">
+                            <span>
+                              Plan: <b>{selectedPlanLabel}</b>
+                            </span>
+                            <span className="text-[#58645d]">
+                              ·{" "}
+                              {k.renewalDate
+                                ? `Valid till ${new Date(k.renewalDate).toLocaleDateString()}`
+                                : "Pending Activation"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Pending Approval / Fee Activation Actions when needed */}
+                        {(k.status === "PENDING_REVIEW" ||
+                          ((k.status === "APPROVED_FEE_PENDING" || k.feeStatus === "UNPAID") &&
+                            k.status !== "NOT_APPROVED")) && (
+                          <div className="p-3 rounded-[12px] bg-white border border-[#e7e9e2] flex flex-wrap items-center gap-2 text-[12px]">
+                            <select
+                              value={cycles[k.id] || (k.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M")}
+                              onChange={(e) => setCycles((p) => ({ ...p, [k.id]: e.target.value }))}
+                              className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
+                            >
+                              <option value="PLAN_6M">6 Months (₹1,000)</option>
+                              <option value="PLAN_1Y">1 Year (₹2,000)</option>
+                            </select>
                             {k.status === "PENDING_REVIEW" ? (
                               <>
-                                <select
-                                  value={cycles[k.id] || (k.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M")}
-                                  onChange={(e) =>
-                                    setCycles((p) => ({ ...p, [k.id]: e.target.value }))
-                                  }
-                                  className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
-                                >
-                                  <option value="PLAN_6M">6 Months (₹1,000)</option>
-                                  <option value="PLAN_1Y">1 Year (₹2,000)</option>
-                                </select>
                                 <button
                                   type="button"
                                   onClick={() => reviewApp(k.id, "APPROVE", true)}
-                                  className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                  className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] font-bold cursor-pointer"
                                 >
                                   ✓ Approve &amp; Go Live
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => reviewApp(k.id, "APPROVE", false)}
-                                  className="bg-white border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer hover:bg-[#edf1e6]"
+                                  className="bg-white border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] font-bold cursor-pointer hover:bg-[#edf1e6]"
                                 >
                                   Approve (Fee Pending)
                                 </button>
-                              </>
-                            ) : (k.status === "APPROVED_FEE_PENDING" || k.feeStatus === "UNPAID") &&
-                              k.status !== "NOT_APPROVED" ? (
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <select
-                                  value={cycles[k.id] || (k.onboardingTier === "PLAN_1Y" ? "PLAN_1Y" : "PLAN_6M")}
-                                  onChange={(e) =>
-                                    setCycles((p) => ({ ...p, [k.id]: e.target.value }))
-                                  }
-                                  className="p-1.5 border border-[#c6d3b6] rounded-[9px] text-[12px] bg-white font-medium"
-                                >
-                                  <option value="PLAN_6M">6 Months (₹1,000)</option>
-                                  <option value="PLAN_1Y">1 Year (₹2,000)</option>
-                                </select>
-                                <button
-                                  type="button"
-                                  onClick={() => confirmFee(k.id)}
-                                  className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                                >
-                                  Confirm Fee &amp; Go Live
-                                </button>
-                              </div>
-                            ) : k.status === "LIVE" && k.feeStatus === "PAID_CONFIRMED" ? (
-                              <span className="px-3 py-1 rounded-full bg-white border border-[#c6d3b6] text-[#617947] text-[11.5px] font-bold">
-                                ✓ Payment Verified &amp; Live
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {/* Separate Card Tabs: Payment Status | Documents | Other Things */}
-                        <div className="flex items-center gap-1.5 border-b border-[#e5ebe0] pb-1.5 overflow-x-auto">
-                          {(
-                            [
-                              { id: "payment", label: "💳 Payment Status" },
-                              { id: "documents", label: "📄 Documents" },
-                              { id: "other", label: "⚙️ Other & Controls" },
-                            ] as const
-                          ).map((tab) => {
-                            const active = cardTab === tab.id;
-                            return (
-                              <button
-                                key={tab.id}
-                                type="button"
-                                onClick={() =>
-                                  setVendorCardTabs((prev) => ({ ...prev, [k.id]: tab.id }))
-                                }
-                                className={`shrink-0 px-3 py-1.5 rounded-[9px] text-[12px] font-bold transition cursor-pointer ${
-                                  active
-                                    ? "bg-[#617947] text-white"
-                                    : "bg-white border border-[#e7e9e2] text-[#4f6439] hover:bg-[#f4f7ef]"
-                                }`}
-                              >
-                                {tab.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Tab 1: Payment Status & Rejection Decision */}
-                        {cardTab === "payment" && (
-                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-2.5 text-[12.5px]">
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                              <div>
-                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Subscription Fee
-                                </div>
-                                <div className="font-bold text-[#202b24] mt-0.5">
-                                  ₹{k.feeAmount}
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Fee Status
-                                </div>
-                                <div className="font-bold text-[#617947] mt-0.5">{k.feeStatus}</div>
-                              </div>
-                              <div>
-                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Selected Plan
-                                </div>
-                                <div className="font-bold text-[#202b24] mt-0.5">
-                                  {k.onboardingTier === "PLAN_1Y"
-                                    ? "1 Year Plan (₹2,000)"
-                                    : "6 Months Plan (₹1,000)"}
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-[11px] font-semibold text-[#738078] uppercase">
-                                  Valid Until
-                                </div>
-                                <div className="font-bold text-[#202b24] mt-0.5">
-                                  {k.renewalDate
-                                    ? new Date(k.renewalDate).toLocaleDateString()
-                                    : "Pending Activation"}
-                                </div>
-                              </div>
-                            </div>
-
-                            {k.status === "PENDING_REVIEW" && (
-                              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#f0f2ec]">
                                 <input
                                   value={rejectReasons[k.id] || ""}
                                   onChange={(e) =>
                                     setRejectReasons((p) => ({ ...p, [k.id]: e.target.value }))
                                   }
                                   placeholder="Reason if rejecting..."
-                                  className="flex-1 min-w-[200px] p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-[#fbfcf9]"
+                                  className="flex-1 min-w-[160px] p-1.5 border border-[#e7e9e2] rounded-[9px] bg-[#fbfcf9]"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => reviewApp(k.id, "REJECT")}
-                                  className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3.5 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
+                                  className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3 py-1.5 rounded-[9px] font-bold cursor-pointer"
                                 >
                                   Not approved
                                 </button>
-                              </div>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => confirmFee(k.id)}
+                                className="bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 rounded-[9px] font-bold cursor-pointer"
+                              >
+                                Confirm Fee &amp; Go Live
+                              </button>
                             )}
                           </div>
                         )}
 
-                        {/* Tab 2: KYC & Food Safety Documents */}
-                        {cardTab === "documents" && (
-                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-2.5 text-[12.5px]">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947]">
+                        {/* Row 4: Two Side-by-Side Boxes matching Diagram — [Documents (1, 2, 3)] | [Controls (Delete / Stop-Pause)] */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {/* Left Box: Documents (1, 2, 3) */}
+                          <div className="p-3.5 rounded-[14px] bg-white border border-[#e2e7dc] space-y-2.5 text-[12.5px]">
+                            <div className="flex items-center justify-between gap-2 border-b border-[#f0f2ec] pb-2">
+                              <span className="font-bold text-[#202b24]">Documents</span>
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947]">
                                 AI Check: {k.aiCheckStatus}
                               </span>
-                              {k.licenseNumber && (
-                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                  FSSAI: {k.licenseNumber}
-                                </span>
-                              )}
-                              {k.panNumber && (
-                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                  PAN: {k.panNumber}
-                                </span>
-                              )}
-                              {k.aadhaarNumber && (
-                                <span className="px-2.5 py-0.5 rounded-full bg-[#fbfcf9] border border-[#e7e9e2] text-[#202b24] font-semibold">
-                                  Aadhaar: {k.aadhaarNumber}
-                                </span>
-                              )}
                             </div>
 
-                            {hasAnyDoc ? (
-                              <div className="flex flex-wrap items-center gap-2">
-                                {k.foodSafetyDocUrl && (
+                            <ol className="m-0 pl-4 space-y-2 text-[12px]">
+                              <li className="flex items-center justify-between gap-2">
+                                <span className="text-[#35423a]">
+                                  <b>1. FSSAI / Food Safety</b>
+                                  {k.licenseNumber ? ` (${k.licenseNumber})` : ""}
+                                </span>
+                                {k.foodSafetyDocUrl ? (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1924,12 +1816,20 @@ export default function AdminDashboardPage() {
                                         url: k.foodSafetyDocUrl || "",
                                       })
                                     }
-                                    className="px-3.5 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] text-[#617947] font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-[#edf1e6] hover:bg-[#e2e9d6] text-[#4f6439] text-[11px] font-bold cursor-pointer shrink-0"
                                   >
-                                    📄 FSSAI Doc
+                                    View Doc
                                   </button>
+                                ) : (
+                                  <span className="text-[11px] text-[#8f9991]">Not uploaded</span>
                                 )}
-                                {k.panDocUrl && (
+                              </li>
+                              <li className="flex items-center justify-between gap-2">
+                                <span className="text-[#35423a]">
+                                  <b>2. PAN Card</b>
+                                  {k.panNumber ? ` (${k.panNumber})` : ""}
+                                </span>
+                                {k.panDocUrl ? (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1939,12 +1839,20 @@ export default function AdminDashboardPage() {
                                         url: k.panDocUrl || "",
                                       })
                                     }
-                                    className="px-3.5 py-1.5 rounded-full bg-[#eef4ff] hover:bg-[#dde9ff] text-[#2c5aa0] font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-[#eef4ff] hover:bg-[#dde9ff] text-[#2c5aa0] text-[11px] font-bold cursor-pointer shrink-0"
                                   >
-                                    🪪 PAN Card
+                                    View PAN
                                   </button>
+                                ) : (
+                                  <span className="text-[11px] text-[#8f9991]">Not uploaded</span>
                                 )}
-                                {k.aadhaarDocUrl && (
+                              </li>
+                              <li className="flex items-center justify-between gap-2">
+                                <span className="text-[#35423a]">
+                                  <b>3. Aadhaar Card</b>
+                                  {k.aadhaarNumber ? ` (${k.aadhaarNumber})` : ""}
+                                </span>
+                                {k.aadhaarDocUrl ? (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -1954,96 +1862,104 @@ export default function AdminDashboardPage() {
                                         url: k.aadhaarDocUrl || "",
                                       })
                                     }
-                                    className="px-3.5 py-1.5 rounded-full bg-[#fff7ed] hover:bg-[#fdebd3] text-[#9a4d17] font-bold cursor-pointer"
+                                    className="px-2.5 py-1 rounded-full bg-[#fff7ed] hover:bg-[#fdebd3] text-[#9a4d17] text-[11px] font-bold cursor-pointer shrink-0"
                                   >
-                                    🪪 Aadhaar Card
+                                    View Aadhaar
                                   </button>
+                                ) : (
+                                  <span className="text-[11px] text-[#8f9991]">Not uploaded</span>
                                 )}
-                              </div>
-                            ) : (
-                              <p className="text-[12.5px] text-[#738078] m-0">
-                                No KYC documents uploaded yet for this seller.
-                              </p>
-                            )}
+                              </li>
+                            </ol>
                           </div>
-                        )}
 
-                        {/* Tab 3: Other Controls, Seller Notifications & Tags */}
-                        {cardTab === "other" && (
-                          <div className="p-3.5 rounded-[12px] bg-white border border-[#e7e9e2] space-y-3 text-[12.5px]">
-                            {tags.length > 0 && (
-                              <div className="flex flex-wrap gap-1.5">
-                                {tags.map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="text-[10.5px] px-2.5 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold"
-                                  >
-                                    #{tag}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {k.status === "LIVE" && (
-                                  <>
-                                    <a
-                                      href={`https://wa.me/${k.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                                        `Namaste! Your Khaanawal "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
-                                      )}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#617947] px-3 py-1.5 rounded-[9px] text-[12px] font-bold"
+                          {/* Right Box: Controls (Delete | Stop / Pause | Tags & Notify) */}
+                          <div className="p-3.5 rounded-[14px] bg-white border border-[#e2e7dc] space-y-2.5 text-[12.5px]">
+                            <div className="flex items-center justify-between gap-2 border-b border-[#f0f2ec] pb-2">
+                              <span className="font-bold text-[#202b24]">Controls</span>
+                              {tags.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {tags.map((tag) => (
+                                    <span
+                                      key={tag}
+                                      className="text-[10px] px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] font-bold"
                                     >
-                                      💬 Notify Seller (WhatsApp)
-                                    </a>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        navigator.clipboard?.writeText(
-                                          `Your Khaanawal "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
-                                        );
-                                        setToast(`Copied dashboard login update message for ${k.name}.`);
-                                      }}
-                                      className="bg-[#fbfcf9] border border-[#e7e9e2] text-[#536058] px-3 py-1.5 rounded-[9px] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
-                                    >
-                                      📋 Copy Login Update
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-
-                              <div className="flex flex-wrap items-center gap-2 ml-auto">
-                                <input
-                                  value={tagInputs[k.id] || ""}
-                                  onChange={(e) =>
-                                    setTagInputs((p) => ({ ...p, [k.id]: e.target.value }))
-                                  }
-                                  placeholder="Recommend tags (comma sep)"
-                                  className="p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-[#fbfcf9]"
-                                />
-                                {k.status === "LIVE" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => updateKitchenStatus(k.id, "SUSPENDED")}
-                                    className="bg-white border border-[#e7b9b2] text-[#b9493f] px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                                  >
-                                    Stop / Pause Service
-                                  </button>
-                                ) : k.status === "SUSPENDED" ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => updateKitchenStatus(k.id, "LIVE")}
-                                    className="bg-[#617947] text-white px-3 py-2 rounded-[9px] text-[12px] font-bold cursor-pointer"
-                                  >
-                                    Reactivate Listing
-                                  </button>
-                                ) : null}
-                              </div>
+                                      #{tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
+
+                            {/* Primary Controls: Delete & Stop / Pause */}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeleteVendorOwner(false);
+                                  setDeleteVendorTarget(k);
+                                }}
+                                className="px-3.5 py-1.5 rounded-[9px] border border-[#e7b9b2] bg-[#fdf2f0] hover:bg-[#fae3df] text-[#b9493f] text-[12px] font-bold cursor-pointer"
+                              >
+                                Delete
+                              </button>
+
+                              {k.status === "LIVE" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => updateKitchenStatus(k.id, "SUSPENDED")}
+                                  className="px-3.5 py-1.5 rounded-[9px] border border-[#f2cca8] bg-[#fff7ed] hover:bg-[#fdebd3] text-[#9a4d17] text-[12px] font-bold cursor-pointer"
+                                >
+                                  Stop / Pause
+                                </button>
+                              ) : k.status === "SUSPENDED" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => updateKitchenStatus(k.id, "LIVE")}
+                                  className="px-3.5 py-1.5 rounded-[9px] bg-[#617947] hover:bg-[#4f6439] text-white text-[12px] font-bold cursor-pointer"
+                                >
+                                  Go Live / Resume
+                                </button>
+                              ) : null}
+
+                              {k.status === "LIVE" && (
+                                <>
+                                  <a
+                                    href={`https://wa.me/${(k.phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(
+                                      `Namaste! Your Khaanawal "${k.name}" is now verified and approved on Khaanawal.com. You can now log in to your Seller Dashboard with your registered email/mobile and password.`
+                                    )}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-3 py-1.5 rounded-[9px] bg-[#edf1e6] hover:bg-[#e2e9d6] border border-[#c6d3b6] text-[#4f6439] text-[12px] font-bold"
+                                  >
+                                    WhatsApp Seller
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(
+                                        `Your Khaanawal "${k.name}" is approved! Log in to your Seller Dashboard at ${window.location.origin}/vendor`
+                                      );
+                                      setToast(`Copied dashboard login update message for ${k.name}.`);
+                                    }}
+                                    className="px-3 py-1.5 rounded-[9px] bg-[#fbfcf9] border border-[#e7e9e2] text-[#536058] text-[12px] font-semibold cursor-pointer hover:border-[#617947]"
+                                  >
+                                    Copy Login Link
+                                  </button>
+                                </>
+                              )}
+                            </div>
+
+                            <input
+                              value={tagInputs[k.id] || ""}
+                              onChange={(e) =>
+                                setTagInputs((p) => ({ ...p, [k.id]: e.target.value }))
+                              }
+                              placeholder="Recommend tags (comma separated)"
+                              className="w-full p-2 border border-[#e7e9e2] rounded-[9px] text-[12px] bg-[#fbfcf9]"
+                            />
                           </div>
-                        )}
+                        </div>
                       </div>
                     );
                   })}
