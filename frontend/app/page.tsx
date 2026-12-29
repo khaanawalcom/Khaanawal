@@ -32,8 +32,10 @@ export default function HomePage() {
   const [city, setCity] = useState("Pune");
   const [searchQuery, setSearchQuery] = useState("");
   const [radiusKm, setRadiusKm] = useState(5);
+  const [withinCity, setWithinCity] = useState(false);
+  const [liveCityName, setLiveCityName] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState("recommended");
-  const [locationLabel, setLocationLabel] = useState("Kothrud, Pune");
+  const [locationLabel, setLocationLabel] = useState("Pune");
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [userAccuracyMeters, setUserAccuracyMeters] = useState<number | null>(null);
   const [userHeadingDeg, setUserHeadingDeg] = useState<number | null>(null);
@@ -151,7 +153,7 @@ export default function HomePage() {
         city,
         type: mealFilter,
         q: effectiveQuery,
-        maxDistance: String(radiusKm),
+        maxDistance: withinCity ? "city" : String(radiusKm),
         sort: sortBy,
       });
       if (userCoords) {
@@ -213,6 +215,7 @@ export default function HomePage() {
     mealFilter,
     debouncedQuery,
     radiusKm,
+    withinCity,
     sortBy,
     userCoords,
     searchedCoords,
@@ -259,6 +262,7 @@ export default function HomePage() {
       setIsRemoteBrowse(false);
       setUserCoords(null);
       setUserLocationLabel(null);
+      setLiveCityName(null);
       setLocationMode("city");
       const targetCity = nextCity || city;
       const list = citiesRef.current;
@@ -517,7 +521,12 @@ export default function HomePage() {
           }
         }
       }
-      if (matchedCity) setCity(matchedCity.name);
+      if (matchedCity) {
+        setCity(matchedCity.name);
+        setLiveCityName(matchedCity.name);
+      } else if (resolvedCity) {
+        setLiveCityName(resolvedCity.trim());
+      }
     },
     [scrollToMapAndResults]
   );
@@ -555,9 +564,9 @@ export default function HomePage() {
       setSearchedCoords(null);
       setBrowsingCityExplicitly(false);
       setIsRemoteBrowse(false);
-      setLocationLabel("Locating GPS...");
-      setUserLocationLabel("Locating GPS...");
-      setGpsDisplayLabel("Locating GPS...");
+      setLocationLabel("Live GPS tracking");
+      setUserLocationLabel("Live GPS tracking");
+      setGpsDisplayLabel("Live GPS tracking");
       setSearchQuery("Detecting your location...");
       setDebouncedQuery("");
       setSortBy("nearest");
@@ -928,8 +937,11 @@ export default function HomePage() {
                   <button
                     key={r}
                     type="button"
-                    onClick={() => setRadiusKm(r)}
-                    className={`px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${radiusKm === r
+                    onClick={() => {
+                      setWithinCity(false);
+                      setRadiusKm(r);
+                    }}
+                    className={`px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${!withinCity && radiusKm === r
                       ? "border-[#617947] bg-[#edf1e6] text-[#617947]"
                       : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#c6d3b6]"
                       }`}
@@ -937,6 +949,26 @@ export default function HomePage() {
                     {r} {h.kmUnit}
                   </button>
                 ))}
+                {(() => {
+                  const activeCityVar =
+                    searchedAreaLabel && !browsingCityExplicitly
+                      ? searchedAreaLabel.split(",")[0].trim()
+                      : browsingCityExplicitly || !userCoords
+                      ? city
+                      : liveCityName || city;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setWithinCity(true)}
+                      className={`px-2.5 sm:px-3 py-1 rounded-full border text-[11px] sm:text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition ${withinCity
+                        ? "border-[#617947] bg-[#edf1e6] text-[#617947]"
+                        : "border-[#e4e9df] bg-[#fafbf8] text-[#536058] hover:border-[#c6d3b6]"
+                        }`}
+                    >
+                      {h.within} {tr(activeCityVar)}
+                    </button>
+                  );
+                })()}
               </div>
 
               <span className="hidden sm:block h-5 w-px bg-[#dfe5d9]" aria-hidden="true" />
@@ -1015,7 +1047,11 @@ export default function HomePage() {
                   }`
                 : `${h.showingNearPrefix} ${
                     locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel)
-                  } · ${h.within} ${radiusKm} ${h.kmUnit}`}
+                  } · ${
+                    withinCity
+                      ? `${h.within} ${tr(liveCityName && !browsingCityExplicitly && userCoords ? liveCityName : city)}`
+                      : `${h.within} ${radiusKm} ${h.kmUnit}`
+                  }`}
             </p>
           </div>
           <select
@@ -1045,6 +1081,7 @@ export default function HomePage() {
             userAccuracy={userAccuracyMeters}
             userHeading={userHeadingDeg}
             radiusKm={radiusKm}
+            withinCity={withinCity}
             fallbackApplied={fallbackApplied}
             isRemoteBrowse={isRemoteBrowse}
             isLiveGps={locationMode === "gps" && Boolean(userCoords) && !isRemoteBrowse}
@@ -1119,9 +1156,60 @@ export default function HomePage() {
                 </button>
               </div>
             ) : !loadingList && khanawals.length === 0 && nearestFallback.length === 0 ? (
-              <p className="text-[#738078] p-3">
-                {h.noFilterMatches}
-              </p>
+              <div className="rounded-[16px] border border-[#dfe5d9] bg-white p-5 text-center space-y-3 my-2">
+                <div className="text-[14px] font-bold text-[#202b24]">
+                  No Khaanawals found within {radiusKm} {h.kmUnit}
+                </div>
+                <p className="text-[12.5px] text-[#738078] m-0">
+                  {mealFilter !== "all"
+                    ? h.noFilterMatches
+                    : `No kitchens are currently inside ${radiusKm} ${h.kmUnit} of ${
+                        searchedAreaLabel ||
+                        (locationLabel === "Live GPS tracking" ? h.liveGpsTracking : tr(locationLabel))
+                      }.`}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {!withinCity && radiusKm < 8 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWithinCity(false);
+                        setRadiusKm(8);
+                      }}
+                      className="px-3.5 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#dfe8d3] border border-[#c6d3b6] text-[#4f6439] font-bold text-[12px] cursor-pointer"
+                    >
+                      Expand to 8 {h.kmUnit}
+                    </button>
+                  )}
+                  {!withinCity && (
+                    <button
+                      type="button"
+                      onClick={() => setWithinCity(true)}
+                      className="px-3.5 py-1.5 rounded-full bg-[#edf1e6] hover:bg-[#dfe8d3] border border-[#c6d3b6] text-[#4f6439] font-bold text-[12px] cursor-pointer"
+                    >
+                      {h.within} {tr(liveCityName && !browsingCityExplicitly && userCoords ? liveCityName : city)}
+                    </button>
+                  )}
+                  {mealFilter !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => setMealFilter("all")}
+                      className="px-3.5 py-1.5 rounded-full bg-white border border-[#dfe5d9] text-[#35423a] font-semibold text-[12px] cursor-pointer"
+                    >
+                      Show All Meals
+                    </button>
+                  )}
+                  {userCoords && (
+                    <button
+                      type="button"
+                      onClick={() => stopLiveLocation(city)}
+                      className="px-3.5 py-1.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-bold text-[12px] cursor-pointer"
+                    >
+                      {h.resetToCityPrefix} {tr(city)}
+                    </button>
+                  )}
+                </div>
+              </div>
             ) : (
               (khanawals.length > 0 ? khanawals : nearestFallback).map((v) => {
                 const openStatus = nowClock ? getShopOpenStatus(v.hours, nowClock) : null;

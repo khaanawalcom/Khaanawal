@@ -37,13 +37,6 @@ function formatDistanceLabel(distanceMeters: number | undefined, fallbackKm: num
   return `${fallbackKm} km`;
 }
 
-function stripHtmlTags(raw: string): string {
-  return String(raw || "")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function formatEtaClock(durationMin: number): string {
   const eta = new Date(Date.now() + Math.max(1, durationMin) * 60_000);
   return eta.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -93,6 +86,7 @@ interface KhanawalLiveMapProps {
   userAccuracy?: number | null;
   userHeading?: number | null;
   radiusKm: number;
+  withinCity?: boolean;
   fallbackApplied?: boolean;
   isRemoteBrowse?: boolean;
   isLiveGps: boolean;
@@ -184,6 +178,7 @@ export default function KhanawalLiveMap({
   userAccuracy = null,
   userHeading = null,
   radiusKm,
+  withinCity = false,
   fallbackApplied = false,
   isRemoteBrowse = false,
   isLiveGps,
@@ -316,6 +311,30 @@ export default function KhanawalLiveMap({
         }
       };
 
+      const directMeters = approxMetersCoords(origin.lat, origin.lng, destination.lat, destination.lng);
+      if (directMeters < 20) {
+        setRouteStats({
+          distanceKm: 0.1,
+          distanceMeters: Math.max(10, Math.round(directMeters)),
+          durationMin: 1,
+          steps: [
+            {
+              instruction: `You are right at ${k.name}`,
+              maneuver: "STRAIGHT",
+              distanceMeters: Math.max(10, Math.round(directMeters)),
+              durationSec: 30,
+              endLat: destination.lat,
+              endLng: destination.lng,
+            },
+          ],
+          isFallbackLine: false,
+          trafficAware: false,
+        });
+        setRouteLoading(false);
+        finishNavigationCenter();
+        return;
+      }
+
       try {
         // 1. Primary: Backend Google Routes API v2 proxy (accurate live traffic route + turn-by-turn steps)
         const backendRoute = await apiFetch<{
@@ -351,70 +370,11 @@ export default function KhanawalLiveMap({
           finishNavigationCenter();
           return;
         }
-
-        // 2. Fallback: Google Maps JS DirectionsService if enabled on project
-        const dsResult: any = await new Promise((resolve) => {
-          if (!gmaps.DirectionsService) {
-            resolve(null);
-            return;
-          }
-          const svc = new gmaps.DirectionsService();
-          svc.route(
-            {
-              origin,
-              destination,
-              travelMode: gmaps.TravelMode.DRIVING,
-              drivingOptions: {
-                departureTime: new Date(),
-                trafficModel: gmaps.TrafficModel?.BEST_GUESS || "bestguess",
-              },
-            },
-            (res: any, status: string) => {
-              if (status === "OK" && res?.routes?.[0]?.overview_path?.length) {
-                resolve(res);
-              } else {
-                resolve(null);
-              }
-            }
-          );
-        });
-
-        if (dsResult) {
-          const leg = dsResult.routes[0].legs?.[0];
-          const path = dsResult.routes[0].overview_path.map((pt: any) => ({
-            lat: pt.lat(),
-            lng: pt.lng(),
-          }));
-          const distMeters = Number(leg?.distance?.value || 0);
-          const durSec = Number(leg?.duration_in_traffic?.value || leg?.duration?.value || 0);
-          const parsedSteps: RouteStep[] = Array.isArray(leg?.steps)
-            ? leg.steps.map((s: any) => ({
-                instruction: stripHtmlTags(s?.instructions || ""),
-                maneuver: String(s?.maneuver || "STRAIGHT").toUpperCase(),
-                distanceMeters: Number(s?.distance?.value || 0),
-                durationSec: Number(s?.duration?.value || 0),
-                endLat: s?.end_location?.lat?.() ?? null,
-                endLng: s?.end_location?.lng?.() ?? null,
-              }))
-            : [];
-          drawPolyline(path, false);
-          setRouteStats({
-            distanceKm: Math.max(0.1, Math.round((distMeters / 1000) * 10) / 10),
-            distanceMeters: distMeters || undefined,
-            durationMin: Math.max(1, Math.round(durSec / 60)),
-            steps: parsedSteps,
-            isFallbackLine: false,
-            trafficAware: Boolean(leg?.duration_in_traffic),
-          });
-          setRouteLoading(false);
-          finishNavigationCenter();
-          return;
-        }
       } catch {
         // Fall through to dashed direct estimate below
       }
 
-      // 3. Direct geodesic line fallback if Routes/Directions API quota/restriction applies
+      // 2. Direct geodesic line fallback (no legacy DirectionsService call)
       drawPolyline([origin, destination], true);
       const fallbackMeters = Math.round(approxMetersCoords(origin.lat, origin.lng, destination.lat, destination.lng));
       setRouteStats({
@@ -620,7 +580,7 @@ export default function KhanawalLiveMap({
       }
     }
 
-    if (!isRemoteBrowse && circle?.getBounds && circle.getMap()) {
+    if (!isRemoteBrowse && !withinCity && circle?.getBounds && circle.getMap()) {
       const bounds = circle.getBounds();
       if (bounds) {
         for (const k of khanawals) {
@@ -633,13 +593,28 @@ export default function KhanawalLiveMap({
       }
     }
 
+    if (withinCity && khanawals.length > 0 && !isRemoteBrowse) {
+      const bounds = new gmaps.LatLngBounds();
+      const anchor = hasValidUserPin
+        ? { lat: Number(userLat), lng: Number(userLng) }
+        : { lat: centerLat, lng: centerLng };
+      bounds.extend(anchor);
+      for (const k of khanawals) {
+        if (Number.isFinite(k.lat) && Number.isFinite(k.lng)) {
+          bounds.extend({ lat: k.lat, lng: k.lng });
+        }
+      }
+      map.fitBounds(bounds, 44);
+      return;
+    }
+
     if (hasValidUserPin && !isRemoteBrowse) {
       map.setCenter({ lat: Number(userLat), lng: Number(userLng) });
     } else {
       map.setCenter({ lat: centerLat, lng: centerLng });
     }
-    map.setZoom(radiusKm <= 3 ? 14 : radiusKm <= 5 ? 13 : 12);
-  }, [centerLat, centerLng, userLat, userLng, radiusKm, fallbackApplied, isRemoteBrowse, khanawals]);
+    map.setZoom(withinCity ? 11 : radiusKm <= 3 ? 14 : radiusKm <= 5 ? 13 : 12);
+  }, [centerLat, centerLng, userLat, userLng, radiusKm, withinCity, fallbackApplied, isRemoteBrowse, khanawals]);
 
   // Sync map view circle (hidden on remote city browse) and real user beacon (ONLY shown when user GPS/pin exists)
   useEffect(() => {
@@ -705,7 +680,7 @@ export default function KhanawalLiveMap({
       }
     }
 
-    if (isRemoteBrowse) {
+    if (isRemoteBrowse || withinCity) {
       circleRef.current.setMap(null);
     } else {
       if (!circleRef.current.getMap()) circleRef.current.setMap(map);
@@ -729,6 +704,7 @@ export default function KhanawalLiveMap({
     userAccuracy,
     userHeading,
     radiusKm,
+    withinCity,
     fallbackApplied,
     isRemoteBrowse,
     isNavigating,
@@ -933,6 +909,8 @@ export default function KhanawalLiveMap({
               ? `Live GPS · ${userLocationLabel || locationLabel}`
               : isPinnedLocation
               ? `Pinned · ${userLocationLabel || locationLabel}`
+              : withinCity
+              ? `${userLocationLabel || locationLabel} · Within ${locationLabel.split(",")[0]}`
               : `${locationLabel} · ${radiusKm} km`}
           </span>
         </div>

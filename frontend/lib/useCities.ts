@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { CityItem } from "@/lib/types";
 
 export const FALLBACK_CITIES: CityItem[] = [
-  { id: "city-pune", name: "Pune", defaultArea: "Kothrud, Pune", lat: 18.5074, lng: 73.8077, sortOrder: 1, isActive: true },
+  { id: "city-pune", name: "Pune", defaultArea: "Pune", lat: 18.5204, lng: 73.8567, sortOrder: 1, isActive: true },
   { id: "city-mumbai", name: "Mumbai", defaultArea: "Dadar West, Mumbai", lat: 19.0178, lng: 72.8478, sortOrder: 2, isActive: true },
   { id: "city-nashik", name: "Nashik", defaultArea: "College Road, Nashik", lat: 20.0059, lng: 73.7611, sortOrder: 3, isActive: true },
   { id: "city-kolhapur", name: "Kolhapur", defaultArea: "Rajarampuri, Kolhapur", lat: 16.6956, lng: 74.2433, sortOrder: 4, isActive: true },
