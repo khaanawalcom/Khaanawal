@@ -183,6 +183,9 @@ export default function AdminDashboardPage() {
   const [savingConfigKey, setSavingConfigKey] = useState<string | null>(null);
   const [vendorFilter, setVendorFilter] = useState<"ALL" | "PAYMENT_PENDING" | "FEE_PAID" | "PENDING_REVIEW" | "LIVE" | "CLOSED">("ALL");
   const [adminOrderFilter, setAdminOrderFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
+  const [adminSearch, setAdminSearch] = useState("");
+  const [adminCityFilter, setAdminCityFilter] = useState("ALL");
+  const [adminKindFilter, setAdminKindFilter] = useState<"all" | "veg" | "nonveg" | "both">("all");
   const [cycles, setCycles] = useState<Record<string, string>>({});
 
   // Popular Cities Admin CRUD state
@@ -1050,7 +1053,13 @@ export default function AdminDashboardPage() {
                             : "bg-white border-[#e7e9e2] hover:border-[#c6d3b6] hover:bg-[#fbfcf9]"
                         }`}
                       >
-                        <div className="text-[11px] font-semibold text-[#738078] uppercase">
+                        <div
+                          className={`text-[11px] uppercase ${
+                            kpi.label === "Vendors live"
+                              ? "font-bold text-[#202b24]"
+                              : "font-semibold text-[#738078]"
+                          }`}
+                        >
                           {kpi.label}
                         </div>
                         <div className="font-playfair font-bold text-[26px] text-[#617947] mt-1">
@@ -1058,6 +1067,119 @@ export default function AdminDashboardPage() {
                         </div>
                       </button>
                     ))}
+                  </section>
+                );
+              })()}
+
+              {/* Top-of-Dashboard Search Bar (Search by City, Meal Type & Keyword across Dashboard) */}
+              {(() => {
+                const uniqueCities = Array.from(
+                  new Set(
+                    [
+                      ...(data.cities || []).map((c) => c.name),
+                      ...(data.khanawals || []).map((k) => k.city),
+                    ]
+                      .map((c) => String(c || "").trim())
+                      .filter(Boolean)
+                  )
+                ).sort((a, b) => a.localeCompare(b));
+                const hasActiveFilter =
+                  Boolean(adminSearch.trim()) ||
+                  adminCityFilter !== "ALL" ||
+                  adminKindFilter !== "all";
+                return (
+                  <section
+                    aria-label="Admin Dashboard Search & Filters"
+                    className="bg-white border border-[#dfe5d9] rounded-[18px] p-3 sm:p-3.5 shadow-[0_6px_18px_rgba(37,56,42,0.05)] flex flex-wrap items-center gap-2.5"
+                  >
+                    <label className="flex-1 min-w-[220px] h-[42px] rounded-[12px] border border-[#dde3d7] bg-[#fbfcf9] focus-within:bg-white focus-within:border-[#617947] px-3 flex items-center gap-2 cursor-text">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-4 h-4 text-[#617947] shrink-0"
+                        aria-hidden="true"
+                      >
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-3.5-3.5" />
+                      </svg>
+                      <input
+                        value={adminSearch}
+                        onChange={(e) => setAdminSearch(e.target.value)}
+                        placeholder="Search shop name, city, area, phone, order code, plan, promo or status..."
+                        className="w-full min-w-0 border-0 outline-0 bg-transparent text-[13px] text-[#202b24] placeholder:text-[#8f9991]"
+                      />
+                      {adminSearch && (
+                        <button
+                          type="button"
+                          aria-label="Clear search"
+                          onClick={() => setAdminSearch("")}
+                          className="w-5 h-5 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#536058] text-[12px] font-bold grid place-items-center shrink-0 cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </label>
+
+                    <select
+                      aria-label="Filter by City"
+                      value={adminCityFilter}
+                      onChange={(e) => setAdminCityFilter(e.target.value)}
+                      className="h-[42px] rounded-[12px] border border-[#dde3d7] bg-[#fbfcf9] px-3 text-[12.5px] font-semibold text-[#202b24] outline-none focus:border-[#617947] cursor-pointer"
+                    >
+                      <option value="ALL">All Cities ({data.khanawals.length})</option>
+                      {uniqueCities.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div
+                      className="inline-flex items-center gap-1 bg-[#f0f3eb] p-1 rounded-[12px] overflow-x-auto max-w-full"
+                      role="group"
+                      aria-label="Filter by Meal Type"
+                    >
+                      {(
+                        [
+                          { id: "all", label: "All Types" },
+                          { id: "veg", label: "Pure Veg" },
+                          { id: "nonveg", label: "Non-Veg" },
+                          { id: "both", label: "Veg & Non-Veg" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setAdminKindFilter(opt.id)}
+                          className={`px-2.5 py-1.5 rounded-[9px] text-[12px] font-bold whitespace-nowrap cursor-pointer transition ${
+                            adminKindFilter === opt.id
+                              ? "bg-[#617947] text-white shadow-xs"
+                              : "bg-transparent text-[#536058] hover:text-[#202b24]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminSearch("");
+                          setAdminCityFilter("ALL");
+                          setAdminKindFilter("all");
+                        }}
+                        className="h-[38px] px-3 rounded-[11px] border border-[#e7b9b2] bg-[#fdf2f0] hover:bg-[#fae3df] text-[#b9493f] text-[12px] font-bold cursor-pointer shrink-0"
+                      >
+                        Reset
+                      </button>
+                    )}
                   </section>
                 );
               })()}
@@ -1549,18 +1671,56 @@ export default function AdminDashboardPage() {
 
               {/* Vendor Enrollment, Fee Cycle & Review-based Service Stop */}
               {adminTab === "applications" && (() => {
+                const q = adminSearch.trim().toLowerCase();
                 const filteredVendors = data.khanawals.filter((k) => {
                   if (vendorFilter === "PAYMENT_PENDING") {
-                    return (
-                      (k.feeStatus === "UNPAID" || k.status === "APPROVED_FEE_PENDING") &&
-                      k.status !== "NOT_APPROVED"
-                    );
+                    if (
+                      !(
+                        (k.feeStatus === "UNPAID" || k.status === "APPROVED_FEE_PENDING") &&
+                        k.status !== "NOT_APPROVED"
+                      )
+                    ) {
+                      return false;
+                    }
+                  } else if (vendorFilter === "FEE_PAID") {
+                    if (k.feeStatus !== "PAID_CONFIRMED") return false;
+                  } else if (vendorFilter === "PENDING_REVIEW") {
+                    if (k.status !== "PENDING_REVIEW") return false;
+                  } else if (vendorFilter === "LIVE") {
+                    if (k.status !== "LIVE") return false;
+                  } else if (vendorFilter === "CLOSED") {
+                    if (k.status !== "SUSPENDED" && k.status !== "NOT_APPROVED") return false;
                   }
-                  if (vendorFilter === "FEE_PAID") return k.feeStatus === "PAID_CONFIRMED";
-                  if (vendorFilter === "PENDING_REVIEW") return k.status === "PENDING_REVIEW";
-                  if (vendorFilter === "LIVE") return k.status === "LIVE";
-                  if (vendorFilter === "CLOSED") {
-                    return k.status === "SUSPENDED" || k.status === "NOT_APPROVED";
+
+                  if (
+                    adminCityFilter !== "ALL" &&
+                    String(k.city || "").trim().toLowerCase() !== adminCityFilter.toLowerCase()
+                  ) {
+                    return false;
+                  }
+                  if (adminKindFilter !== "all" && k.kind !== adminKindFilter) {
+                    return false;
+                  }
+                  if (q) {
+                    const haystack = [
+                      k.name,
+                      k.city,
+                      k.area,
+                      k.address,
+                      k.phone,
+                      k.status,
+                      k.typeLabel,
+                      k.kind,
+                      k.onboardingTier,
+                      k.planBillingCycle,
+                      k.feeStatus,
+                      k.promoCodeUsed,
+                      k.adminTagsJson,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                      .toLowerCase();
+                    if (!haystack.includes(q)) return false;
                   }
                   return true;
                 });
@@ -1968,11 +2128,35 @@ export default function AdminDashboardPage() {
                 );
               })()}
 
-              {/* Advance Orders Tab (Filtered by Advance Requests / Paid Orders KPIs) */}
+              {/* Advance Orders Tab (Filtered by Advance Requests / Paid Orders KPIs + Top Search/City) */}
               {adminTab === "orders" && (() => {
+                const q = adminSearch.trim().toLowerCase();
                 const filteredOrders = data.orders.filter((o) => {
-                  if (adminOrderFilter === "PAID") return o.paymentStatus === "PAID";
-                  if (adminOrderFilter === "PENDING") return o.paymentStatus !== "PAID";
+                  if (adminOrderFilter === "PAID" && o.paymentStatus !== "PAID") return false;
+                  if (adminOrderFilter === "PENDING" && o.paymentStatus === "PAID") return false;
+                  if (
+                    adminCityFilter !== "ALL" &&
+                    String(o.khanawal?.city || "").trim().toLowerCase() !== adminCityFilter.toLowerCase()
+                  ) {
+                    return false;
+                  }
+                  if (q) {
+                    const haystack = [
+                      o.orderCode,
+                      o.status,
+                      o.paymentStatus,
+                      o.paymentRef,
+                      o.arrivalWindow,
+                      o.khanawal?.name,
+                      o.khanawal?.city,
+                      o.customer?.name,
+                      o.customer?.phone,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                      .toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                  }
                   return true;
                 });
                 const paidOrderTotal = filteredOrders
@@ -2073,12 +2257,46 @@ export default function AdminDashboardPage() {
               })()}
 
               {/* Review & Video Moderation */}
-              {adminTab === "reviews" && (
+              {adminTab === "reviews" && (() => {
+                const q = adminSearch.trim().toLowerCase();
+                const filteredReviews = data.reviews.filter((rev) => {
+                  if (
+                    adminCityFilter !== "ALL" &&
+                    !String(rev.khanawal.area || "")
+                      .toLowerCase()
+                      .includes(adminCityFilter.toLowerCase())
+                  ) {
+                    const shopCity = data.khanawals.find((x) => x.id === rev.khanawal.id)?.city;
+                    if (!shopCity || shopCity.toLowerCase() !== adminCityFilter.toLowerCase()) {
+                      return false;
+                    }
+                  }
+                  if (q) {
+                    const haystack = [
+                      rev.khanawal.name,
+                      rev.khanawal.area,
+                      rev.authorName,
+                      rev.comment,
+                      rev.moderationStatus,
+                      rev.emojiSentiment,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                      .toLowerCase();
+                    if (!haystack.includes(q)) return false;
+                  }
+                  return true;
+                });
+                return (
                 <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                   <h2 className="font-playfair font-bold text-[22px] m-0">
-                    Review Check &amp; Video Moderation
+                    Review Check &amp; Video Moderation ({filteredReviews.length})
                   </h2>
-                  {data.reviews.map((rev) => (
+                  {filteredReviews.length === 0 ? (
+                    <div className="text-[13px] text-[#738078] p-4 rounded-[12px] border border-dashed border-[#e7e9e2] text-center">
+                      No reviews match this search/filter.
+                    </div>
+                  ) : filteredReviews.map((rev) => (
                     <div
                       key={rev.id}
                       className="p-3 rounded-[12px] border border-[#e7e9e2] bg-[#fbfcf9] space-y-1.5"
@@ -2122,16 +2340,26 @@ export default function AdminDashboardPage() {
                     </div>
                   ))}
                 </section>
-              )}
+                );
+              })()}
 
               {/* System Audit Log */}
-              {adminTab === "audit" && (
+              {adminTab === "audit" && (() => {
+                const q = adminSearch.trim().toLowerCase();
+                const filteredAuditLogs = q
+                  ? data.auditLogs.filter((log) =>
+                      `${log.action} ${log.actorRole} ${log.entityType} ${log.entityId}`
+                        .toLowerCase()
+                        .includes(q)
+                    )
+                  : data.auditLogs;
+                return (
                 <section className="bg-white border border-[#e7e9e2] rounded-[20px] p-5 space-y-3">
                   <h2 className="font-playfair font-bold text-[22px] m-0">
-                    System Audit Log
+                    System Audit Log ({filteredAuditLogs.length})
                   </h2>
                   <div className="max-h-[460px] overflow-auto space-y-2">
-                    {data.auditLogs.map((log) => (
+                    {filteredAuditLogs.map((log) => (
                       <div
                         key={log.id}
                         className="p-2.5 rounded-[10px] border border-[#e7e9e2] text-[12px] bg-[#fbfcf9]"
@@ -2149,7 +2377,8 @@ export default function AdminDashboardPage() {
                     ))}
                   </div>
                 </section>
-              )}
+                );
+              })()}
 
               {/* SECTION: PROMO CODES (FIRST 6 MONTHS FREE) */}
               {adminTab === "promos" && (
