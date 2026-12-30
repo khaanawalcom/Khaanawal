@@ -1357,8 +1357,8 @@ export default function HomePage() {
               alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
               className={`${
                 lang === "en"
-                  ? "h-[48px] max-[520px]:h-[40px]"
-                  : "h-[58px] max-[520px]:h-[48px]"
+                  ? "h-[62px] max-[520px]:h-[48px]"
+                  : "h-[72px] max-[520px]:h-[56px]"
               } w-auto object-contain brightness-[1.035] mix-blend-multiply`}
             />
             <p className="text-[13px] text-[#6d7a72] m-0 max-w-[340px] leading-relaxed">

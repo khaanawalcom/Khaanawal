@@ -33,7 +33,7 @@ export default function Header({
 
   return (
     <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="min-h-[88px] max-[520px]:min-h-[72px] py-1.5 w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div className="min-h-[98px] max-[520px]:min-h-[78px] py-1.5 w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
           aria-label="Khaanawal Home"
@@ -44,8 +44,8 @@ export default function Header({
             alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
             className={`${
               lang === "en"
-                ? "h-[52px] max-[520px]:h-[38px]"
-                : "h-[58px] max-[520px]:h-[42px]"
+                ? "h-[66px] max-[520px]:h-[46px]"
+                : "h-[74px] max-[520px]:h-[52px]"
             } w-auto object-contain brightness-[1.035] mix-blend-multiply transition group-hover:scale-[1.03]`}
           />
           <span className="text-[11.5px] sm:text-[12.5px] max-[420px]:text-[9.5px] font-bold text-[#617947] leading-tight mt-0.5 whitespace-nowrap">
