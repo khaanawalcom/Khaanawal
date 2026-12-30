@@ -4,6 +4,10 @@ const prisma = require('../lib/prisma');
 const { optionalAuth } = require('../middleware/auth');
 const { decryptKhanawalFields } = require('../lib/crypto');
 const {
+  getLiveCatalogSnapshot,
+  getKitchenDetailCached,
+} = require('../lib/catalogCache');
+const {
   haversineKm,
   computeRelativeMapPin,
   CITY_CENTERS,
@@ -67,22 +71,8 @@ router.get('/', optionalAuth, async (req, res) => {
     const hasSearchCoords =
       sLat !== null && sLng !== null && Number.isFinite(sLat) && Number.isFinite(sLng);
 
-    // Fetch all LIVE kitchens and active Cities in parallel
-    const [allLive, dbCities] = await Promise.all([
-      prisma.orm.public.Khanawal
-        .where({ status: 'LIVE' })
-        .include('menuItems', (m) => m.where({ isAvailable: true }))
-        .include('reviews', (r) =>
-          r.where({ moderationStatus: 'APPROVED' }).orderBy((x) => x.createdAt.desc()).limit(5)
-        )
-        .all(),
-      prisma.orm.public.City
-        .where({ isActive: true })
-        .orderBy((c) => c.sortOrder.asc())
-        .all(),
-    ]);
-
-    dbCities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
+    // Fetch cached LIVE catalog snapshot (single-flight 30s cache across concurrent users)
+    const { allLive, dbCities, allActiveAds } = await getLiveCatalogSnapshot(prisma);
     const matchedDbCity = dbCities.find(
       (c) => c.name.toLowerCase() === String(city || '').trim().toLowerCase()
     );
@@ -207,6 +197,7 @@ router.get('/', optionalAuth, async (req, res) => {
           mode: 'driving',
           includePolyline: false,
           preferOsrmForBulk: false,
+          forBulkList: true,
         });
         if (route) {
           roadMetricsById.set(k.id, route);
@@ -256,12 +247,6 @@ router.get('/', optionalAuth, async (req, res) => {
       return rest;
     });
 
-    const allActiveAds = await prisma.orm.public.AdCampaign
-      .where({ isActive: true })
-      .include('khanawal', (k) => k.select('id', 'slug', 'name', 'area', 'city', 'coverImage', 'typeLabel'))
-      .orderBy((a) => a.sortOrder.asc())
-      .all();
-
     const ads = allActiveAds
       .filter((ad) => {
         if (!city || city === 'All' || !isExplicitCityBrowse || queryLower) return true;
@@ -275,9 +260,10 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const centerCoords = viewCoords;
 
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
     res.json({
-      khanawals: items.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
-      nearestFallback: nearestFallback.map((k) => decryptKhanawalFields(k, { includeKyc: false })),
+      khanawals: items,
+      nearestFallback,
       fallbackApplied,
       isRemoteBrowse,
       searchedLocalityLabel: searchedLocality ? searchedLocality.label : null,
@@ -334,12 +320,9 @@ router.post('/route', async (req, res) => {
 // GET /api/khanawals/cities -> Public active cities ordered by sortOrder
 router.get('/cities', async (_req, res) => {
   try {
-    const cities = await prisma.orm.public.City
-      .where({ isActive: true })
-      .orderBy((c) => c.sortOrder.asc())
-      .all();
-    cities.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.name.localeCompare(b.name));
-    res.json({ cities });
+    const { dbCities } = await getLiveCatalogSnapshot(prisma);
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    res.json({ cities: dbCities });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -368,36 +351,41 @@ router.get('/resolve-gmb', async (req, res) => {
 router.get('/:idOrSlug', optionalAuth, async (req, res) => {
   try {
     const key = req.params.idOrSlug;
-    const khanawal = await prisma.orm.public.Khanawal
-      .where((k) => or(k.id.eq(key), k.slug.eq(key)))
-      .include('menuItems')
-      .include('reviews', (r) =>
-        r.where({ moderationStatus: 'APPROVED' }).orderBy((x) => x.createdAt.desc())
-      )
-      .first();
+    const payload = await getKitchenDetailCached(key, async () => {
+      const khanawal = await prisma.orm.public.Khanawal
+        .where((k) => or(k.id.eq(key), k.slug.eq(key)))
+        .include('menuItems')
+        .include('reviews', (r) =>
+          r.where({ moderationStatus: 'APPROVED' }).orderBy((x) => x.createdAt.desc())
+        )
+        .first();
 
-    if (!khanawal) {
-      return res.status(404).json({ error: 'Khanaval not found.' });
-    }
+      if (!khanawal) return null;
 
-    const emojiCounts = { BAD: 0, GOOD: 0, VERY_GOOD: 0 };
-    const starCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    for (const r of khanawal.reviews) {
-      if (emojiCounts[r.emojiSentiment] !== undefined) {
-        emojiCounts[r.emojiSentiment] += 1;
+      const emojiCounts = { BAD: 0, GOOD: 0, VERY_GOOD: 0 };
+      const starCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      for (const r of khanawal.reviews) {
+        if (emojiCounts[r.emojiSentiment] !== undefined) {
+          emojiCounts[r.emojiSentiment] += 1;
+        }
+        const s = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 5)));
+        starCounts[s] += 1;
       }
-      const s = Math.min(5, Math.max(1, Math.round(Number(r.rating) || 5)));
-      starCounts[s] += 1;
-    }
 
-    const safeShop = decryptKhanawalFields(khanawal, { includeKyc: false });
-    res.json({
-      khanawal: {
+      const safeShop = decryptKhanawalFields(khanawal, { includeKyc: false });
+      return {
         ...safeShop,
         emojiCounts,
         starCounts,
-      },
+      };
     });
+
+    if (!payload) {
+      return res.status(404).json({ error: 'Khanaval not found.' });
+    }
+
+    res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+    res.json({ khanawal: payload });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

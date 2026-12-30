@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "nodemon --watch src --ignore dist/ src/server.js",
     "start": "node src/server.js",
+    "start:cluster": "node src/cluster.js",
     "build": "node scripts/build.js",
     "db:update": "npx prisma db update",
     "db:seed": "node prisma/seed.mjs"
