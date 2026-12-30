@@ -1473,7 +1473,7 @@ export default function HomePage() {
         </div>
 
         <div className="border-t border-[#e4e7de] px-4 sm:px-6 py-4 text-[12px] text-[#788279] flex flex-wrap items-center justify-between gap-2">
-          <span>© {new Date().getFullYear()} Khaanawal.com · All rights reserved.</span>
+          <span>© {nowClock ? nowClock.getFullYear() : 2026} Khaanawal.com · All rights reserved.</span>
           <span>Homely food around you</span>
         </div>
       </footer>
