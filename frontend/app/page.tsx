@@ -1348,36 +1348,133 @@ export default function HomePage() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#f5f6f0] border-t border-[#e7e9e2] py-8 text-[#788279] text-[13px]">
-        <div className="w-full px-3 sm:px-5 flex justify-between gap-5 flex-wrap items-center">
-          <div className="flex items-center gap-2.5 flex-wrap">
+      <footer className="bg-[#f5f6f0] border-t border-[#e7e9e2] text-[#536058] text-[13px]">
+        <div className="w-full px-4 sm:px-6 py-8 sm:py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] gap-7 items-start">
+          {/* Brand */}
+          <div className="space-y-2.5">
             <img
               src={lang === "en" ? "/images/logo-en.jpg" : "/images/logo-mr.jpg"}
               alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
               className={`${
                 lang === "en"
-                  ? "h-[48px] max-[520px]:h-[38px]"
-                  : "h-[58px] max-[520px]:h-[46px]"
+                  ? "h-[48px] max-[520px]:h-[40px]"
+                  : "h-[58px] max-[520px]:h-[48px]"
               } w-auto object-contain brightness-[1.035] mix-blend-multiply`}
             />
-            <span>· Find the comfort of home · No Hotels &amp; No Restaurants</span>
+            <p className="text-[13px] text-[#6d7a72] m-0 max-w-[340px] leading-relaxed">
+              Find the comfort of home · Homely tiffin &amp; dining kitchens near you. No Hotels &amp; No Restaurants.
+            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-            <a
-              href="tel:+918793159153"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 text-[12.5px] font-bold transition"
-            >
-              📞 {t.contactUs}
-            </a>
-            <span>·</span>
-            <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#617947]">
-              {t.vendorDashboard}
-            </Link>
-            <span>·</span>
-            <Link href="/admin" className="text-[#536058] font-medium hover:text-[#617947]">
-              {t.adminPanel}
-            </Link>
+
+          {/* Quick Links & Support */}
+          <div className="space-y-2.5">
+            <div className="text-[11.5px] font-bold uppercase tracking-[1.1px] text-[#202b24]">
+              Quick Links
+            </div>
+            <ul className="m-0 p-0 list-none space-y-2 text-[13px]">
+              <li>
+                <Link href="/vendor" className="text-[#536058] font-medium hover:text-[#617947] transition">
+                  {t.vendorDashboard}
+                </Link>
+              </li>
+              <li>
+                <Link href="/admin" className="text-[#536058] font-medium hover:text-[#617947] transition">
+                  {t.adminPanel}
+                </Link>
+              </li>
+              <li className="pt-0.5">
+                <a
+                  href="tel:+918793159153"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white px-3.5 py-1.5 text-[12.5px] font-bold transition"
+                >
+                  📞 {t.contactUs} · +91 87931 59153
+                </a>
+              </li>
+            </ul>
           </div>
+
+          {/* Social Media Links with Original Brand Logos */}
+          <div className="space-y-3">
+            <div className="text-[11.5px] font-bold uppercase tracking-[1.1px] text-[#202b24]">
+              Follow Us
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Instagram */}
+              <a
+                href="https://www.instagram.com/khaanawal.com27?lqvp=eW5zdmczODU0d2F1"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow Khaanawal on Instagram"
+                title="Instagram"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-[#e3e7dc] hover:border-[#d62976] shadow-xs transition group"
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="ig-brand-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#feda75" />
+                      <stop offset="25%" stopColor="#fa7e1e" />
+                      <stop offset="55%" stopColor="#d62976" />
+                      <stop offset="80%" stopColor="#962fbf" />
+                      <stop offset="100%" stopColor="#4f5bd5" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="2" y="2" width="20" height="20" rx="5.5" fill="url(#ig-brand-grad)" />
+                  <circle cx="12" cy="12" r="4.2" fill="none" stroke="#ffffff" strokeWidth="2" />
+                  <circle cx="17.2" cy="6.8" r="1.3" fill="#ffffff" />
+                </svg>
+                <span className="text-[12.5px] font-semibold text-[#202b24] group-hover:text-[#d62976]">
+                  Instagram
+                </span>
+              </a>
+
+              {/* Facebook */}
+              <a
+                href="https://www.facebook.com/share/1dpFjSYQEZ/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Follow Khaanawal on Facebook"
+                title="Facebook"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-[#e3e7dc] hover:border-[#1877F2] shadow-xs transition group"
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10.5" fill="#1877F2" />
+                  <path
+                    d="M13.5 19v-6.2h2.1l.35-2.4H13.5V8.85c0-.7.2-1.18 1.2-1.18h1.3V5.55c-.22-.03-1-.1-1.9-.1-1.88 0-3.17 1.15-3.17 3.25v1.7H8.8v2.4h2.13V19h2.57Z"
+                    fill="#ffffff"
+                  />
+                </svg>
+                <span className="text-[12.5px] font-semibold text-[#202b24] group-hover:text-[#1877F2]">
+                  Facebook
+                </span>
+              </a>
+
+              {/* YouTube */}
+              <a
+                href="https://youtube.com/@avinash_hodage?si=vJ4Dmxev_TLndlIh"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Watch Khaanawal on YouTube"
+                title="YouTube"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-[#e3e7dc] hover:border-[#FF0000] shadow-xs transition group"
+              >
+                <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+                  <path
+                    d="M22.54 7.42a2.78 2.78 0 0 0-1.95-1.96C18.88 5 12 5 12 5s-6.88 0-8.59.46A2.78 2.78 0 0 0 1.46 7.42 29 29 0 0 0 1 12a29 29 0 0 0 .46 4.58 2.78 2.78 0 0 0 1.95 1.96C5.12 19 12 19 12 19s6.88 0 8.59-.46a2.78 2.78 0 0 0 1.95-1.96A29 29 0 0 0 23 12a29 29 0 0 0-.46-4.58Z"
+                    fill="#FF0000"
+                  />
+                  <polygon points="9.75,15.02 15.5,12 9.75,8.98" fill="#ffffff" />
+                </svg>
+                <span className="text-[12.5px] font-semibold text-[#202b24] group-hover:text-[#FF0000]">
+                  YouTube
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-[#e4e7de] px-4 sm:px-6 py-4 text-[12px] text-[#788279] flex flex-wrap items-center justify-between gap-2">
+          <span>© {new Date().getFullYear()} Khaanawal.com · All rights reserved.</span>
+          <span>Homely food around you</span>
         </div>
       </footer>
 

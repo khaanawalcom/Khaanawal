@@ -561,14 +561,14 @@ function KhanawalProfileContent() {
                   reviews={detail.reviews}
                 />
 
-                <div className="p-5 sm:p-7 flex flex-col justify-between">
+                <div className="p-4 sm:p-7 flex flex-col justify-between gap-4">
                   <div>
-                    <h1 className="font-playfair font-bold text-[34px] sm:text-[42px] leading-[1.1] m-0">
+                    <h1 className="font-playfair font-bold text-[24px] sm:text-[32px] leading-[1.15] m-0">
                       {tr(detail.name)}
                     </h1>
 
-                    <div className="flex flex-wrap items-center gap-2.5 mt-3">
-                      <span className="text-[14px] font-bold text-[#202b24]">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 mt-2.5">
+                      <span className="text-[13px] sm:text-[14px] font-bold text-[#202b24]">
                         ★ {detail.rating}{" "}
                         <span className="font-normal text-[#738078]">
                           ({detail.reviewCount} {d.reviewsWord})
@@ -582,14 +582,14 @@ function KhanawalProfileContent() {
                         if (!openStatus || !openLabel) return null;
                         return (
                           <span
-                            className={`inline-flex items-center gap-1.5 rounded-full text-[11px] px-3 py-1 font-bold border ${
+                            className={`inline-flex items-center gap-1.5 rounded-full text-[10.5px] sm:text-[11px] px-2.5 sm:px-3 py-1 font-bold border ${
                               openStatus.isOpen
                                 ? "bg-[#edf1e6] text-[#617947] border-[#c6d3b6]"
                                 : "bg-[#fdf1ef] text-[#a73c31] border-[#efc4be]"
                             }`}
                           >
                             <span
-                              className={`w-1.5 h-1.5 rounded-full ${
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                                 openStatus.isOpen ? "bg-[#20a153]" : "bg-[#d9483b]"
                               }`}
                             />
@@ -597,19 +597,19 @@ function KhanawalProfileContent() {
                           </span>
                         );
                       })()}
-                      <span className="bg-[#f4f7ef] text-[#687a4c] rounded-full text-[11px] px-3 py-1 font-bold">
+                      <span className="bg-[#f4f7ef] text-[#687a4c] rounded-full text-[10.5px] sm:text-[11px] px-2.5 sm:px-3 py-1 font-bold">
                         ✦ {tr(detail.badgeTag)}
                       </span>
-                      <span className="bg-[#edf1e6] text-[#617947] rounded-full text-[11px] px-3 py-1 font-bold">
+                      <span className="bg-[#edf1e6] text-[#617947] rounded-full text-[10.5px] sm:text-[11px] px-2.5 sm:px-3 py-1 font-bold">
                         {d.dineInOnly}
                       </span>
                     </div>
 
-                    <p className="text-[#69766e] text-[15px] leading-[1.6] mt-3 mb-3">
+                    <p className="text-[#69766e] text-[13.5px] sm:text-[15px] leading-[1.55] mt-2.5 mb-2.5">
                       {tr(detail.description)}
                     </p>
 
-                    <div className="text-[13px] text-[#536058] space-y-1">
+                    <div className="text-[12.5px] sm:text-[13px] text-[#536058] space-y-1">
                       <div>
                         <b className="text-[#202b24]">{d.servingHours}</b> {detail.hours}
                       </div>
@@ -618,112 +618,115 @@ function KhanawalProfileContent() {
                       </div>
                     </div>
 
-                    {(() => {
-                      const specialDishes = detail.menuItems.filter(
-                        (m) => m.isSpecial && m.isAvailable
-                      );
-                      if (specialDishes.length === 0 && !detail.todaysSpecial) {
-                        return null;
-                      }
-                      return (
-                        <div className="mt-3 bg-[#f8f8f1] border border-[#e7e9e2] rounded-[12px] p-3 text-[13px] space-y-2">
-                          <div className="text-[#617947] font-bold">
-                            🍲 {d.todaysSpecial}
-                          </div>
-                          {specialDishes.length > 0 ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {specialDishes.map((item) => (
-                                <div
-                                  key={item.id}
-                                  className="flex items-center gap-2.5 bg-white border border-[#e7e9e2] rounded-[10px] p-2 min-w-0"
-                                >
-                                  <img
-                                    src={item.imageUrl}
-                                    alt={tr(item.name)}
-                                    className="w-11 h-11 rounded-[8px] object-cover border border-[#e7e9e2] shrink-0"
-                                  />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="font-bold text-[13px] text-[#202b24] truncate">
-                                      {tr(item.name)}
-                                    </div>
-                                    <div className="text-[12px] text-[#738078] truncate">
-                                      {tr(item.category)} ·{" "}
-                                      <b className="text-[#202b24]">₹{item.price}</b>
-                                    </div>
-                                  </div>
-                                  {renderAddControl(item.id, true)}
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="text-[#202b24]">{tr(detail.todaysSpecial!)}</div>
-                          )}
+                    {/* Location, Direct Call, GMB Pin & Live Directions (Placed above Today's Special) */}
+                    <div className="mt-4 pt-3.5 border-t border-[#e7e9e2] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="text-[12.5px] sm:text-[13px] space-y-0.5 min-w-0">
+                        <div className="font-semibold text-[#202b24] break-words">
+                          {tr(detail.address)}
                         </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Contact, Direct Call, GMB Pin & Live Directions */}
-                  <div className="mt-5 pt-4 border-t border-[#e7e9e2] flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-[13px] space-y-0.5">
-                      <div className="font-semibold text-[#202b24]">{tr(detail.address)}</div>
-                      <div className="text-[12px] text-[#617947] font-semibold">
-                        {detail.area} · {detail.city}
-                        {liveRouteDistanceKm !== null
-                          ? ` · ${liveRouteDistanceKm} km (${liveRouteDurationMin ?? "~"} min from you)`
-                          : ""}
+                        <div className="text-[11.5px] sm:text-[12px] text-[#617947] font-semibold">
+                          {detail.area} · {detail.city}
+                          {liveRouteDistanceKm !== null
+                            ? ` · ${liveRouteDistanceKm} km (${liveRouteDurationMin ?? "~"} min from you)`
+                            : ""}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {detail.isCallOrderEnabled && detail.phone && (
-                        <a
-                          href={`tel:${String(detail.phone).replace(/\s+/g, "")}`}
-                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[#617947]/30 bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] font-bold text-[13px] transition"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.1"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="w-4 h-4"
-                            aria-hidden="true"
+                      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        {detail.isCallOrderEnabled && detail.phone && (
+                          <a
+                            href={`tel:${String(detail.phone).replace(/\s+/g, "")}`}
+                            className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full border border-[#617947]/30 bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] font-bold text-[12px] sm:text-[13px] whitespace-nowrap transition"
                           >
-                            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                          </svg>
-                          <span>{d.callForAdvance}</span>
-                        </a>
-                      )}
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.1"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
+                              aria-hidden="true"
+                            >
+                              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                            </svg>
+                            <span>{d.callForAdvance}</span>
+                          </a>
+                        )}
 
-                      {detail.googleMapsUrl && (
+                        {detail.googleMapsUrl && (
+                          <a
+                            href={detail.googleMapsUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 sm:flex-initial text-center px-3 sm:px-4 py-2 sm:py-2.5 rounded-full border border-[#dfe5d9] bg-white hover:border-[#617947] text-[#35423a] font-semibold text-[12px] sm:text-[13px] whitespace-nowrap transition"
+                          >
+                            GMB Location ↗
+                          </a>
+                        )}
+
                         <a
-                          href={detail.googleMapsUrl}
+                          href={
+                            viewerCoords && Number.isFinite(detail.lat) && Number.isFinite(detail.lng)
+                              ? `https://www.google.com/maps/dir/?api=1&origin=${viewerCoords.lat},${viewerCoords.lng}&destination=${detail.lat},${detail.lng}&travelmode=driving`
+                              : detail.googleMapsUrl ||
+                                `https://www.google.com/maps/search/?api=1&query=${detail.lat},${detail.lng}`
+                          }
                           target="_blank"
                           rel="noreferrer"
-                          className="px-4 py-2.5 rounded-full border border-[#dfe5d9] bg-white hover:border-[#617947] text-[#35423a] font-semibold text-[13px] transition"
+                          className="w-full sm:w-auto text-center px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-semibold text-[12px] sm:text-[13px] whitespace-nowrap transition"
                         >
-                          GMB Location ↗
+                          {d.directVisitDirections}
                         </a>
-                      )}
-
-                      <a
-                        href={
-                          viewerCoords && Number.isFinite(detail.lat) && Number.isFinite(detail.lng)
-                            ? `https://www.google.com/maps/dir/?api=1&origin=${viewerCoords.lat},${viewerCoords.lng}&destination=${detail.lat},${detail.lng}&travelmode=driving`
-                            : detail.googleMapsUrl ||
-                              `https://www.google.com/maps/search/?api=1&query=${detail.lat},${detail.lng}`
-                        }
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-4 py-2.5 rounded-full bg-[#617947] hover:bg-[#4f6439] text-white font-semibold text-[13px] transition"
-                      >
-                        {d.directVisitDirections}
-                      </a>
+                      </div>
                     </div>
                   </div>
+
+                  {/* Today's Special (Placed below Location & Action Buttons) */}
+                  {(() => {
+                    const specialDishes = detail.menuItems.filter(
+                      (m) => m.isSpecial && m.isAvailable
+                    );
+                    if (specialDishes.length === 0 && !detail.todaysSpecial) {
+                      return null;
+                    }
+                    return (
+                      <div className="bg-[#f8f8f1] border border-[#e7e9e2] rounded-[14px] p-3 text-[12.5px] sm:text-[13px] space-y-2">
+                        <div className="text-[#617947] font-bold">
+                          🍲 {d.todaysSpecial}
+                        </div>
+                        {specialDishes.length > 0 ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {specialDishes.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center gap-2.5 bg-white border border-[#e7e9e2] rounded-[10px] p-2 min-w-0"
+                              >
+                                <img
+                                  src={item.imageUrl}
+                                  alt={tr(item.name)}
+                                  className="w-11 h-11 rounded-[8px] object-cover border border-[#e7e9e2] shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-bold text-[12.5px] sm:text-[13px] text-[#202b24] truncate">
+                                    {tr(item.name)}
+                                  </div>
+                                  <div className="text-[11.5px] sm:text-[12px] text-[#738078] truncate">
+                                    {tr(item.category)} ·{" "}
+                                    <b className="text-[#202b24]">₹{item.price}</b>
+                                  </div>
+                                </div>
+                                {renderAddControl(item.id, true)}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-[#202b24]">{tr(detail.todaysSpecial!)}</div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </section>
