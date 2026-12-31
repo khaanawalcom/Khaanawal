@@ -32,23 +32,23 @@ export default function Header({
   }
 
   return (
-    <header className="border-b border-[#e5eae0]/80 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-      <div className="min-h-[98px] max-[520px]:min-h-[78px] py-1.5 w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+    <header className="border-b border-[#4c6136] bg-[#5E7644]/95 backdrop-blur-md sticky top-0 z-20 shadow-[0_4px_18px_rgba(32,43,36,0.12)]">
+      <div className="min-h-[94px] max-[520px]:min-h-[76px] py-1.5 w-full px-3 sm:px-5 flex items-center justify-between gap-2">
         <Link
           href="/"
           aria-label="Khaanawal Home"
           className="flex flex-col items-start justify-center group shrink-0"
         >
           <img
-            src={lang === "en" ? "/images/logo-en.jpg" : "/images/logo-mr.jpg"}
+            src={lang === "en" ? "/images/Khannaale.png" : "/images/Khannaalm.png"}
             alt={lang === "en" ? "Khaanawal.com" : "खानावळ.कॉम"}
             className={`${
               lang === "en"
-                ? "h-[66px] max-[520px]:h-[46px]"
-                : "h-[74px] max-[520px]:h-[52px]"
-            } w-auto object-contain brightness-[1.035] mix-blend-multiply transition group-hover:scale-[1.03]`}
+                ? "h-[56px] max-[520px]:h-[38px]"
+                : "h-[66px] max-[520px]:h-[46px]"
+            } w-auto object-contain transition group-hover:scale-[1.03]`}
           />
-          <span className="text-[11.5px] sm:text-[12.5px] max-[420px]:text-[9.5px] font-bold text-[#617947] leading-tight mt-0.5 whitespace-nowrap">
+          <span className="text-[11.5px] sm:text-[12.5px] max-[420px]:text-[9.5px] font-bold text-white leading-tight mt-0.5 whitespace-nowrap">
             घरगुती जेवण शोधा एका क्लिक वर
           </span>
         </Link>
@@ -56,7 +56,7 @@ export default function Header({
         {/* Desktop Actions */}
         <div className="hidden sm:flex items-center gap-2.5">
           <div
-            className="inline-flex items-center bg-[#f6f8f4] border border-[#e7ece2] rounded-full p-1 text-[12px] font-semibold"
+            className="inline-flex items-center bg-[#4e6338] border border-white/20 rounded-full p-1 text-[12px] font-semibold"
             role="group"
             aria-label="Website language"
           >
@@ -72,8 +72,8 @@ export default function Header({
                 type="button"
                 onClick={() => onChangeLang(item.code)}
                 className={`px-2.5 py-1 rounded-full transition cursor-pointer ${lang === item.code
-                    ? "bg-white text-[#617947] shadow-xs"
-                    : "text-[#738078] hover:text-[#202b24]"
+                    ? "bg-white text-[#5E7644] shadow-xs"
+                    : "text-white/85 hover:text-white"
                   }`}
               >
                 {item.label}
@@ -83,7 +83,7 @@ export default function Header({
 
           <a
             href="tel:+918793159153"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#c6d3b6] bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] text-[13px] font-semibold transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/30 bg-white/10 hover:bg-white/20 text-white text-[13px] font-semibold transition"
           >
             📞 {t.contactUs}
           </a>
@@ -92,7 +92,7 @@ export default function Header({
             <button
               type="button"
               onClick={onOpenVendor}
-              className="inline-flex items-center px-4 py-2 rounded-full bg-[#f4f7ef] hover:bg-[#edf1e6] text-[#617947] text-[13px] font-semibold cursor-pointer transition"
+              className="inline-flex items-center px-4 py-2 rounded-full bg-[#f4f7ef] hover:bg-white text-[#4c6136] text-[13px] font-semibold cursor-pointer transition shadow-xs"
             >
               {t.listYourKhanawal}
             </button>
@@ -103,7 +103,7 @@ export default function Header({
               {user.role === "CUSTOMER" && (
                 <Link
                   href="/orders"
-                  className="px-4 py-2 bg-[#f4f7ef] border border-[#c6d3b6] text-[#617947] rounded-full font-semibold text-[13px] hover:bg-[#edf1e6] transition"
+                  className="px-4 py-2 bg-white text-[#5E7644] rounded-full font-semibold text-[13px] shadow-xs hover:bg-[#f4f7ef] transition"
                 >
                   My Orders
                 </Link>
@@ -111,7 +111,7 @@ export default function Header({
               {user.role === "VENDOR" && (
                 <Link
                   href="/vendor"
-                  className="px-4 py-2 bg-[#617947] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(97,121,71,0.22)] hover:bg-[#4f6439] transition"
+                  className="px-4 py-2 bg-white text-[#5E7644] rounded-full font-semibold text-[13px] shadow-xs hover:bg-[#f4f7ef] transition"
                 >
                   My Shop
                 </Link>
@@ -119,7 +119,7 @@ export default function Header({
               {user.role === "ADMIN" && (
                 <Link
                   href="/admin"
-                  className="px-4 py-2 bg-[#617947] text-white rounded-full font-semibold text-[13px] shadow-[0_6px_16px_rgba(97,121,71,0.22)] hover:bg-[#4f6439] transition"
+                  className="px-4 py-2 bg-white text-[#5E7644] rounded-full font-semibold text-[13px] shadow-xs hover:bg-[#f4f7ef] transition"
                 >
                   Admin Panel
                 </Link>
@@ -129,9 +129,9 @@ export default function Header({
                 type="button"
                 onClick={onLogout}
                 title={`Signed in as ${user.name || user.phone} (${user.role})`}
-                className="px-3.5 py-2 border border-[#e2e7dd] rounded-full bg-white text-[#202b24] font-semibold text-[13px] cursor-pointer hover:bg-[#f7f6ef] transition inline-flex items-center gap-1.5"
+                className="px-3.5 py-2 border border-white/30 rounded-full bg-white/10 text-white font-semibold text-[13px] cursor-pointer hover:bg-white/20 transition inline-flex items-center gap-1.5"
               >
-                <span className="px-2 py-0.5 rounded-full bg-[#edf1e6] text-[#617947] text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold uppercase">
                   {user.role}
                 </span>
                 <span>{user.name ? user.name.split(" ")[0] : (user.phone || "").slice(-4)} · Log out</span>
@@ -142,7 +142,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="px-4 py-2 rounded-full bg-[#202b24] hover:bg-[#617947] text-white text-[13px] font-semibold cursor-pointer shadow-xs transition"
+                className="px-4 py-2 rounded-full bg-[#202b24] hover:bg-[#161e19] border border-white/15 text-white text-[13px] font-semibold cursor-pointer shadow-xs transition"
               >
                 {t.loginCta}
               </button>
@@ -156,7 +156,7 @@ export default function Header({
             href="tel:+918793159153"
             aria-label={t.contactUs}
             title={t.contactUs}
-            className="w-8 h-8 rounded-full border border-[#c6d3b6] bg-[#f4f7ef] text-[#617947] grid place-items-center"
+            className="w-8 h-8 rounded-full border border-white/30 bg-white/10 text-white grid place-items-center"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -179,7 +179,7 @@ export default function Header({
             onClick={cycleLanguage}
             aria-label="Switch language"
             title="Switch language"
-            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#617947] grid place-items-center cursor-pointer relative"
+            className="w-8 h-8 rounded-full border border-white/30 bg-white/10 text-white grid place-items-center cursor-pointer relative"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -196,7 +196,7 @@ export default function Header({
               <path d="M3.6 9h16.8M3.6 15h16.8" />
               <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z" />
             </svg>
-            <span className="absolute -bottom-1 -right-1 px-1 rounded-full bg-[#617947] text-white text-[8px] font-bold uppercase leading-tight">
+            <span className="absolute -bottom-1 -right-1 px-1 rounded-full bg-white text-[#5E7644] text-[8px] font-bold uppercase leading-tight">
               {lang}
             </span>
           </button>
@@ -209,7 +209,7 @@ export default function Header({
                   href="/vendor"
                   aria-label="My Shop Dashboard"
                   title="My Shop Dashboard"
-                  className="w-8 h-8 rounded-full bg-[#617947] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-white text-[#5E7644] grid place-items-center shadow-xs"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -233,7 +233,7 @@ export default function Header({
                   href="/admin"
                   aria-label="Admin Panel"
                   title="Admin Panel"
-                  className="w-8 h-8 rounded-full bg-[#617947] text-white grid place-items-center"
+                  className="w-8 h-8 rounded-full bg-white text-[#5E7644] grid place-items-center shadow-xs"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -258,7 +258,7 @@ export default function Header({
                 onClick={onOpenLogin}
                 aria-label={t.loginCta}
                 title={t.loginCta}
-                className="w-8 h-8 rounded-full bg-[#202b24] text-white grid place-items-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-[#202b24] border border-white/20 text-white grid place-items-center cursor-pointer"
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -283,7 +283,7 @@ export default function Header({
             type="button"
             aria-label="Toggle menu"
             onClick={() => setMobileMenuOpen((v) => !v)}
-            className="w-8 h-8 rounded-full border border-[#e2e7dd] bg-[#f8faf6] text-[#202b24] grid place-items-center cursor-pointer"
+            className="w-8 h-8 rounded-full border border-white/30 bg-white/10 text-white grid place-items-center cursor-pointer"
           >
             {mobileMenuOpen ? (
               <span className="text-[18px] leading-none font-bold">×</span>
