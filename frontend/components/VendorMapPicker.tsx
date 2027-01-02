@@ -8,6 +8,7 @@ import {
   loadGoogleMaps,
   subscribeGoogleMapsAuthError,
 } from "@/lib/googleMaps";
+import PlacesAutocompleteDropdown from "@/components/PlacesAutocompleteDropdown";
 
 interface VendorMapPickerProps {
   lat: number;
@@ -33,13 +34,14 @@ export default function VendorMapPicker({
   onPickCoords,
 }: VendorMapPickerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const placeInputRef = useRef<HTMLInputElement | null>(null);
   const gmapsRef = useRef<any>(null);
   const mapRef = useRef<any>(null);
   const markerRef = useRef<HtmlOverlayHandle | null>(null);
   const onPickRef = useRef(onPickCoords);
   const initialRef = useRef({ lat, lng, shopName });
   const [mapError, setMapError] = useState<string | null>(null);
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [placeFocused, setPlaceFocused] = useState(false);
 
   useEffect(() => {
     return subscribeGoogleMapsAuthError((errMsg) => setMapError(errMsg));
@@ -51,7 +53,6 @@ export default function VendorMapPicker({
 
   useEffect(() => {
     let active = true;
-    let autocompleteListener: any = null;
     let clickListener: any = null;
 
     (async () => {
@@ -87,23 +88,6 @@ export default function VendorMapPicker({
           }
         });
 
-        if (placeInputRef.current && gmaps.places?.Autocomplete) {
-          const ac = new gmaps.places.Autocomplete(placeInputRef.current, {
-            componentRestrictions: { country: "in" },
-            fields: ["geometry", "name", "formatted_address"],
-          });
-          autocompleteListener = ac.addListener("place_changed", () => {
-            const place = ac.getPlace();
-            const loc = place?.geometry?.location;
-            if (!loc) return;
-            const pLat = Number(loc.lat().toFixed(6));
-            const pLng = Number(loc.lng().toFixed(6));
-            map.panTo({ lat: pLat, lng: pLng });
-            map.setZoom(16);
-            onPickRef.current(pLat, pLng);
-          });
-        }
-
         mapRef.current = map;
         markerRef.current = overlay;
         setMapError(null);
@@ -119,9 +103,6 @@ export default function VendorMapPicker({
 
     return () => {
       active = false;
-      if (autocompleteListener && gmapsRef.current?.event) {
-        gmapsRef.current.event.removeListener(autocompleteListener);
-      }
       if (clickListener && gmapsRef.current?.event) {
         gmapsRef.current.event.removeListener(clickListener);
       }
@@ -145,15 +126,40 @@ export default function VendorMapPicker({
 
   return (
     <div className="space-y-2">
-      <input
-        ref={placeInputRef}
-        type="text"
-        placeholder="Search shop area, street or landmark (Google Places)..."
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.preventDefault();
-        }}
-        className="w-full p-2 border border-[#dfe5d9] rounded-[9px] text-[12px] bg-white outline-none focus:border-[#617947]"
-      />
+      <div className="relative">
+        <input
+          type="text"
+          value={placeQuery}
+          onFocus={() => setPlaceFocused(true)}
+          onBlur={() => setTimeout(() => setPlaceFocused(false), 150)}
+          onChange={(e) => {
+            setPlaceQuery(e.target.value);
+            setPlaceFocused(true);
+          }}
+          placeholder="Search shop area, street or landmark (Google Places)..."
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+            if (e.key === "Escape") setPlaceFocused(false);
+          }}
+          className="w-full p-2 border border-[#dfe5d9] rounded-[9px] text-[12px] bg-white outline-none focus:border-[#617947]"
+        />
+        <PlacesAutocompleteDropdown
+          query={placeQuery}
+          biasLat={Number(lat) || undefined}
+          biasLng={Number(lng) || undefined}
+          isFocused={placeFocused}
+          onClose={() => setPlaceFocused(false)}
+          onSelectPlace={(place) => {
+            setPlaceQuery(place.label);
+            setPlaceFocused(false);
+            if (mapRef.current) {
+              mapRef.current.panTo({ lat: place.lat, lng: place.lng });
+              mapRef.current.setZoom(16);
+            }
+            onPickRef.current(place.lat, place.lng);
+          }}
+        />
+      </div>
       {mapError ? (
         <div
           key="vendor-gmaps-fallback"

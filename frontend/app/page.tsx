@@ -8,6 +8,7 @@ import AdCarousel from "@/components/AdCarousel";
 import HowItWorksRoad from "@/components/HowItWorksRoad";
 import KhanawalLiveMap from "@/components/KhanawalLiveMap";
 import LoginModal, { AuthMode, AuthRole } from "@/components/LoginModal";
+import PlacesAutocompleteDropdown from "@/components/PlacesAutocompleteDropdown";
 import { showToast } from "@/components/Toaster";
 import { apiFetch, clearStoredAuth, getStoredToken } from "@/lib/api";
 import { loadGoogleMaps } from "@/lib/googleMaps";
@@ -47,6 +48,7 @@ export default function HomePage() {
   const [locatingGps, setLocatingGps] = useState(false);
   const [gpsDisplayLabel, setGpsDisplayLabel] = useState<string | null>(null);
   const [gpsAccuracyNote, setGpsAccuracyNote] = useState<string | null>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
   const [locationGateOpen, setLocationGateOpen] = useState(true);
   const [locationGateRequesting, setLocationGateRequesting] = useState(false);
   const [locationGateError, setLocationGateError] = useState<string | null>(null);
@@ -327,53 +329,7 @@ export default function HomePage() {
     window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }, []);
 
-  // Attach Google Places Autocomplete to the hero search input when SDK key is available
-  useEffect(() => {
-    let active = true;
-    let listener: unknown = null;
-    let gmapsInstance: { event?: { removeListener: (l: unknown) => void } } | null = null;
-
-    loadGoogleMaps()
-      .then((gmaps) => {
-        if (!active || !searchInputRef.current || !gmaps?.places?.Autocomplete) return;
-        gmapsInstance = gmaps;
-        const ac = new gmaps.places.Autocomplete(searchInputRef.current, {
-          componentRestrictions: { country: "in" },
-          fields: ["geometry", "name", "formatted_address", "address_components"],
-        });
-        listener = ac.addListener("place_changed", () => {
-          const place = ac.getPlace();
-          const loc = place?.geometry?.location;
-          if (!loc) return;
-          const pLat = Number(loc.lat().toFixed(6));
-          const pLng = Number(loc.lng().toFixed(6));
-          const label =
-            String(place?.name || "").trim() ||
-            String(place?.formatted_address || "").split(",").slice(0, 2).join(", ").trim() ||
-            `Selected Place (${pLat.toFixed(3)}, ${pLng.toFixed(3)})`;
-
-          // Selecting a place in search browses kitchens there without overwriting user's real GPS/pin
-          setGpsDisplayLabel(null);
-          setSearchedCoords({ lat: pLat, lng: pLng });
-          setBrowsingCityExplicitly(false);
-          setMapCenter({ lat: pLat, lng: pLng });
-          setLocationLabel(label);
-          setSearchQuery(label);
-          setDebouncedQuery(label);
-          scrollToMapAndResults();
-        });
-      })
-      .catch(() => {
-        // If browser Google Maps key isn't set yet, normal search still works via backend
-      });
-
-    return () => {
-      active = false;
-      if (listener && gmapsInstance?.event) {
-        gmapsInstance.event.removeListener(listener);
-      }
-    };
-  }, [scrollToMapAndResults]);
+  // Search input uses Places API (New) via PlacesAutocompleteDropdown (avoids deprecated legacy Autocomplete widget errors)
 
   const applyResolvedCoordinates = useCallback(
     async (
@@ -821,74 +777,102 @@ export default function HomePage() {
 
           {/* STEP 3: Location Search & Radius */}
           <div className="flex flex-row gap-2 sm:gap-3 items-stretch">
-            <label className="flex-1 min-w-0 h-[44px] sm:h-[54px] border border-[#dde3d7] rounded-[13px] sm:rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#617947] focus-within:ring-4 focus-within:ring-[#617947]/10 cursor-text">
-              <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] bg-[#edf1e6] text-[#617947] grid place-items-center shrink-0">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="7" />
-                  <path d="m20 20-3.5-3.5" />
-                </svg>
-              </span>
-              <input
-                ref={searchInputRef}
-                value={searchQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  // Keep userCoords intact so searching another city still shows true distance from user's location
-                  setGpsDisplayLabel(null);
-                  setSearchedCoords(null);
-                  setBrowsingCityExplicitly(false);
-                  setSearchQuery(val);
-                  if (!val.trim()) {
-                    const list = citiesRef.current;
-                    const cityMeta =
-                      list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
-                    setLocationLabel(userCoords && userLocationLabel ? userLocationLabel : cityMeta.defaultArea || city);
-                  } else {
-                    setLocationLabel(val.trim());
-                  }
-                }}
-                placeholder={t.searchPlaceholder}
-                className="border-0 outline-0 w-full min-w-0 bg-transparent text-[13px] sm:text-[15px] text-[#202b24] placeholder:text-[#8f9991]"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setSearchQuery("");
-                    setDebouncedQuery("");
+            <div className="relative flex-1 min-w-0">
+              <label className="w-full h-[44px] sm:h-[54px] border border-[#dde3d7] rounded-[13px] sm:rounded-[15px] flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 bg-[#f9fbf7] transition focus-within:bg-white focus-within:border-[#617947] focus-within:ring-4 focus-within:ring-[#617947]/10 cursor-text">
+                <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-[9px] sm:rounded-[10px] bg-[#edf1e6] text-[#617947] grid place-items-center shrink-0">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-[15px] h-[15px] sm:w-[17px] sm:h-[17px]"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-3.5-3.5" />
+                  </svg>
+                </span>
+                <input
+                  ref={searchInputRef}
+                  value={searchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 150)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setSearchFocused(false);
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    // Keep userCoords intact so searching another city still shows true distance from user's location
                     setGpsDisplayLabel(null);
                     setSearchedCoords(null);
-                    setSearchedAreaLabel(null);
                     setBrowsingCityExplicitly(false);
-                    if (userCoords && userLocationLabel) {
-                      setLocationLabel(userLocationLabel);
-                      setMapCenter(userCoords);
-                    } else {
+                    setSearchQuery(val);
+                    setSearchFocused(true);
+                    if (!val.trim()) {
                       const list = citiesRef.current;
                       const cityMeta =
                         list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
-                      setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
-                      setLocationLabel(cityMeta.defaultArea || city);
+                      setLocationLabel(userCoords && userLocationLabel ? userLocationLabel : cityMeta.defaultArea || city);
+                    } else {
+                      setLocationLabel(val.trim());
                     }
                   }}
-                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[14px] sm:text-[15px] font-bold shrink-0 cursor-pointer transition"
-                >
-                  ×
-                </button>
-              )}
-            </label>
+                  placeholder={t.searchPlaceholder}
+                  className="border-0 outline-0 w-full min-w-0 bg-transparent text-[13px] sm:text-[15px] text-[#202b24] placeholder:text-[#8f9991]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setSearchQuery("");
+                      setDebouncedQuery("");
+                      setSearchFocused(false);
+                      setGpsDisplayLabel(null);
+                      setSearchedCoords(null);
+                      setSearchedAreaLabel(null);
+                      setBrowsingCityExplicitly(false);
+                      if (userCoords && userLocationLabel) {
+                        setLocationLabel(userLocationLabel);
+                        setMapCenter(userCoords);
+                      } else {
+                        const list = citiesRef.current;
+                        const cityMeta =
+                          list.find((c) => c.name === city) || list[0] || FALLBACK_CITIES[0];
+                        setMapCenter({ lat: cityMeta.lat, lng: cityMeta.lng });
+                        setLocationLabel(cityMeta.defaultArea || city);
+                      }
+                    }}
+                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#eaeee5] hover:bg-[#dce3d5] text-[#55645a] grid place-items-center text-[14px] sm:text-[15px] font-bold shrink-0 cursor-pointer transition"
+                  >
+                    ×
+                  </button>
+                )}
+              </label>
+
+              <PlacesAutocompleteDropdown
+                query={searchQuery}
+                biasLat={userCoords?.lat ?? mapCenter.lat}
+                biasLng={userCoords?.lng ?? mapCenter.lng}
+                isFocused={searchFocused}
+                onClose={() => setSearchFocused(false)}
+                onSelectPlace={(place) => {
+                  setGpsDisplayLabel(null);
+                  setSearchedCoords({ lat: place.lat, lng: place.lng });
+                  setBrowsingCityExplicitly(false);
+                  setMapCenter({ lat: place.lat, lng: place.lng });
+                  setLocationLabel(place.label);
+                  setSearchQuery(place.label);
+                  setDebouncedQuery(place.label);
+                  setSearchFocused(false);
+                  scrollToMapAndResults();
+                }}
+              />
+            </div>
 
             <button
               type="button"
