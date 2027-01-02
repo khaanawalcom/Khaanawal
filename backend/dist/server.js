@@ -207,7 +207,7 @@ app.use('/api/notifications', notificationRoutes);
 
 if (require.main === module) {
   startNotificationWorker();
-  getLiveCatalogSnapshot(prisma).catch(() => { });
+  getLiveCatalogSnapshot(prisma).catch(() => {});
   const server = app.listen({ port: PORT, backlog: 2048 }, () => {
     console.log(`Khanawal backend running on http://localhost:${PORT}`);
   });

@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "start:cluster": "node src/cluster.js",
     "build": "node scripts/build.js",
+    "test:uat": "node scripts/uatApiTest.js",
     "db:update": "npx prisma db update",
     "db:seed": "node prisma/seed.mjs"
   },
