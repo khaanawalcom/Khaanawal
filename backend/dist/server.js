@@ -56,7 +56,9 @@ const isCacheablePublicRead = (req) =>
   req.method === 'GET' &&
   req.path.startsWith('/api/khanawals') &&
   !req.path.startsWith('/api/khanawals/resolve-gmb') &&
-  !req.path.startsWith('/api/khanawals/reverse-geocode');
+  !req.path.startsWith('/api/khanawals/reverse-geocode') &&
+  !req.path.startsWith('/api/khanawals/places-autocomplete') &&
+  !req.path.startsWith('/api/khanawals/place-details');
 
 const sendCachedEntry = (acceptsGzip, res, entry) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');

@@ -15,6 +15,8 @@ const {
   reverseGeocodeCoords,
   computeGoogleRoute,
   resolveGoogleMapsUrlCoords,
+  fetchGooglePlacesAutocomplete,
+  fetchGooglePlaceDetails,
 } = require('../lib/geo');
 
 const router = express.Router();
@@ -342,6 +344,39 @@ router.get('/resolve-gmb', async (req, res) => {
       });
     }
     res.json(resolved);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/khanawals/places-autocomplete?input=...&lat=...&lng=... -> Places API (New) autocomplete
+router.get('/places-autocomplete', async (req, res) => {
+  try {
+    const input = String(req.query.input || '').trim();
+    if (input.length < 2) {
+      return res.json({ predictions: [] });
+    }
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : undefined;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : undefined;
+    const predictions = await fetchGooglePlacesAutocomplete({ input, lat, lng });
+    res.json({ predictions });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/khanawals/place-details?placeId=... -> Places API (New) exact coordinates lookup
+router.get('/place-details', async (req, res) => {
+  try {
+    const placeId = String(req.query.placeId || '').trim();
+    if (!placeId) {
+      return res.status(400).json({ error: 'placeId is required.' });
+    }
+    const place = await fetchGooglePlaceDetails(placeId);
+    if (!place) {
+      return res.status(404).json({ error: 'Place coordinates not found.' });
+    }
+    res.json({ place });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

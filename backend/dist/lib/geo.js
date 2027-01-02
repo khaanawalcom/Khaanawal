@@ -799,6 +799,134 @@ async function computeGoogleRoute({
   return runFetch();
 }
 
+const placesAutocompleteCache = new Map();
+const placesDetailsCache = new Map();
+const MAX_PLACES_CACHE = 800;
+
+function setBoundedPlacesCache(map, key, value, ttlMs) {
+  if (map.size >= MAX_PLACES_CACHE) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, { expiresAt: Date.now() + ttlMs, value });
+}
+
+/**
+ * Search Indian places/areas using Google Places API (New) — replaces legacy google.maps.places.Autocomplete.
+ */
+async function fetchGooglePlacesAutocomplete({ input, lat, lng }) {
+  const cleanInput = String(input || '').trim();
+  if (cleanInput.length < 2) return [];
+
+  const hasBias = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+  const biasKey = hasBias ? `${Number(lat).toFixed(2)},${Number(lng).toFixed(2)}` : 'in';
+  const cacheKey = `${cleanInput.toLowerCase()}::${biasKey}`;
+
+  const cached = placesAutocompleteCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) return [];
+
+  const body = {
+    input: cleanInput,
+    includedRegionCodes: ['IN'],
+    languageCode: 'en',
+    ...(hasBias
+      ? {
+          locationBias: {
+            circle: {
+              center: { latitude: Number(lat), longitude: Number(lng) },
+              radius: 40000,
+            },
+          },
+        }
+      : {}),
+  };
+
+  try {
+    const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const suggestions = Array.isArray(data?.suggestions) ? data.suggestions : [];
+    const predictions = suggestions
+      .map((s) => s?.placePrediction)
+      .filter((p) => p?.placeId && p?.text?.text)
+      .slice(0, 6)
+      .map((p) => ({
+        placeId: String(p.placeId),
+        mainText: String(p?.structuredFormat?.mainText?.text || p.text.text),
+        secondaryText: String(p?.structuredFormat?.secondaryText?.text || ''),
+        description: String(p.text.text),
+      }));
+
+    setBoundedPlacesCache(placesAutocompleteCache, cacheKey, predictions, 120 * 1000);
+    return predictions;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetch exact lat/lng and formatted label for a selected Google Place ID via Places API (New).
+ */
+async function fetchGooglePlaceDetails(placeId) {
+  const cleanId = String(placeId || '').trim();
+  if (!/^[A-Za-z0-9_-]{8,160}$/.test(cleanId)) return null;
+
+  const cached = placesDetailsCache.get(cleanId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const apiKey = getGoogleMapsApiKey();
+  if (!apiKey) return null;
+
+  try {
+    const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(cleanId)}`, {
+      headers: {
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask': 'id,displayName,formattedAddress,location',
+      },
+      signal: AbortSignal.timeout(3500),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const lat = Number(data?.location?.latitude);
+    const lng = Number(data?.location?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+    const displayName = String(data?.displayName?.text || '').trim();
+    const formattedAddress = String(data?.formattedAddress || '').trim();
+    const label =
+      displayName ||
+      formattedAddress.split(',').slice(0, 2).join(', ').trim() ||
+      `Selected Place (${lat.toFixed(3)}, ${lng.toFixed(3)})`;
+
+    const details = {
+      placeId: cleanId,
+      label,
+      formattedAddress,
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+    };
+    setBoundedPlacesCache(placesDetailsCache, cleanId, details, 10 * 60 * 1000);
+    return details;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   CITY_CENTERS,
   AREA_CENTERS,
@@ -806,6 +934,8 @@ module.exports = {
   resolveLocalityCoords,
   reverseGeocodeCoords,
   computeGoogleRoute,
+  fetchGooglePlacesAutocomplete,
+  fetchGooglePlaceDetails,
   clamp,
   haversineKm,
   extractCoordsFromGoogleMapsUrl,
